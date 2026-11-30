@@ -393,12 +393,28 @@ export async function fetchInstagramComments(a: FetchArgs): Promise<GwComment[]>
 }
 
 /**
+ * 인스타 계정에 연결된 페이지와 페이지 토큰 찾기. 메시지 API는 페이지 토큰만 받으므로 시스템 사용자·사용자 토큰은 바꿔서 보낸다.
+ * 이미 페이지 토큰이면 /me/accounts 가 실패하므로 null 을 돌려주고 받은 토큰을 그대로 쓴다.
+ */
+async function findPage(o: ApiOpts, igId: string): Promise<{ id: string; token: string } | null> {
+  try {
+    const j = await api(o, "/me/accounts?fields=id,access_token,instagram_business_account&limit=100");
+    const pages = (j.data || []) as unknown as { id?: string; access_token?: string; instagram_business_account?: { id?: string } }[];
+    const hit = pages.find((p) => p.instagram_business_account?.id === igId);
+    return hit?.id && hit.access_token ? { id: hit.id, token: hit.access_token } : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * 당첨자에게 DM 보내기 — 인스타 "댓글 비공개 답장(Private Reply)".
  * 댓글을 단 지 7일 이내, 댓글 1개당 1통만 가능. 토큰에 메시지 권한(instagram_manage_messages)이 있어야 한다.
  */
 export async function sendPrivateReply(args: { token: string; igId?: string; commentId: string; text: string }): Promise<void> {
   const { o, igId } = await resolveAccount(args.token, args.igId, () => {});
-  const r = await fetch(`${o.base}/${igId || "me"}/messages?access_token=${encodeURIComponent(o.token)}`, {
+  const page = igId ? await findPage(o, igId) : null;
+  const r = await fetch(`${o.base}/${page?.id || igId || "me"}/messages?access_token=${encodeURIComponent(page?.token || o.token)}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ recipient: { comment_id: args.commentId }, message: { text: args.text } }),

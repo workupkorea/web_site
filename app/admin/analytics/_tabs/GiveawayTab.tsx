@@ -91,6 +91,25 @@ const shortAt = (at: string) => {
   return `${Number(m[2])}/${Number(m[3])} ${String(h).padStart(2, "0")}:${m[6]}`;
 };
 const DAY_MS = 86400000;
+/** 만료가 이 일수 이하로 남으면 경고색으로 보여준다 */
+const TOKEN_WARN_DAYS = 14;
+
+/** 서버 토큰의 만료 안내 문구 — 만료 시각은 초 단위이고 0은 만료 없음. 데이터 접근 만료도 지나면 조회가 막힌다. */
+function tokenExpiryNote(j: { expiresAt?: number; dataAccessExpiresAt?: number; tokenError?: string }) {
+  if (j.tokenError) return { text: `토큰 사용 불가: ${j.tokenError}`, warn: true };
+  const parts: string[] = [];
+  let warn = false;
+  const dated = (name: string, sec: number) => {
+    const daysLeft = Math.floor((sec * 1000 - Date.now()) / DAY_MS);
+    if (daysLeft <= TOKEN_WARN_DAYS) warn = true;
+    const date = new Date(sec * 1000).toLocaleDateString("ko-KR");
+    parts.push(`${name} ${date} (${daysLeft >= 0 ? `D-${daysLeft}` : "지남"})`);
+  };
+  if (j.expiresAt === 0) parts.push("토큰 만료 없음");
+  else if (j.expiresAt) dated("토큰 만료일", j.expiresAt);
+  if (j.dataAccessExpiresAt) dated("데이터 접근 만료일", j.dataAccessExpiresAt);
+  return parts.length ? { text: parts.join(" · "), warn } : null;
+}
 /** 11/18(수) */
 const fmtMD = (ms: number) => {
   const d = new Date(ms);
@@ -164,7 +183,7 @@ interface DrawRecord {
   groupName?: string;
 }
 
-/** 제품 선택 분석 결과 표시 (참여 분석·이벤트 기록에서 함께 사용) */
+/** 선택 분석 결과 표시 (참여 분석·이벤트 기록에서 함께 사용) */
 function ChoiceSummary({ res, name }: { res: GwChoiceAnalysis; name: string }) {
   const n = (v: number) => v.toLocaleString("ko-KR");
   const sorted = [...res.options].sort((a, b) => b.users.length - a.users.length);
@@ -362,6 +381,7 @@ export default function GiveawayTab() {
   const [serverReady, setServerReady] = useState<boolean | null>(null);
   const [manualToken, setManualToken] = useState(false);
   const useServer = serverReady === true && !manualToken;
+  const [tokenNote, setTokenNote] = useState<{ text: string; warn: boolean } | null>(null);
 
   // 최근 게시물에서 선택
   const [mediaList, setMediaList] = useState<GwMedia[] | null>(null);
@@ -380,6 +400,19 @@ export default function GiveawayTab() {
   const [exclude, setExclude] = useState("workup_official_kr");
   const [dedupe, setDedupe] = useState(true);
   const [minLength, setMinLength] = useState(0);
+  // 댓글 조건(멘션·글자 수·키워드·제외 단어)은 쓸 때만 연다. 값이 있으면(복원 포함) 숨은 조건이 생기지 않게 항상 펼친다.
+  const [commentCondOn, setCommentCondOn] = useState(false);
+  // 값이 들어온 순간 켜 두어, 입력칸을 지우는 도중에 영역이 닫히지 않게 한다.
+  if (!commentCondOn && (minMentions > 0 || minLength > 0 || keywords || banWords)) setCommentCondOn(true);
+  /** 끄면 입력값도 비워 추첨에 적용되지 않게 한다 */
+  const toggleCommentCond = (on: boolean) => {
+    setCommentCondOn(on);
+    if (on) return;
+    setMinMentions(0);
+    setMinLength(0);
+    setKeywords("");
+    setBanWords("");
+  };
   const [fromStr, setFromStr] = useState("");
   const [toStr, setToStr] = useState("");
 
@@ -533,7 +566,23 @@ export default function GiveawayTab() {
     } catch {}
     return blank;
   });
+  // 선택 분석은 필요한 이벤트에서만 켠다 (켬/끔은 이 브라우저에 기억)
+  const CHOICE_ON_KEY = "workup_gw_choice_on_v1";
+  const [choiceOn, setChoiceOn] = useState(() => {
+    try {
+      return typeof window !== "undefined" && localStorage.getItem(CHOICE_ON_KEY) === "1";
+    } catch {
+      return false;
+    }
+  });
+  const toggleChoice = (on: boolean) => {
+    setChoiceOn(on);
+    try {
+      localStorage.setItem(CHOICE_ON_KEY, on ? "1" : "0");
+    } catch {}
+  };
   const choiceRes = useMemo(() => {
+    if (!choiceOn) return null;
     const choices = choiceItems
       .filter((i) => i.name.trim())
       .map((i) => ({
@@ -543,7 +592,7 @@ export default function GiveawayTab() {
     if (!choices.length) return null;
     const ex = new Set(exclude.split(/[\s,]+/).map((x) => x.replace(/^@/, "").toLowerCase()).filter(Boolean));
     return analyzeChoices(rows, choices, ex);
-  }, [choiceItems, rows, exclude]);
+  }, [choiceOn, choiceItems, rows, exclude]);
   const updateChoiceItems = (next: { id: string; name: string; keys: string }[]) => {
     setChoiceItems(next);
     try {
@@ -681,6 +730,15 @@ export default function GiveawayTab() {
     results?: ResultItem[];
     snap?: { stamp: ReturnType<typeof stampNow>; postUrl: string; participants: number; validComments: number; fingerprint: string; conditions: string; prizes: { name: string; count: number }[] };
   };
+  /** 화면의 당첨 결과·확정 기록 비우기 (불러온 댓글·추첨 조건은 그대로) */
+  function clearDrawState() {
+    setResults([]);
+    setRecord(null);
+    setSupersedeId(null);
+    drawSnap.current = null;
+    setStageLabel("");
+    setStageName("");
+  }
   const applyDraft = (d: Draft) => {
     setUrl(d.url || "");
     setEventName(d.eventName || "");
@@ -697,6 +755,8 @@ export default function GiveawayTab() {
     if (typeof d.minLength === "number") setMinLength(d.minLength);
     if (typeof d.fromStr === "string") setFromStr(d.fromStr);
     if (typeof d.toStr === "string") setToStr(d.toStr);
+    // 브라우저 저장본 위에 서버 저장본을 덮을 때 앞의 당첨 결과·기록이 섞여 남지 않도록 먼저 비운다.
+    clearDrawState();
     if (d.supersedeId) setSupersedeId(d.supersedeId);
     if (Array.isArray(d.results) && d.results.length && d.snap) {
       setResults(d.results);
@@ -773,12 +833,7 @@ export default function GiveawayTab() {
     setApiRows([]);
     setPasteText("");
     setSource("paste");
-    setResults([]);
-    setRecord(null);
-    setSupersedeId(null);
-    drawSnap.current = null;
-    setStageLabel("");
-    setStageName("");
+    clearDrawState();
   };
   /**
    * 이벤트 완료 처리/취소 — 배송 정보 수집 패널의 "이벤트 완료 처리"에서 호출(모든 당첨자 발송 후에만 활성화).
@@ -801,10 +856,20 @@ export default function GiveawayTab() {
     setDraftAt("");
   };
 
+  // 다른 PC·탭에 남은 임시 저장본이 이미 완료한 이벤트를 되살리는 경우 — 서버 이력에서 완료 상태면 당첨 결과·기록만 내린다.
+  // 불러온 댓글은 다음 이벤트의 것일 수 있어 지우지 않는다.
+  const staleDone = !!record && history.some((h) => h.id === record.id && !!h.completedAt);
+  useEffect(() => {
+    if (staleDone) clearDrawState();
+  }, [staleDone]);
+
   useEffect(() => {
     fetch("/api/admin/giveaway/comments")
       .then((r) => (r.ok ? r.json() : { configured: false }))
-      .then((j) => setServerReady(!!j.configured))
+      .then((j) => {
+        setServerReady(!!j.configured);
+        setTokenNote(tokenExpiryNote(j));
+      })
       .catch(() => setServerReady(false));
   }, []);
 
@@ -997,6 +1062,11 @@ export default function GiveawayTab() {
       setSource("api");
       setResults([]);
       setRecord(null);
+      // 불러온 것이 바로 보이게 1번은 접고 참여 분석을 펼친다 (0개면 안내 문구가 보이게 그대로 둔다)
+      if (list.length) {
+        setFolded((f) => ({ ...f, load: true }));
+        setShowAnalysis(true);
+      }
       setFetchMsg(`댓글 ${fmt(list.length)}개를 불러왔습니다.`);
     } catch (e) {
       setFetchMsg("불러오기 실패: " + (e instanceof Error ? e.message : String(e)));
@@ -1631,6 +1701,7 @@ export default function GiveawayTab() {
               <button className="underline" onClick={() => setManualToken(true)}>직접 입력</button>
             </span>
           )}
+          {useServer && tokenNote && <span className={`text-[13px] ${tokenNote.warn ? "text-red-600 font-semibold" : "text-gray-500"}`}>{tokenNote.text}</span>}
           {fetchMsg && <span className={`text-[14px] ${fetchMsg.startsWith("불러오기 실패") ? "text-red-600" : "text-gray-500"}`}>{fetchMsg}</span>}
         </div>
         {/* DM 자동 발송 가능 기간 추천 — 이벤트 시작 때 게시물을 불러오면 며칠까지 진행해야 하는지 알려준다 */}
@@ -1710,7 +1781,23 @@ export default function GiveawayTab() {
 
             {/* 선택형 이벤트: 댓글로 고른 제품별 선택 수 */}
             <div className="mt-6 border-t border-gray-100 pt-5">
-              <h3 className="text-[15px] font-bold text-gray-700">제품 선택 분석 <span className="font-normal text-[13px] text-gray-400">(댓글로 제품을 고르는 이벤트용)</span></h3>
+              <div className="flex items-center gap-3 flex-wrap">
+                <label className="flex items-center gap-2 min-h-[36px] cursor-pointer">
+                  <input type="checkbox" className="w-4 h-4 accent-[#E5541B]" checked={choiceOn} onChange={(e) => toggleChoice(e.target.checked)} />
+                  <span className="text-[15px] font-bold text-gray-700">선택 분석</span>
+                  <span className="text-[13px] text-gray-400">(댓글로 제품을 고르는 이벤트용)</span>
+                </label>
+                {choiceOn && (
+                  <button
+                    type="button"
+                    className="ml-auto px-3 py-1.5 rounded-lg border border-dashed border-[#E5541B]/50 text-[14px] font-semibold text-[#E5541B] hover:bg-orange-50 whitespace-nowrap"
+                    onClick={() => updateChoiceItems([...choiceItems, { id: newId(), name: "", keys: "" }])}
+                  >
+                    + 제품 추가
+                  </button>
+                )}
+              </div>
+              {choiceOn && (
               <div className="mt-2 grid md:grid-cols-12 gap-x-6 gap-y-3 items-start">
                 <div className="md:col-span-5">
                   <div className="space-y-2">
@@ -1741,19 +1828,14 @@ export default function GiveawayTab() {
                         </button>
                       </div>
                     ))}
-                    <button
-                      className="px-3 py-1.5 rounded-lg border border-dashed border-[#E5541B]/50 text-[14px] font-semibold text-[#E5541B] hover:bg-orange-50 whitespace-nowrap"
-                      onClick={() => updateChoiceItems([...choiceItems, { id: newId(), name: "", keys: "" }])}
-                    >
-                      + 제품 추가
-                    </button>
                   </div>
-                  <p className="mt-1 text-[12px] text-gray-400">같은 사람이 같은 제품을 여러 번 써도 1명으로 셉니다. 숫자 키워드(1)는 독립된 숫자로만 찾아서 01·1번은 포함하고 10·12는 제외합니다. 제외 아이디는 자동 제외됩니다.</p>
                 </div>
                 <div className="md:col-span-7 min-w-0">
                   {choiceRes ? <ChoiceSummary res={choiceRes} name={eventName || "event"} /> : <p className="text-[13px] text-gray-400 pt-2">제품과 키워드를 입력하면 결과가 여기에 표시됩니다.</p>}
                 </div>
               </div>
+              )}
+              {choiceOn && <p className="mt-2 text-[12px] text-gray-400">중복 선택은 1명 · 숫자 1은 01·1번 포함, 10·12 제외 · 제외 아이디 미집계</p>}
             </div>
           </>
         )}
@@ -1792,22 +1874,31 @@ export default function GiveawayTab() {
             </div>
           </div>
 
-          <div className="md:col-span-2">
-            <label className={label}>최소 멘션</label>
-            <input className={cInput} type="number" min={0} max={20} value={minMentions} onChange={(e) => setMinMentions(Number(e.target.value))} />
-          </div>
-          <div className="md:col-span-2">
-            <label className={label}>최소 글자</label>
-            <input className={cInput} type="number" min={0} max={500} value={minLength} onChange={(e) => setMinLength(Number(e.target.value))} />
-          </div>
-          <div className="col-span-2 md:col-span-4">
-            <label className={label}>필수 키워드 · 해시태그</label>
-            <input className={cInput} value={keywords} onChange={(e) => setKeywords(e.target.value)} placeholder="#워크업이벤트, 참여 (쉼표 구분, 모두 포함)" />
-          </div>
-          <div className="col-span-2 md:col-span-4">
-            <label className={label}>제외 단어 <span className="font-normal text-gray-400">(하나라도 포함된 댓글은 제외)</span></label>
-            <input className={cInput} value={banWords} onChange={(e) => setBanWords(e.target.value)} placeholder="바위, 보 (쉼표 구분)" />
-          </div>
+          <label className="col-span-2 md:col-span-12 flex items-center gap-2 min-h-[36px] cursor-pointer w-fit">
+            <input type="checkbox" className="w-4 h-4 accent-[#E5541B]" checked={commentCondOn} onChange={(e) => toggleCommentCond(e.target.checked)} />
+            <span className="text-[15px] font-bold text-gray-700">댓글 조건</span>
+            <span className="text-[13px] text-gray-400">(멘션 · 글자 수 · 키워드 · 제외 단어)</span>
+          </label>
+          {commentCondOn && (
+            <>
+              <div className="md:col-span-2">
+                <label className={label}>최소 멘션</label>
+                <input className={cInput} type="number" min={0} max={20} value={minMentions} onChange={(e) => setMinMentions(Number(e.target.value))} />
+              </div>
+              <div className="md:col-span-2">
+                <label className={label}>최소 글자</label>
+                <input className={cInput} type="number" min={0} max={500} value={minLength} onChange={(e) => setMinLength(Number(e.target.value))} />
+              </div>
+              <div className="col-span-2 md:col-span-4">
+                <label className={label}>필수 키워드 · 해시태그</label>
+                <input className={cInput} value={keywords} onChange={(e) => setKeywords(e.target.value)} placeholder="#워크업이벤트, 참여 (쉼표 구분, 모두 포함)" />
+              </div>
+              <div className="col-span-2 md:col-span-4">
+                <label className={label}>제외 단어 <span className="font-normal text-gray-400">(하나라도 포함된 댓글은 제외)</span></label>
+                <input className={cInput} value={banWords} onChange={(e) => setBanWords(e.target.value)} placeholder="바위, 보 (쉼표 구분)" />
+              </div>
+            </>
+          )}
           {/* 조건 요약 바: 왼쪽 = 댓글 집계·응모 방식, 오른쪽 = 제외 요약 + 상세 설정 버튼 */}
           <div className="col-span-2 md:col-span-12 flex items-center justify-between gap-x-4 gap-y-2 flex-wrap min-w-0 bg-gray-50 border border-gray-200 rounded-lg px-4 py-2.5">
             <div className="flex items-center gap-x-4 gap-y-1.5 flex-wrap text-[14px] text-gray-600">
@@ -2347,7 +2438,7 @@ export default function GiveawayTab() {
                                 <AnalysisCharts ins={h.analysis.ins} />
                                 {h.analysis.choices && (
                                   <div className="mt-6 border-t border-gray-100 pt-5">
-                                    <h3 className="text-[15px] font-bold text-gray-700">제품 선택 분석</h3>
+                                    <h3 className="text-[15px] font-bold text-gray-700">선택 분석</h3>
                                     <ChoiceSummary res={h.analysis.choices} name={h.eventName || "event"} />
                                   </div>
                                 )}
