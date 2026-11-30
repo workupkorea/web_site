@@ -369,13 +369,20 @@ const incompleteHint = submitHint.textContent;
 const TAKEN_PHONE_MESSAGE = '이미 응모한 번호예요. 이벤트 기간 중 1인 1회만 응모할 수 있어요.';
 let takenPhone = ''; // 서버가 이미 응모했다고 알려준 번호. 이 번호가 입력돼 있으면 이후 단계를 잠근다.
 const lockedSteps = [region.closest('.field'), receipt.closest('.field'), consent.closest('.consent')];
+// 시작 전 화면에만 data-opens-at 이 있다. 그때까지 응모 버튼만 끈다.
+const opensAt = Date.parse(document.body.dataset.opensAt || '') || 0;
+const opensDay = new Date(opensAt).toLocaleDateString('ko-KR', {timeZone: 'Asia/Seoul', month: 'long', day: 'numeric'});
+const opensHint = `${opensDay}부터 응모할 수 있어요.`;
+// 화면을 켜 둔 채 시작 시각이 지나면 새로고침 없이 버튼이 살아난다.
+if (opensAt > Date.now()) setTimeout(() => updateSubmit(), Math.min(opensAt - Date.now(), 2 ** 31 - 1));
 function updateSubmit() {
   const incomplete = Object.values(checks).some(check => check());
   const taken = takenPhone === fullPhone();
   for (const step of lockedSteps) step.inert = taken; // 매장·영수증·동의는 터치와 키보드 입력이 모두 막힌다
-  submit.disabled = submitting || incomplete || taken;
-  submitHint.textContent = taken ? '이미 응모해서 더는 응모할 수 없어요.' : incompleteHint;
-  submitHint.hidden = submitting || !(incomplete || taken);
+  const waiting = Date.now() < opensAt;
+  submit.disabled = waiting || submitting || incomplete || taken;
+  submitHint.textContent = waiting ? opensHint : taken ? '이미 응모해서 더는 응모할 수 없어요.' : incompleteHint;
+  submitHint.hidden = submitting || !(waiting || incomplete || taken);
 }
 function markTakenPhone(phone, text) {
   takenPhone = phone;
