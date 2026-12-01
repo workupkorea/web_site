@@ -61,26 +61,25 @@ function applyImageSchedule(s: HeroSlide, now: string): HeroSlide {
 // 예약 노출(scheduled_start/end) 전환은 최대 120초 지연 내에 반영된다.
 const getActiveSlides = unstable_cache(
   async (slideType: string): Promise<HeroSlide[]> => {
-    try {
-      const supabase = createAdminClient();
-      const now = new Date().toISOString();
-      const { data } = await supabase
-        .from("hero_slides")
-        .select("*")
-        .eq("is_visible", true)
-        .eq("slide_type", slideType)
-        .order("sort_order", { ascending: true });
-      if (!data || data.length === 0) return [];
-      return data
-        .filter((s: HeroSlide) => {
-          if (s.scheduled_start && s.scheduled_start > now) return false;
-          if (s.scheduled_end && s.scheduled_end < now) return false;
-          return true;
-        })
-        .map((s: HeroSlide) => applyImageSchedule(s, now));
-    } catch {
-      return [];
-    }
+    const supabase = createAdminClient();
+    const now = new Date().toISOString();
+    const { data, error } = await supabase
+      .from("hero_slides")
+      .select("*")
+      .eq("is_visible", true)
+      .eq("slide_type", slideType)
+      .order("sort_order", { ascending: true });
+    // 조회 실패를 빈 목록으로 돌려주면 캐시에 저장돼 배너가 사라진다.
+    // 오류를 던지면 캐시는 바뀌지 않고 마지막으로 성공한 목록이 계속 쓰인다.
+    if (error) throw new Error(error.message.slice(0, 200));
+    if (!data || data.length === 0) return [];
+    return data
+      .filter((s: HeroSlide) => {
+        if (s.scheduled_start && s.scheduled_start > now) return false;
+        if (s.scheduled_end && s.scheduled_end < now) return false;
+        return true;
+      })
+      .map((s: HeroSlide) => applyImageSchedule(s, now));
   },
   ["hero-slides"],
   { tags: ["hero_slides"], revalidate: 120 }
@@ -89,7 +88,11 @@ const getActiveSlides = unstable_cache(
 // slideType: "main"(홈) | "product"(프로덕트 상단). product는 슬라이드가 없으면 아무것도 렌더하지 않음.
 // heroFilter: 메인 전체 예약(캠페인) 시 노출할/제외할 슬라이드. 캐시 밖에서 거르므로 캐시 키는 그대로.
 export default async function Hero({ slideType = "main", heroFilter = null }: { slideType?: string; heroFilter?: HeroFilter }) {
-  let slides = await getActiveSlides(slideType);
+  // 저장된 목록이 한 번도 없을 때만 실패가 여기까지 온다. 이번 요청만 기본 화면으로 처리한다.
+  let slides = await getActiveSlides(slideType).catch((error: unknown) => {
+    console.error("[hero] 슬라이드 조회 실패:", error instanceof Error ? error.message.slice(0, 200) : error);
+    return [] as HeroSlide[];
+  });
   if (heroFilter && slideType === "main") {
     const ids = new Set(heroFilter.ids);
     slides = slides.filter((s) => (heroFilter.mode === "only" ? ids.has(s.id) : !ids.has(s.id)));
