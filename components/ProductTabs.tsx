@@ -7,7 +7,7 @@ import SizeGuideLinesOverlay from "./SizeGuideLinesOverlay";
 import { ikSrc } from "@/lib/imageSrc";
 
 // 가이드에 실제 내용이 있는지 (도식/이미지/표 중 하나라도)
-function hasSizeGuideContent(g: SizeGuide): boolean {
+export function hasSizeGuideContent(g: SizeGuide): boolean {
   if (g.guideImage) return true;
   if (g.mode === "image" && g.image) return true;
   if (g.mode === "table" && (g.rows?.length ?? 0) > 0 && (g.columns?.length ?? 0) > 0) return true;
@@ -15,7 +15,7 @@ function hasSizeGuideContent(g: SizeGuide): boolean {
 }
 
 // 사이즈 가이드 1개 렌더 (측정 도식 → 이미지/표 → 안내문구)
-function SizeGuideView({ guide, productName }: { guide: SizeGuide; productName: string }) {
+export function SizeGuideView({ guide, productName }: { guide: SizeGuide; productName: string }) {
   const cols = guide.columns ?? [];
   const rows = guide.rows ?? [];
   const hasImage = guide.mode === "image" && !!guide.image;

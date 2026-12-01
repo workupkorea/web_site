@@ -151,11 +151,11 @@ export async function POST(req: Request) {
     }
   }
 
-  // 첨부파일(입점·제휴 문의 전용) — 브라우저가 Storage에 직접 올린 파일을 검증해 payload(_files)에 기록한다.
+  // 첨부파일(입점·제휴 문의, 단체복 문의의 로고 파일) — 브라우저가 Storage에 직접 올린 파일을 검증해 payload(_files)에 기록한다.
   // 클라이언트가 보낸 경로·크기는 믿지 않고, Storage에 실제로 존재하는 파일의 크기만 채택한다.
   const reqFiles: { path?: unknown; name?: unknown }[] = Array.isArray(body.files) ? body.files : [];
   delete p._files; // 클라이언트가 내부 키를 직접 넣는 것 방지
-  if (type === "wholesale" && reqFiles.length) {
+  if ((type === "wholesale" || type === "group_order") && reqFiles.length) {
     if (reqFiles.length > MAX_FILES) {
       return NextResponse.json({ error: `파일은 최대 ${MAX_FILES}개까지 첨부할 수 있습니다.` }, { status: 400 });
     }
@@ -169,7 +169,7 @@ export async function POST(req: Request) {
       const { data: listed } = await sb.storage.from(PARTNERSHIP_BUCKET).list(m[1], { limit: 20 });
       const obj = listed?.find((o) => o.name === m[2]);
       const size = Number((obj?.metadata as { size?: number } | undefined)?.size ?? 0);
-      if (!obj || validateFileMeta(String(f.name ?? ""), size)) {
+      if (!obj || validateFileMeta(String(f.name ?? ""), size, type)) {
         return NextResponse.json({ error: "첨부파일 업로드가 완료되지 않았습니다. 다시 첨부해 주세요." }, { status: 400 });
       }
       total += size;

@@ -20,7 +20,7 @@ export async function POST(req: Request) {
   for (const f of files) {
     const name = String(f.name ?? "");
     const size = Number(f.size);
-    const err = validateFileMeta(name, size);
+    const err = validateFileMeta(name, size, String(body.type ?? ""));
     if (err) return NextResponse.json({ error: err }, { status: 400 });
     total += size;
   }

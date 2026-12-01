@@ -5,13 +5,19 @@ import Image from "next/image";
 import Link from "next/link";
 import PrivacyConsentModal from "@/components/PrivacyConsentModal";
 import styles from "./group-order.module.css";
+import { MAX_FILES, MAX_FILE_MB, MAX_TOTAL_BYTES, RETENTION_MONTHS, fmtSize, validateFileMeta } from "@/lib/partnership-files";
+import { uploadAttachments } from "@/lib/inquiry-upload";
+import { loadUniformFiles } from "@/lib/uniform-files";
 
 // 접수 방식: live = 운영 접수(/api/inquiries), mock = 로컬·Preview용 모의 응답(운영 접수처로 전송하지 않음)
 type SubmitMode = "live" | "mock";
-type InquiryType = "logo_print" | "bulk_purchase";
+export type InquiryType = "logo_print" | "bulk_purchase";
 type FieldKey = "organization" | "contact" | "phone" | "email" | "quantity" | "agree";
 type Errors = Partial<Record<FieldKey, string>>;
 type Values = { organization: string; contact: string; phone: string; email: string; quantity: string; product: string; requiredDate: string; message: string };
+
+/** 다른 화면(/uniform)에서 넘어올 때 미리 채우는 값. 방문자가 자유롭게 고칠 수 있다. */
+export type GroupOrderPrefill = { type: InquiryType | null; quantity: string; product: string; message: string; fileIds: readonly string[] };
 
 const EMPTY_VALUES: Values = { organization: "", contact: "", phone: "", email: "", quantity: "", product: "", requiredDate: "", message: "" };
 
@@ -103,15 +109,34 @@ function Field({ id, label, required, error, aside, children }: { id: string; la
   );
 }
 
-export default function GroupOrderPage({ submitMode }: { submitMode: SubmitMode }) {
-  const [type, setType] = useState<InquiryType | null>(null);
-  const [values, setValues] = useState<Values>(EMPTY_VALUES);
+export default function GroupOrderPage({ submitMode, prefill }: { submitMode: SubmitMode; prefill: GroupOrderPrefill }) {
+  const [type, setType] = useState<InquiryType | null>(prefill.type);
+  const [values, setValues] = useState<Values>({ ...EMPTY_VALUES, quantity: prefill.quantity, product: prefill.product, message: prefill.message });
   const [agree, setAgree] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
   const [consentOpen, setConsentOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [failed, setFailed] = useState(false);
   const [done, setDone] = useState(false);
+  const [files, setFiles] = useState<File[]>([]);
+  const [fileNotice, setFileNotice] = useState("");
+  const fileKey = JSON.stringify(prefill.fileIds);
+  // 유니폼 견적함에서 넘어온 로고 파일을 브라우저 보관함에서 불러온다.
+  useEffect(() => {
+    const ids: string[] = JSON.parse(fileKey);
+    if (ids.length === 0) return;
+    let active = true;
+    loadUniformFiles(ids).then((found) => {
+      if (!active) return;
+      let total = 0;
+      const accepted = found.filter((file) => !validateFileMeta(file.name, file.size, "group_order") && (total += file.size) <= MAX_TOTAL_BYTES).slice(0, MAX_FILES);
+      setFiles(accepted);
+      setFileNotice(accepted.length < ids.length
+        ? `로고 파일 ${ids.length - accepted.length}개는 첨부하지 못했습니다. 접수 후 카카오톡이나 이메일로 보내 주세요. (최대 ${MAX_FILES}개, 파일당 ${MAX_FILE_MB}MB)`
+        : "");
+    });
+    return () => { active = false; };
+  }, [fileKey]);
   const submittingRef = useRef(false); // 상태 반영 전 연속 클릭까지 막는 즉시 잠금
   const consentButtonRef = useRef<HTMLButtonElement>(null);
   const doneRef = useRef<HTMLHeadingElement>(null);
@@ -171,13 +196,16 @@ export default function GroupOrderPage({ submitMode }: { submitMode: SubmitMode 
       `희망 상품: ${values.product.trim() || none}`,
       `필요한 날짜: ${values.requiredDate.trim() || none}`,
       `추가 요청사항: ${values.message.trim() || none}`,
+      ...(files.length ? [`첨부파일: ${files.map((file) => file.name).join(", ")}`] : []),
     ].join("\n");
     try {
+      const uploaded = files.length ? await uploadAttachments(files, "group_order") : [];
       const response = await fetch("/api/inquiries", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           type: "group_order",
+          files: uploaded,
           payload: {
             // 관리자 목록 제목: "[단체복] 회사명 / 담당자명". 구분 태그(subject)는 제목과 겹치므로 비운다.
             subject: "",
@@ -230,6 +258,8 @@ export default function GroupOrderPage({ submitMode }: { submitMode: SubmitMode 
   const resetPreview = () => {
     setType(null);
     setValues(EMPTY_VALUES);
+    setFiles([]);
+    setFileNotice("");
     setAgree(false);
     setErrors({});
     setFailed(false);
@@ -396,6 +426,21 @@ export default function GroupOrderPage({ submitMode }: { submitMode: SubmitMode 
                       />
                     </Field>
                   </div>
+                  {(files.length > 0 || fileNotice) && (
+                    <div className={styles.fullRow}>
+                      <p className={styles.label}>첨부 로고 파일</p>
+                      <ul className={styles.files}>
+                        {files.map((file, index) => (
+                          <li key={`${file.name}-${index}`}>
+                            <span>{file.name} ({fmtSize(file.size)})</span>
+                            <button type="button" className={styles.textButton} aria-label={`${file.name} 첨부 빼기`} onClick={() => setFiles((prev) => prev.filter((item) => item !== file))}>빼기</button>
+                          </li>
+                        ))}
+                      </ul>
+                      {fileNotice && <p className={styles.error}>{fileNotice}</p>}
+                      <p className={styles.fileNote}>문의를 제출할 때 함께 전송되며, 첨부파일은 {RETENTION_MONTHS}개월 보관 후 삭제됩니다.</p>
+                    </div>
+                  )}
                   <div className={styles.fullRow}>
                     <Field id="go-message" label="추가 요청사항">
                       <textarea
@@ -452,7 +497,7 @@ export default function GroupOrderPage({ submitMode }: { submitMode: SubmitMode 
 
       {consentOpen && (
         <PrivacyConsentModal
-          collectedItems="회사/단체명, 담당자명, 연락처, 이메일(선택), 문의 내용(예상 수량·희망 상품·필요한 날짜·추가 요청사항)"
+          collectedItems={`회사/단체명, 담당자명, 연락처, 이메일(선택), 문의 내용(예상 수량·희망 상품·필요한 날짜·추가 요청사항)${files.length ? `, 첨부 로고 파일(${RETENTION_MONTHS}개월 보관)` : ""}`}
           onClose={() => { setConsentOpen(false); requestAnimationFrame(() => consentButtonRef.current?.focus()); }}
         />
       )}

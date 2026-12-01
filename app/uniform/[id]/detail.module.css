@@ -1,0 +1,92 @@
+.page {
+  --ink: #0d0d0d;
+  --muted: #6b6b6b;
+  --line: #e4e4e4;
+  --soft: #f4f4f4;
+  --bg: #fff;
+  --gutter: 15px;
+  padding: 16px var(--gutter) 64px;
+  background: var(--bg);
+  color: var(--ink);
+  word-break: keep-all;
+}
+
+/* 좌우 여백은 사이트 헤더·푸터와 같은 선에 맞춘다. */
+@media (min-width: 768px) { .page { --gutter: 24px; } }
+@media (min-width: 1280px) { .page { --gutter: 70px; } }
+
+.page *, .page *::before, .page *::after { box-sizing: border-box; }
+.page :is(strong, b, th) { font-weight: 600; }
+.page :is(a, button, input):focus-visible { outline: 1px solid #e5541b; outline-offset: 2px; }
+
+.crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 13px; color: var(--muted); }
+.crumbs a { display: inline-flex; align-items: center; min-height: 44px; }
+.crumbs [aria-current] { color: var(--ink); }
+
+.top { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; }
+
+.gallery { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.mainImage { aspect-ratio: 5 / 6; overflow: hidden; background: var(--soft); }
+.mainImage img { width: 100%; height: 100%; object-fit: contain; }
+.thumbs { display: flex; gap: 2px; padding: 4px; overflow: auto; }
+.thumbs button { flex: 0 0 64px; height: 78px; overflow: hidden; border: 1px solid transparent; background: var(--soft); }
+.thumbs button[aria-pressed="true"] { border-color: var(--ink); }
+.thumbs img { width: 100%; height: 100%; object-fit: cover; }
+
+.info { display: flex; flex-direction: column; align-items: stretch; min-width: 0; border-top: 1px solid var(--ink); padding-top: 20px; }
+.sku { font-size: 12px; color: var(--muted); }
+.info h1 { margin-top: 4px; font-size: 22px; font-weight: 700; line-height: 1.25; letter-spacing: -0.02em; }
+.tag { align-self: flex-start; margin-top: 10px; font-size: 12px; font-weight: 600; color: #c4430f; }
+.priceBox { margin: 20px 0 0; padding-bottom: 20px; border-bottom: 1px solid var(--line); }
+.priceBox del { font-size: 13px; color: #6f7378; }
+.priceBox p { display: flex; align-items: baseline; gap: 8px; font-size: 22px; letter-spacing: -0.02em; }
+.priceBox em { font-style: normal; font-weight: 600; color: #c4430f; }
+.priceBox small, .hint { font-size: 13px; line-height: 1.6; color: var(--muted); }
+
+.info fieldset { min-width: 0; margin-top: 24px; border: 0; padding: 0; }
+.info legend { margin-bottom: 10px; font-size: 14px; font-weight: 600; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chips button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 64px; min-height: 44px; padding: 0 14px; border: 1px solid #cfcfcf; font-size: 14px; font-weight: 600; }
+.chips button[aria-pressed="true"] { border-color: var(--ink); background: var(--ink); color: #fff; }
+.chips button:disabled { background: var(--soft); color: #8a8e91; cursor: not-allowed; }
+.chips i { width: 16px; height: 16px; border: 1px solid #c9cbcd; border-radius: 50%; }
+
+.guide { margin-top: 24px; padding: 14px 0; border-block: 1px solid var(--line); font-size: 13px; line-height: 1.7; }
+.guide b { margin-right: 10px; font-size: 12px; color: #c4430f; }
+
+.customToggle { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0 10px; }
+.customToggle > * { display: flex; align-items: center; justify-content: center; min-height: 52px; border: 1px solid var(--ink); font-size: 14px; font-weight: 600; }
+/* 검정 채움은 선택된 쪽 하나에만 쓴다. 커스텀하기는 에디터로 이동하는 링크라 선택 상태가 없다. */
+.customToggle a:hover { background: var(--soft); }
+.customToggle button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+
+.quantity { display: grid; gap: 8px; margin: 16px 0 6px; font-size: 14px; font-weight: 600; }
+.quantity input { width: 100%; min-height: 52px; padding: 0 14px; border: 1px solid #cfcfcf; border-radius: 0; font-size: 16px; font-weight: 400; }
+.result { margin-top: 12px; padding: 14px 0; border-block: 1px solid var(--ink); font-size: 14px; line-height: 1.6; }
+.result dl div { display: flex; justify-content: space-between; gap: 12px; padding-top: 8px; }
+.result .total { align-items: baseline; font-size: 17px; font-weight: 600; }
+
+.actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 16px; }
+.actions :is(a, button) { display: flex; align-items: center; justify-content: center; min-height: 52px; border: 1px solid var(--ink); font-size: 14px; font-weight: 600; }
+.actions .primary { grid-column: 1 / -1; border-color: #c4430f; background: #c4430f; color: #fff; }
+.actions .primary:disabled { border-color: var(--soft); background: var(--soft); color: #767676; cursor: not-allowed; }
+.actions .wide { grid-column: 1 / -1; background: var(--ink); color: #fff; }
+.added { margin-top: 12px; font-size: 13px; line-height: 1.6; }
+.added a { font-weight: 600; text-decoration: underline; }
+.crumbs .cartLink { margin-left: auto; padding: 0 16px; border: 1px solid var(--ink); font-weight: 600; color: var(--ink); }
+
+.tabs { display: flex; gap: 28px; margin-top: 64px; border-bottom: 1px solid var(--ink); }
+.tabs button { min-height: 48px; margin-bottom: -1px; border-bottom: 1px solid transparent; font-size: 15px; color: var(--muted); }
+.tabs button[aria-selected="true"] { border-bottom-color: var(--ink); font-weight: 600; color: var(--ink); }
+.panel { max-width: 860px; margin: 0 auto; padding-top: 32px; font-size: 14px; line-height: 1.7; }
+.panel > div > img { display: block; width: 100%; height: auto; }
+
+@media (min-width: 900px) {
+  .top { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 56px; align-items: start; }
+  .gallery { display: grid; grid-template-columns: 82px minmax(0, 1fr); align-items: start; }
+  .mainImage { grid-column: 2; grid-row: 1; }
+  .mainImage:only-child { grid-column: 1 / -1; }
+  /* 큰 사진 높이를 넘는 썸네일은 목록 안에서 스크롤한다. */
+  .thumbs { grid-column: 1; grid-row: 1; flex-direction: column; height: 0; min-height: 100%; }
+  .thumbs button { flex: 0 0 92px; height: 92px; width: 74px; }
+}

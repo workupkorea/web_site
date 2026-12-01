@@ -1,0 +1,37 @@
+/* 매장 선택 상담 창 — 모바일에서는 아래에서 올라오는 시트, PC 에서는 가운데 창 */
+.dialog {
+  width: 100%; max-width: 100%; height: 88dvh; max-height: 88dvh; margin: auto 0 0; padding: 0; border: 0;
+  background: #fff; color: #17181a; word-break: keep-all;
+}
+.dialog::backdrop { background: rgba(0, 0, 0, 0.55); }
+.dialog *, .dialog *::before, .dialog *::after { box-sizing: border-box; }
+.dialog :is(a, button, input):focus-visible { outline: 1px solid #e5541b; outline-offset: -2px; }
+
+.panel { display: flex; flex-direction: column; height: 100%; padding: 16px 16px 0; text-align: left; }
+.panel header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.panel h2 { margin: 0 0 4px; font-size: 18px; font-weight: 700; color: #17181a; }
+.panel header p { font-size: 13px; color: #63676c; }
+.panel header button { flex-shrink: 0; width: 44px; height: 44px; border: 1px solid #dadada; }
+.panel input { width: 100%; min-height: 48px; margin-top: 14px; padding: 0 14px; border: 1px solid #cfcfcf; border-radius: 0; font-size: 16px; }
+
+.regions { display: flex; flex-shrink: 0; gap: 6px; overflow-x: auto; padding: 10px 0; scrollbar-width: none; }
+.regions button { flex-shrink: 0; min-width: 56px; min-height: 40px; padding: 0 12px; border: 1px solid #dadada; font-size: 13px; }
+.regions button[aria-pressed="true"] { border-color: #17181a; background: #17181a; color: #fff; }
+
+.body { flex: 1; min-height: 0; overflow-y: auto; border-top: 1px solid #17181a; }
+.body li { border-bottom: 1px solid #e4e4e4; }
+.body li[data-selected="true"] { background: #f6f6f6; }
+.store { display: grid; gap: 3px; width: 100%; padding: 14px 8px; text-align: left; }
+.store strong { font-size: 15px; font-weight: 600; }
+.store span { font-size: 13px; line-height: 1.5; color: #63676c; }
+.actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 0 8px 14px; }
+.actions a { display: flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 8px; border: 1px solid #17181a; background: #fff; text-align: center; font-size: 13px; font-weight: 600; color: #17181a; }
+.actions a:nth-child(-n + 2) { grid-column: 1 / -1; }
+.actions .call { border-color: #c4430f; background: #c4430f; color: #fff; }
+.state { padding: 40px 8px; text-align: center; font-size: 14px; color: #63676c; }
+.state button { text-decoration: underline; }
+
+@media (min-width: 640px) {
+  .dialog { width: 560px; height: min(720px, 86vh); margin: auto; }
+  .panel { padding: 24px 24px 0; }
+}

@@ -3,6 +3,7 @@ import { useEffect, useState, useMemo } from "react";
 import Link from "next/link";
 import * as XLSX from "xlsx";
 import { partsFromHours } from "@/lib/storeHours";
+import { isNewStore, newStoreBaseDate } from "@/data/stores";
 
 type StoreRow = {
   id: number;
@@ -24,6 +25,8 @@ type StoreRow = {
   store_url: string;
   is_active: boolean;
   page_active: boolean;
+  show_new?: boolean; // 컬럼 마이그레이션 전에는 undefined
+  activated_at?: string | null;
   sort_order: number;
   product_ids: string[] | null;
   created_at: string;
@@ -262,6 +265,11 @@ export default function ListTab() {
   };
   const togglePageActive = (store: StoreRow) => updateStore(store, { page_active: !store.page_active });
 
+  const toggleShowNew = async (store: StoreRow) => {
+    const ok = await updateStore(store, { show_new: store.show_new === false });
+    if (!ok) alert("신규매장 표시 저장에 실패했습니다. DB에 show_new 컬럼이 추가됐는지 확인하세요.");
+  };
+
   const toggleOne = (id: number) => {
     setSelected((prev) => {
       const next = new Set(prev);
@@ -448,6 +456,7 @@ export default function ListTab() {
                 <th className="px-3 py-2.5 text-left text-[11px] font-semibold text-gray-500 uppercase whitespace-nowrap"><button type="button" onClick={() => toggleSort("phone")} className="inline-flex items-center gap-1 uppercase hover:text-gray-900">전화<span className={sortKey === "phone" ? "text-gray-900" : "text-gray-300"}>{sortKey === "phone" ? (sortDir === "asc" ? "▲" : "▼") : "↕"}</span></button></th>
                 <th className="px-3 py-2.5 text-left text-[11px] font-semibold text-gray-500 uppercase whitespace-nowrap"><button type="button" onClick={() => toggleSort("is_active")} className="inline-flex items-center gap-1 uppercase hover:text-gray-900">상태<span className={sortKey === "is_active" ? "text-gray-900" : "text-gray-300"}>{sortKey === "is_active" ? (sortDir === "asc" ? "▲" : "▼") : "↕"}</span></button></th>
                 <th className="px-3 py-2.5 text-left text-[11px] font-semibold text-gray-500 uppercase whitespace-nowrap"><button type="button" onClick={() => toggleSort("page_active")} className="inline-flex items-center gap-1 uppercase hover:text-gray-900">스토어 페이지<span className={sortKey === "page_active" ? "text-gray-900" : "text-gray-300"}>{sortKey === "page_active" ? (sortDir === "asc" ? "▲" : "▼") : "↕"}</span></button></th>
+                <th className="px-3 py-2.5 text-left text-[11px] font-semibold text-gray-500 whitespace-nowrap">신규매장</th>
                 <th className="px-3 py-2.5 text-left text-[11px] font-semibold text-gray-500 uppercase whitespace-nowrap"><button type="button" onClick={() => toggleSort("created_at")} className="inline-flex items-center gap-1 uppercase hover:text-gray-900">등록일<span className={sortKey === "created_at" ? "text-gray-900" : "text-gray-300"}>{sortKey === "created_at" ? (sortDir === "asc" ? "▲" : "▼") : "↕"}</span></button></th>
                 <th className="px-3 py-2.5 text-[11px] font-semibold text-gray-500 whitespace-nowrap"><button type="button" onClick={() => toggleSort("updated_at")} className="inline-flex items-center gap-1 hover:text-gray-900">수정일<span className={sortKey === "updated_at" ? "text-gray-900" : "text-gray-300"}>{sortKey === "updated_at" ? (sortDir === "asc" ? "▲" : "▼") : "↕"}</span></button></th>
               </tr>
@@ -455,7 +464,7 @@ export default function ListTab() {
             <tbody className="divide-y divide-gray-100">
               {loading ? (
                 <tr>
-                  <td colSpan={12} className="px-5 py-16 text-center text-gray-400">
+                  <td colSpan={13} className="px-5 py-16 text-center text-gray-400">
                     <div className="flex items-center justify-center gap-2">
                       <div className="w-5 h-5 border-2 border-gray-300 border-t-[#303236] rounded-full animate-spin" />
                       불러오는 중...
@@ -464,7 +473,7 @@ export default function ListTab() {
                 </tr>
               ) : filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={12} className="px-5 py-16 text-center text-gray-400">
+                  <td colSpan={13} className="px-5 py-16 text-center text-gray-400">
                     {stores.length === 0
                       ? <div>
                           <p className="text-base font-medium mb-2">등록된 매장이 없습니다.</p>
@@ -542,6 +551,20 @@ export default function ListTab() {
                         >
                           ↗
                         </Link>
+                      )}
+                    </td>
+                    <td className="px-3 py-2.5">
+                      <button
+                        type="button"
+                        onClick={() => toggleShowNew(store)}
+                        aria-pressed={store.show_new !== false}
+                        aria-label={`${store.name} 신규매장 표시`}
+                        className={`cursor-pointer whitespace-nowrap px-2 py-0.5 text-[11px] font-semibold transition-colors hover:underline ${store.show_new !== false ? "bg-[var(--admin-info-bg)] text-[var(--admin-info)]" : "bg-slate-100 text-slate-600"}`}
+                      >
+                        {store.show_new !== false ? "ON" : "OFF"}
+                      </button>
+                      {store.is_active && isNewStore({ createdAt: newStoreBaseDate(store.created_at, store.activated_at), showNew: store.show_new }) && (
+                        <span className="ml-1.5 whitespace-nowrap text-[11px] text-gray-500">노출중</span>
                       )}
                     </td>
                     <td className="px-3 py-2.5 text-gray-500 text-[11px] font-mono whitespace-nowrap">{fmtDate(store.created_at)}</td>

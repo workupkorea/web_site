@@ -1,6 +1,6 @@
 import { createAdminClient } from "@/lib/supabase-server";
 import { activateDueStores, closeDueStores } from "@/lib/store-changes";
-import { stores as staticStores, type Store } from "@/data/stores";
+import { stores as staticStores, newStoreBaseDate, type Store } from "@/data/stores";
 
 // 주소 정규화(공백 제거) — 1차 정확 매칭 키
 const normAddr = (s: string) => (s ?? "").replace(/\s+/g, "").trim();
@@ -91,10 +91,8 @@ export async function getPublicStores(region?: string): Promise<Store[]> {
         hours: s.hours ?? "",
         phone: s.phone ?? "",
         pageActive: s.page_active ?? true,
-        // NEW 기준일 = 등록일과 (비활성→)재활성일 중 더 최근
-        ...(s.created_at || s.activated_at
-          ? { createdAt: [s.created_at, s.activated_at].filter(Boolean).sort().pop() as string }
-          : {}),
+        createdAt: newStoreBaseDate(s.created_at, s.activated_at),
+        showNew: s.show_new ?? true,
         ...(products.length > 0 ? { products } : {}),
       };
     });

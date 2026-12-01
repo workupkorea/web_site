@@ -19,6 +19,7 @@ export type StoreFormData = {
   store_url: string;
   is_active: boolean;
   page_active: boolean;
+  show_new: boolean;
   open_date: string;
   close_date: string;
   close_reason: string;
@@ -125,7 +126,7 @@ type InitialData = Partial<{
   name: string; store_code: string; ship_name: string | null; region: string; address: string; hours: string; phone: string;
   store_type: string; description: string; brands: string[] | string;
   parking: boolean; kakao_channel_url: string; store_url: string;
-  is_active: boolean; page_active: boolean; open_date: string | null; close_date: string | null; close_reason: string | null; sort_order: number | string; image_urls: string[];
+  is_active: boolean; page_active: boolean; show_new: boolean; open_date: string | null; close_date: string | null; close_reason: string | null; sort_order: number | string; image_urls: string[];
   product_ids: string[]; lat: unknown; lng: unknown;
 }>;
 
@@ -159,6 +160,7 @@ export default function StoreForm({
         store_url: d?.store_url ?? "",
         is_active: d?.is_active ?? true,
         page_active: d?.page_active ?? (storeId ? true : false), // 신규 등록은 비노출이 기본
+        show_new: d?.show_new ?? true,
         open_date: d?.open_date ?? "",
         close_date: d?.close_date ?? "",
         close_reason: d?.close_reason ?? "",
@@ -553,7 +555,7 @@ export default function StoreForm({
               {["폐업", "점주변경", "이전", "계약종료"].map((r) => <option key={r} value={r} />)}
             </datalist>
           </div>
-          <div className="col-span-2 flex flex-nowrap items-center gap-6 whitespace-nowrap">
+          <div className="col-span-2 flex flex-wrap items-center gap-x-6 gap-y-3 whitespace-nowrap">
             <label className="flex items-center gap-2 cursor-pointer">
               <input
                 type="checkbox"
@@ -580,6 +582,15 @@ export default function StoreForm({
                 className="w-4 h-4 rounded border-gray-300 accent-[#303236]"
               />
               <span className="text-sm font-medium text-gray-700">스토어 페이지 노출</span>
+            </label>
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={form.show_new}
+                onChange={(e) => set("show_new", e.target.checked)}
+                className="w-4 h-4 rounded border-gray-300 accent-[#303236]"
+              />
+              <span className="text-sm font-medium text-gray-700">신규매장 표시</span>
             </label>
           </div>
           {/* 매장 사진 */}
@@ -651,6 +662,7 @@ export default function StoreForm({
         <p>· 폐업 예정일: 폐업일 전까지는 정상 노출되고, 폐업일 당일에 자동으로 폐업 처리(비활성)됩니다.</p>
         <p>· 활성 (공개): 켜면 매장 찾기 목록과 지도에 이 매장이 보입니다. 끄면 고객에게 아예 안 보입니다.</p>
         <p>· 스토어 페이지 노출: 켜면 이 매장의 상세 페이지를 고객이 열어볼 수 있습니다. 활성(공개)도 같이 켜져 있어야 합니다.</p>
+        <p>· 신규매장 표시: 켜면 등록(또는 재활성) 후 60일 동안 신규 뱃지와 신규 매장 목록에 나옵니다. 끄면 바로 빠집니다.</p>
       </div>
 
       {/* 판매제품 (공개 매장에서만 노출) */}

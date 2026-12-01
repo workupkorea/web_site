@@ -22,6 +22,7 @@ const TRACKED_FIELDS: { key: string; label: string; long?: boolean; bool?: boole
   { key: "parking", label: "주차" },
   { key: "is_active", label: "활성" },
   { key: "page_active", label: "스토어 페이지 노출" },
+  { key: "show_new", label: "신규매장 표시" },
   { key: "open_date", label: "오픈 예정일" },
   { key: "close_date", label: "폐업 예정일" },
   { key: "close_reason", label: "폐업 사유" },

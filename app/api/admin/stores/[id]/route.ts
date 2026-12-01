@@ -62,6 +62,12 @@ export async function PUT(req: Request, { params }: Params) {
   const nextActive = closedAt ||isOpenPending(openDate) ? false : (body.is_active ?? true);
   const reactivated = prev?.is_active === false && nextActive === true;
 
+  // 신규매장 표시: show_new 컬럼 마이그레이션 전에는 저장 대상에서 제외하고, 끄려는 요청만 안내와 함께 거절한다.
+  const hasShowNew = !!prev && "show_new" in prev;
+  if (!hasShowNew && body.show_new === false) {
+    return NextResponse.json({ error: "신규매장 표시 설정은 DB에 show_new 컬럼을 추가한 뒤 사용할 수 있습니다." }, { status: 400 });
+  }
+
   const nowIso = new Date().toISOString();
   const fields = {
     name: body.name,
@@ -77,6 +83,7 @@ export async function PUT(req: Request, { params }: Params) {
     parking: body.parking ?? false,
     is_active: nextActive,
     page_active: body.page_active ?? true,
+    ...(hasShowNew ? { show_new: body.show_new ?? prev.show_new } : {}),
     store_type: body.store_type ?? "직영점",
     kakao_channel_url: body.kakao_channel_url ?? "",
     store_url: body.store_url ?? "",

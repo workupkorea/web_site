@@ -11,13 +11,19 @@ export type Store = {
   products?: StoreProduct[];
   pageActive?: boolean;
   createdAt?: string; // 매장 등록일(ISO) — 신규오픈 뱃지 판단용
+  showNew?: boolean; // 관리자 '신규매장 표시' 스위치 (false 면 기간 내여도 제외)
 };
 
 // 등록 후 이 기간(일) 동안 '신규오픈' 뱃지·신규 매장 목록에 노출 (2개월)
 const NEW_STORE_DAYS = 60;
 
-export function isNewStore(store: Pick<Store, "createdAt">): boolean {
-  if (!store.createdAt) return false;
+// 신규 판정 기준일 = 등록일과 (비활성→)재활성일 중 더 최근
+export function newStoreBaseDate(createdAt?: string | null, activatedAt?: string | null): string | undefined {
+  return [createdAt, activatedAt].filter(Boolean).sort().pop() ?? undefined;
+}
+
+export function isNewStore(store: Pick<Store, "createdAt" | "showNew">): boolean {
+  if (store.showNew === false || !store.createdAt) return false;
   const created = new Date(store.createdAt).getTime();
   if (Number.isNaN(created)) return false;
   return Date.now() - created < NEW_STORE_DAYS * 24 * 60 * 60 * 1000;

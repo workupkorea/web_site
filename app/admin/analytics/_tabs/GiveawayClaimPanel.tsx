@@ -1,5 +1,5 @@
 "use client";
-import { Fragment, useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { downloadText, toCsv } from "@/lib/giveaway";
 import type { ClaimDoc } from "@/lib/giveaway-claims";
 import GiveawayCostBox from "./GiveawayCostBox";
@@ -79,7 +79,7 @@ const readDmSent = (): Record<string, string> => {
   }
 };
 
-export default function GiveawayClaimPanel({ record, commentIdByUser = {}, onLoadCommentIds, onComplete, bare = false }: { record: RecordLike; commentIdByUser?: Record<string, string>; onLoadCommentIds?: (postUrl: string) => Promise<number>; onComplete?: (id: string, done: boolean) => void; bare?: boolean }) {
+export default function GiveawayClaimPanel({ record, commentIdByUser = {}, onLoadCommentIds, onComplete, bare = false, title }: { record: RecordLike; commentIdByUser?: Record<string, string>; onLoadCommentIds?: (postUrl: string) => Promise<number>; onComplete?: (id: string, done: boolean) => void; bare?: boolean; title?: ReactNode }) {
   const [doc, setDoc] = useState<ClaimDoc | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -440,22 +440,29 @@ export default function GiveawayClaimPanel({ record, commentIdByUser = {}, onLoa
       ),
     );
 
+  const status = (
+    <>
+    {doc && (
+      <span className={`text-[13px] font-semibold ${submittedN === doc.entries.length ? "text-emerald-600" : "text-amber-600"}`}>
+        제출 {submittedN}/{doc.entries.length}명 · 마감 {fmtDt(doc.deadline)}
+      </span>
+    )}
+    {doc && (
+      <span className={`text-[13px] font-semibold ${allShipped ? "text-emerald-600" : "text-gray-500"}`}>
+        📦 발송 {shippedN}/{doc.entries.length}명
+      </span>
+    )}
+    {stale && <span className="text-[12px] text-red-600">당첨자가 바뀌었습니다 — "마감·사이즈 저장"을 눌러 반영하세요</span>}
+    {msg && <span className="text-[13px] text-gray-500">{msg}</span>}
+    </>
+  );
+
   return (
-    <div className={bare ? "mt-3" : "mt-4 border border-gray-200 rounded-xl p-4 bg-white"}>
+    <div className={title ? "" : bare ? "mt-3" : "mt-4 border border-gray-200 rounded-xl p-4 bg-white"}>
       <div className="flex items-center gap-3 flex-wrap">
+        {title}
         {!bare && <h3 className="text-[15px] font-bold text-gray-800">배송 정보 수집</h3>}
-        {doc && (
-          <span className={`text-[13px] font-semibold ${submittedN === doc.entries.length ? "text-emerald-600" : "text-amber-600"}`}>
-            제출 {submittedN}/{doc.entries.length}명 · 마감 {fmtDt(doc.deadline)}
-          </span>
-        )}
-        {doc && (
-          <span className={`text-[13px] font-semibold ${allShipped ? "text-emerald-600" : "text-gray-500"}`}>
-            📦 발송 {shippedN}/{doc.entries.length}명
-          </span>
-        )}
-        {stale && <span className="text-[12px] text-red-600">당첨자가 바뀌었습니다 — "마감·사이즈 저장"을 눌러 반영하세요</span>}
-        {msg && <span className="text-[13px] text-gray-500">{msg}</span>}
+        {!title && status}
         {doc && (
           <div className="ml-auto flex flex-wrap items-center justify-end gap-x-2 gap-y-1.5">
                 <div className="flex items-center gap-1 rounded-lg border border-gray-200 bg-gray-50/70 px-1.5 py-0.5">
@@ -516,6 +523,7 @@ export default function GiveawayClaimPanel({ record, commentIdByUser = {}, onLoa
           </div>
         )}
       </div>
+      {title && <div className="mt-2 flex items-center gap-3 flex-wrap empty:hidden">{status}</div>}
 
       {loading ? (
         <p className="mt-2 text-[13px] text-gray-400">불러오는 중…</p>

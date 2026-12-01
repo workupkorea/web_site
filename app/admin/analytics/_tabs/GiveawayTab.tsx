@@ -2171,11 +2171,10 @@ export default function GiveawayTab() {
       {/* 3-3. 배송 정보 수집 — 추첨 결과와 분리 */}
       {record && !drawing && (
         <section className={card}>
-          <div className="flex items-center gap-3 flex-wrap">
-            {foldTitle("ship", "📦 배송 정보 수집")}
-          </div>
-          {!folded.ship && (
-            <GiveawayClaimPanel key={record.id} record={record} bare commentIdByUser={commentIdByUser} onLoadCommentIds={loadCommentIds} onComplete={completeEvent} />
+          {folded.ship ? (
+            foldTitle("ship", "📦 배송 정보 수집")
+          ) : (
+            <GiveawayClaimPanel key={record.id} record={record} bare title={foldTitle("ship", "📦 배송 정보 수집")} commentIdByUser={commentIdByUser} onLoadCommentIds={loadCommentIds} onComplete={completeEvent} />
           )}
         </section>
       )}

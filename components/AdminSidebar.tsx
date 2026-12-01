@@ -111,6 +111,17 @@ export const navGroups: NavGroup[] = [
           </svg>
         ),
       },
+      {
+        label: "유니폼 관리",
+        href: "/admin/uniform",
+        exact: true,
+        superAdminOnly: true,
+        icon: (
+          <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24" aria-hidden="true">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M9 4 4 7l2 4 2-1v10h8V10l2 1 2-4-5-3a3 3 0 01-6 0z" />
+          </svg>
+        ),
+      },
     ],
   },
   // ── 4. 스토어 관리 ────────────────────────────────────────────────────────

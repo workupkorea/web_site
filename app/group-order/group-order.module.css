@@ -37,6 +37,12 @@
   border-left: 3px solid var(--orange); color: var(--ink); font-size: 14px; line-height: 1.5;
 }
 
+/* 첨부 로고 파일 */
+.files li { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 44px; border-bottom: 1px solid var(--line); font-size: 14px; }
+.files span { min-width: 0; overflow-wrap: anywhere; }
+.files button { flex-shrink: 0; min-width: 44px; min-height: 44px; }
+.fileNote { margin-top: 8px; color: var(--muted); font-size: 13px; line-height: 1.5; }
+
 /* A. 메인 안내 */
 .intro { margin-bottom: 18px; }
 .title {

@@ -19,12 +19,16 @@ const NO_AUDIT_SECTIONS = new Set(["admin_favorites"]);
 // 이 범용 API로는 읽기/쓰기 모두 막고, /api/admin/wjumun/* 전용 라우트로만 다룬다.
 const WJUMUN_PRIVATE_SECTIONS = new Set(["wjumun_credentials", "wjumun_snapshot"]);
 
+// 유니폼 설정은 비공개 화면의 내용이라 전용 라우트(/api/admin/uniform)로만 다룬다.
+const isPrivateSection = (section: string) =>
+  WJUMUN_PRIVATE_SECTIONS.has(section) || section === "uniform_page" || section.startsWith(PROMOTION_SETTINGS_PREFIX);
+
 export async function GET(
   _req: Request,
   { params }: { params: Promise<{ section: string }> }
 ) {
   const { section } = await params;
-  if (WJUMUN_PRIVATE_SECTIONS.has(section) || section.startsWith(PROMOTION_SETTINGS_PREFIX)) {
+  if (isPrivateSection(section)) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
   if ((SENSITIVE_SECTIONS.has(section) || section.startsWith("giveaway_")) && !(await isAdmin())) {
@@ -46,7 +50,7 @@ export async function PUT(
 ) {
   if (!(await isAdmin())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const { section } = await params;
-  if (WJUMUN_PRIVATE_SECTIONS.has(section) || section.startsWith(PROMOTION_SETTINGS_PREFIX)) {
+  if (isPrivateSection(section)) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
   let config = await req.json();

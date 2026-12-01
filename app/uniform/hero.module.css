@@ -1,0 +1,38 @@
+/* 상단 배너: 가운데 제목과 버튼, 아래에 팀처럼 나란히 선 모델컷.
+   --bg 는 상품 대표 사진의 배경색과 같아야 사진 경계가 보이지 않는다.
+   --h 는 사진(정사각) 크기, 한 사람이 차지하는 폭은 그보다 좁아 서로 겹친다. */
+.hero { --bg: #ebebeb; --h: 240px; --step: 0.47; isolation: isolate; overflow: hidden; background: var(--bg); text-align: center; }
+
+.copy { padding: 28px var(--gutter) 0; }
+.copy h1 { font-size: 26px; font-weight: 700; line-height: 1.3; letter-spacing: -0.02em; }
+.copy p { margin-top: 10px; font-size: 14px; line-height: 1.6; color: #5f6265; }
+.actions { display: flex; justify-content: center; gap: 6px; margin-top: 18px; }
+.actions a { display: inline-flex; flex: 1; align-items: center; justify-content: center; min-height: 48px; padding: 0 16px; background: #fff; border: 1px solid #dadada; border-radius: 3px; font-size: 14px; font-weight: 600; }
+.actions .primary { background: #000; border-color: #000; color: #fff; }
+
+.lineup { display: flex; justify-content: center; margin-top: 16px; }
+.lineup li { width: calc(var(--h) * var(--step)); }
+/* darken: 겹친 사진의 밝은 배경이 옆 사람을 가리지 않는다. 누르는 영역은 겹치지 않게 한 사람 폭만. */
+.lineup a { display: flex; justify-content: center; height: var(--h); }
+.lineup img { flex-shrink: 0; width: var(--h); height: var(--h); max-width: none; mix-blend-mode: darken; pointer-events: none; }
+.lineup li.md, .lineup li.lg, .lineup li.xl { display: none; }
+.hero a:focus-visible { outline: 1px solid #e5541b; outline-offset: 2px; }
+.lineup a:focus-visible { outline-offset: -2px; }
+
+@media (min-width: 600px) {
+  .hero { --h: 300px; }
+  .copy h1 br { display: none; }
+  .actions a { flex: 0 0 160px; }
+  .lineup li.md { display: block; }
+}
+@media (min-width: 900px) {
+  .hero { --h: 320px; }
+  .copy { padding-top: 40px; }
+  .copy h1 { font-size: 30px; }
+  .actions a { flex: 0 0 144px; min-height: 44px; }
+  .lineup li.lg { display: block; }
+}
+@media (min-width: 1200px) {
+  .hero { --h: 380px; --step: 0.5; }
+  .lineup li.xl { display: block; }
+}
