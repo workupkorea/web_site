@@ -5,7 +5,7 @@ import { getFooterConfig } from "@/lib/footer-server";
 import { canViewUniform, getUniformConfig, getUniformProducts, uniformMetadata } from "@/lib/uniform-server";
 
 export async function generateMetadata(): Promise<Metadata> {
-  return uniformMetadata("워크업 유니폼", "/uniform");
+  return uniformMetadata("워크업 단체복", "/uniform");
 }
 
 export const dynamic = "force-dynamic";

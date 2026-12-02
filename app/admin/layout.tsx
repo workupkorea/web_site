@@ -50,6 +50,17 @@ export default async function AdminLayout({ children }: { children: React.ReactN
             </svg>
             매장스케줄
           </Link>
+          <Link
+            href="/arrival"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex min-h-9 items-center gap-1.5 whitespace-nowrap rounded-full bg-white/10 px-3 text-xs font-semibold text-slate-100 transition-colors hover:bg-white/20"
+          >
+            <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
+            </svg>
+            입고스케줄
+          </Link>
           <AdminLogoutButton />
         </div>
       </header>

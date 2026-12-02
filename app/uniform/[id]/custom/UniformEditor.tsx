@@ -63,7 +63,7 @@ export default function UniformEditor({ product, rules, rulesConfirmed, color, s
   return (
     <main className={styles.page}>
       <nav className={styles.crumbs} aria-label="현재 위치">
-        <Link href="/uniform">워크업 유니폼</Link><span aria-hidden="true">/</span>
+        <Link href="/uniform">워크업 단체복</Link><span aria-hidden="true">/</span>
         <Link href={`/uniform/${product.id}`}>{product.name}</Link><span aria-hidden="true">/</span>
         <span aria-current="page">로고 커스텀</span>
       </nav>

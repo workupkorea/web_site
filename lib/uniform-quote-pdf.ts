@@ -60,7 +60,7 @@ export async function createUniformQuotePdf({ summary, custom, supplier, rulesCo
   doc.registerFontkit(fontkit);
   const regular = await doc.embedFont(regularBytes, FONT_OPTIONS);
   const bold = await doc.embedFont(boldBytes, FONT_OPTIONS);
-  doc.setTitle(`워크업 유니폼 예상 견적서 ${formatDate(issuedAt)}`);
+  doc.setTitle(`워크업 단체복 예상 견적서 ${formatDate(issuedAt)}`);
   doc.setAuthor(supplier.companyName);
 
   let page: PDFPage = doc.addPage([PAGE.width, PAGE.height]);

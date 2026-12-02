@@ -10,7 +10,7 @@ import { canViewUniform, getUniformConfig, getUniformProducts, uniformMetadata }
 const PREVIEW_SLOTS = 12;
 
 export async function generateMetadata(): Promise<Metadata> {
-  return uniformMetadata("유니폼 제작사례", "/uniform/cases");
+  return uniformMetadata("단체복 제작사례", "/uniform/cases");
 }
 
 export const dynamic = "force-dynamic";
@@ -26,7 +26,7 @@ export default async function Page() {
     <main className={styles.page}>
       <section className={`${styles.showcase} ${styles.showcaseFull}`} aria-labelledby="uniform-cases-title">
         <nav className={styles.crumbs} aria-label="현재 위치">
-          <Link href="/uniform">워크업 유니폼</Link><span aria-hidden="true">/</span><span aria-current="page">제작사례</span>
+          <Link href="/uniform">워크업 단체복</Link><span aria-hidden="true">/</span><span aria-current="page">제작사례</span>
         </nav>
         <div className={styles.showcaseHead}>
           <div>

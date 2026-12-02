@@ -44,7 +44,7 @@ export async function PUT(req: Request) {
     resource: "site-settings",
     resourceLabel: "사이트 설정",
     target: UNIFORM_SECTION,
-    summary: `유니폼 설정 저장 (${config.published ? "공개" : "비공개"})`,
+    summary: `단체복 설정 저장 (${config.published ? "공개" : "비공개"})`,
   });
   return NextResponse.json({ config, updatedAt: data[0].updated_at });
 }

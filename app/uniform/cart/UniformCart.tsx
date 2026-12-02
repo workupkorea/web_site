@@ -91,7 +91,7 @@ export default function UniformCart({ products, supplier, rules, rulesConfirmed 
   return (
     <main className={styles.page}>
       <nav className={styles.crumbs} aria-label="현재 위치">
-        <Link href="/uniform">워크업 유니폼</Link><span aria-hidden="true">/</span><span aria-current="page">견적함</span>
+        <Link href="/uniform">워크업 단체복</Link><span aria-hidden="true">/</span><span aria-current="page">견적함</span>
       </nav>
       <h1>견적함</h1>
 

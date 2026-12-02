@@ -57,9 +57,13 @@ export interface ArrivalProduct {
   sheetEditedAt?: string;
   /** 시트의 주차별 주문·판매. 판매 통계 아카이브용이라 arrival_products에는 저장하지 않는다 */
   weekly?: WeeklySales[];
+  /** 관리자가 직접 지정한 시즌(예: 26FW). 시트 값이 아니라 arrival_overrides에 저장. 없으면 입고일로 자동 분류 */
+  season?: string;
 }
 
 export interface ArrivalOverride {
+  /** 시즌 직접 지정. 빈 문자열이면 지정 해제(자동 분류) */
+  season?: string;
   arrivalDate?: string;
   status?: ArrivalStatus;
   image?: string | null;
@@ -109,6 +113,7 @@ function rowToOverride(row: any): ArrivalOverride {
     status:        row.status ?? undefined,
     image:         row.image ?? undefined,
     detailUrl:     row.detail_url ?? undefined,
+    season:        row.season ?? undefined,
     changeHistory: (row.change_history as ChangeHistoryEntry[]) ?? [],
   };
 }
@@ -145,6 +150,7 @@ export async function getArrivalProducts(): Promise<ArrivalProduct[]> {
       if (ov.status !== undefined) result.status = ov.status;
     }
     if (withImage && ov.image !== undefined) result.image = ov.image;
+    if (withImage && ov.season !== undefined) result.season = ov.season; // 시즌도 상품코드(기본) 키 기준
     if (ov.detailUrl !== undefined) result.detailUrl = ov.detailUrl;
     if (ov.changeHistory !== undefined) result.changeHistory = ov.changeHistory;
   }
@@ -211,9 +217,10 @@ export async function saveArrivalOverride(
 
   // 이미지는 항상 상품코드(기본) 키에만 저장한다. 날짜별 키에 두면 다른 경로(빠른 업로드 등)로 바꾼
   // 최신 이미지와 충돌하고, 입고일이 바뀌면 조회되지 않는 키에 저장되어 예전 이미지가 되살아난다.
+  // 시즌도 같은 이유로 기본 키에만 저장한다 (입고일이 바뀌어도 유지).
   if (originalDate) {
     const newImage = data.image !== undefined ? data.image : prev.image; // 날짜 키에 남은 기존 이미지는 기본 키로 이전
-    if (newImage !== undefined) {
+    if (newImage !== undefined || data.season !== undefined) {
       const { data: baseExisting } = await supabase
         .from("arrival_overrides")
         .select("*")
@@ -224,10 +231,12 @@ export async function saveArrivalOverride(
         override_key:   productCode,
         arrival_date:   base.arrivalDate ?? null,
         status:         base.status ?? null,
-        image:          newImage ?? null,
+        image:          (newImage !== undefined ? newImage : base.image) ?? null,
         detail_url:     base.detailUrl ?? null,
         change_history: base.changeHistory ?? [],
         updated_at:     new Date().toISOString(),
+        // season 컬럼은 지정했을 때만 보낸다 (마이그레이션 전에도 다른 저장이 깨지지 않도록)
+        ...(data.season !== undefined ? { season: data.season || null } : {}),
       });
     }
     merged.image = undefined;
@@ -241,6 +250,7 @@ export async function saveArrivalOverride(
     detail_url:     merged.detailUrl ?? null,
     change_history: changeHistory,
     updated_at:     new Date().toISOString(),
+    ...(!originalDate && data.season !== undefined ? { season: data.season || null } : {}),
   });
 }
 

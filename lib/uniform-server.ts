@@ -18,7 +18,7 @@ export const canViewUniform = async (config: UniformConfig) => config.published 
 export async function uniformMetadata(title: string, path: string): Promise<Metadata> {
   // 권한이 없는 사람에게는 탭 제목으로도 페이지의 존재가 드러나지 않게 한다.
   if (!(await canViewUniform(await getUniformConfig()))) return { robots: { index: false, follow: false } };
-  return pageMetadata({ title, description: "워크업 유니폼 상품과 예상 견적 확인.", path, noindex: true });
+  return pageMetadata({ title, description: "워크업 단체복 상품과 예상 견적 확인.", path, noindex: true });
 }
 
 async function fetchProducts(ids: string[]): Promise<Product[]> {

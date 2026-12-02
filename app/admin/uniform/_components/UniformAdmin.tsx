@@ -118,8 +118,8 @@ export default function UniformAdmin() {
     setMessage("");
     if (found.length) return;
     if (config.published !== savedPublished && !window.confirm(config.published
-      ? "저장하면 누구나 유니폼 화면을 볼 수 있게 됩니다. 공개할까요?"
-      : "저장하면 유니폼 화면이 관리자 전용으로 바뀝니다. 비공개로 바꿀까요?")) return;
+      ? "저장하면 누구나 단체복 화면을 볼 수 있게 됩니다. 공개할까요?"
+      : "저장하면 단체복 화면이 관리자 전용으로 바뀝니다. 비공개로 바꿀까요?")) return;
     setSaving(true);
     try {
       const data = await fetch("/api/admin/uniform", {

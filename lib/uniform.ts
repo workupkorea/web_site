@@ -78,7 +78,7 @@ export type UniformCopy = {
 export const UNIFORM_SECTIONS = [
   { id: "hero", label: "상단 배너" },
   { id: "benefits", label: "안내 4칸" },
-  { id: "products", label: "유니폼 상품" },
+  { id: "products", label: "단체복 상품" },
   { id: "methods", label: "로고 작업 방식" },
   { id: "cases", label: "제작사례" },
   { id: "steps", label: "진행 순서" },
@@ -137,12 +137,12 @@ export const DEFAULT_UNIFORM_CONFIG: UniformConfig = {
   },
   cases: [
     sampleCase("logistics", "c640c77cb4dcd544b4dcc790cf13", "물류센터 현장 근무복", "자수", 60),
-    sampleCase("cafe", "c18cb85cb098c640d50c-d3f4b85c-d2f0c154ce20", "카페 매장 유니폼", "자수", 24),
+    sampleCase("cafe", "c18cb85cb098c640d50c-d3f4b85c-d2f0c154ce20", "카페 매장 단체복", "자수", 24),
     sampleCase("workshop", "c624bc84d54f-d2f0c154ce20", "사내 워크숍 단체 티셔츠", "나염", 120),
     sampleCase("welcome", "c2dcd2f0-c640d50c-b9e8d22cb9e8", "신규 입사자 웰컴 맨투맨", "디지털 프린팅", 40),
   ],
   copy: {
-    heroTitle1: "우리 팀의 유니폼,",
+    heroTitle1: "우리 팀의 단체복,",
     heroTitle2: `${UNIFORM_MIN_TOKEN}벌부터 간편하게`,
     heroSubtitle: "워크업 단체복 · 로고를 더해 예상 견적을 확인하세요.",
     heroModels: [

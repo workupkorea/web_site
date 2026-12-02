@@ -51,7 +51,7 @@ export default function UniformPage({ config, products, kakaoUrl }: { config: Un
     ),
     products: (
       <section id="uniform-products" className={styles.section}>
-        <h2>유니폼 상품</h2>
+        <h2>단체복 상품</h2>
         <div className={styles.uses} role="group" aria-label="상품 종류 선택">
           <button type="button" aria-pressed={category === "all"} onClick={() => setCategory("all")}>전체<span>{products.length}</span></button>
           {UNIFORM_CATEGORIES.map((item) => (

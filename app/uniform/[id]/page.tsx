@@ -9,7 +9,7 @@ type Props = { params: Promise<{ id: string }> };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
   const detail = await getUniformProductDetail(id, await getUniformConfig());
-  return uniformMetadata(detail ? `${detail.product.name} 유니폼` : "워크업 유니폼", `/uniform/${id}`);
+  return uniformMetadata(detail ? `${detail.product.name} 단체복` : "워크업 단체복", `/uniform/${id}`);
 }
 
 export const dynamic = "force-dynamic";
