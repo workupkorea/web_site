@@ -30,6 +30,38 @@ function NewBadge() {
   );
 }
 
+// ── 커피·금 아이콘 (SVG 인라인, 애니메이션은 globals.css .mk-*) ──────────────
+function CoffeeIcon({ size }: { size: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" style={{ overflow: "visible" }}>
+      {["", "mk-steam2", "mk-steam3"].map((d, i) => (
+        <path key={i} className={`mk-steam ${d}`} d={`M${8 + i * 4} 8c-1-1.2 1-2 0-3.5`} stroke="#8A8A85" strokeWidth="1.5" strokeLinecap="round" fill="none" />
+      ))}
+      <path d="M5 10h11v5a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4z" fill="#6F4E37" />
+      <path d="M16 11.5h1.4a2.2 2.2 0 0 1 0 4.4H16" stroke="#6F4E37" strokeWidth="1.8" fill="none" />
+      <rect x="3" y="20" width="15" height="1.8" rx=".9" fill="#B08968" />
+    </svg>
+  );
+}
+
+function GoldIcon({ size }: { size: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" style={{ overflow: "visible" }}>
+      <g className="mk-bob">
+        <polygon points="3,19 7,11 17,11 21,19" fill="#F2B705" stroke="#B8860B" strokeWidth="1" strokeLinejoin="round" />
+        <polygon points="7,11 17,11 16,14 8,14" fill="#FFD54A" />
+      </g>
+      <path className="mk-spark" d="M20 3l1 2.4 2.4 1-2.4 1-1 2.4-1-2.4-2.4-1 2.4-1z" fill="#FFD54A" stroke="#B8860B" strokeWidth=".6" />
+    </svg>
+  );
+}
+
+// 면(face) 공통 스타일: 원 안에 겹쳐 놓고 rotateY로 번갈아 보여줌
+const faceStyle: React.CSSProperties = {
+  position: "absolute", inset: 0, borderRadius: "50%",
+  display: "flex", alignItems: "center", justifyContent: "center",
+};
+
 // ── 카드 마커 (레벨 ≤ 8) ───────────────────────────────
 function CardMarker({ name, selected, isNew }: { name: string; selected: boolean; isNew?: boolean }) {
   return (
@@ -42,7 +74,15 @@ function CardMarker({ name, selected, isNew }: { name: string; selected: boolean
         color: "#fff",
         boxShadow: selected ? "0 3px 12px rgba(244,171,28,0.45)" : "0 2px 8px rgba(0,0,0,0.28)",
         transition: "background 0.15s,color 0.15s",
-      }}>{name}</div>
+        display: "flex", alignItems: "center", gap: 6, paddingLeft: 6,
+      }}>
+        {/* 커피 ↔ 금 번갈아 회전하는 아이콘 칸 */}
+        <span style={{ position: "relative", width: 20, height: 20, flex: "none", borderRadius: "50%", background: "#fff" }}>
+          <span className="mk-flip-a" style={faceStyle}><CoffeeIcon size={15} /></span>
+          <span className="mk-flip-b" style={faceStyle}><GoldIcon size={15} /></span>
+        </span>
+        {name}
+      </div>
       <div style={{
         width: 0, height: 0, marginTop: "-2px",
         borderLeft: "5px solid transparent", borderRight: "5px solid transparent",
@@ -57,15 +97,17 @@ function PinMarker({ selected, isNew }: { selected: boolean; isNew?: boolean }) 
   return (
     <div style={{ display: "inline-flex", flexDirection: "column", alignItems: "center", transform: "translateX(-50%)", cursor: "pointer", position: "relative" }}>
       {isNew && <NewBadge />}
-      <div style={{
-        width: 26, height: 26, borderRadius: "50%",
-        background: selected ? "#303236" : "#E5541B",
-        boxShadow: "0 3px 10px rgba(0,0,0,0.45)",
-        display: "flex", alignItems: "center", justifyContent: "center",
-        fontSize: 11, fontWeight: 900, fontFamily: "sans-serif",
-        color: "white",
-        transition: "background 0.15s,color 0.15s",
-      }}>W</div>
+      {/* W → 커피 → 금 순서로 회전하는 핀 (주기 6초) */}
+      <div style={{ position: "relative", width: 26, height: 26, boxShadow: "0 3px 10px rgba(0,0,0,0.45)", borderRadius: "50%" }}>
+        <div className="mk-pin-w" style={{
+          ...faceStyle,
+          background: selected ? "#303236" : "#E5541B",
+          fontSize: 11, fontWeight: 900, fontFamily: "sans-serif", color: "white",
+          transition: "background 0.15s",
+        }}>W</div>
+        <div className="mk-pin-coffee" style={{ ...faceStyle, background: "#fff", border: "1px solid #E5541B" }}><CoffeeIcon size={18} /></div>
+        <div className="mk-pin-gold" style={{ ...faceStyle, background: "#fff", border: "1px solid #E5541B" }}><GoldIcon size={18} /></div>
+      </div>
       <div style={{
         width: 0, height: 0, marginTop: "-2px",
         borderLeft: "5px solid transparent", borderRight: "5px solid transparent",

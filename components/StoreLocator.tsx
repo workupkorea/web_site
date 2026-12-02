@@ -679,6 +679,32 @@ export default function StoreLocator({
         {/* ── 매장 목록 ── */}
         <div ref={listRef} className="space-y-2 scroll-mt-4">
 
+          {/* ── 프로모션 배너: 금캐러 가자 (온라인 스토어 바로 위) ── */}
+          <a
+            href="https://www.workupkorea.com/workup_luckup/promo"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="relative overflow-hidden flex items-center justify-between gap-3 min-h-[64px] px-4 py-3 bg-[#303236] border border-[#F2B705] text-white"
+          >
+            <span className="promo-shine" aria-hidden="true" />
+            <span className="relative flex items-center gap-3 min-w-0">
+              <span className="promo-ring relative w-10 h-10 md:w-11 md:h-11 rounded-full bg-white flex items-center justify-center flex-shrink-0" aria-hidden="true">
+                <svg width="28" height="28" viewBox="0 0 24 24" style={{ overflow: "visible" }}>
+                  <g className="mk-bob">
+                    <polygon points="3,19 7,11 17,11 21,19" fill="#F2B705" stroke="#B8860B" strokeWidth="1" strokeLinejoin="round" />
+                    <polygon points="7,11 17,11 16,14 8,14" fill="#FFD54A" />
+                  </g>
+                  <path className="mk-spark" d="M20 3l1 2.4 2.4 1-2.4 1-1 2.4-1-2.4-2.4-1 2.4-1z" fill="#FFD54A" stroke="#B8860B" strokeWidth=".6" />
+                </svg>
+              </span>
+              <span className="min-w-0">
+                <span className="block font-extrabold text-sm md:text-lg leading-tight break-keep text-[#FFD54A]">12월 워크업에 금캐러 가자!</span>
+                <span className="hidden md:block text-[13px] mt-0.5 text-gray-300">지금 바로 참여하고 확인해 보세요</span>
+              </span>
+            </span>
+            <span className="promo-cta relative text-xs md:text-[13px] font-bold px-3 md:px-4 min-h-[44px] flex items-center bg-[#E5541B] flex-shrink-0"><span className="md:hidden">참여하기</span><span className="hidden md:inline">지금 참여하기</span></span>
+          </a>
+
           {/* ── 온라인 스토어 (위치 무관, 항상 최상단 고정) ── */}
           <div className="bg-white overflow-hidden border border-gray-200">
             <button
