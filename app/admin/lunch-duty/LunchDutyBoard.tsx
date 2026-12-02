@@ -29,6 +29,7 @@ const SUPPORT_LABELS = ["1차", "2차"];
 
 export default function LunchDutyBoard({ month, prevMonth, nextMonth, roster, days, leaves, counts, today, log, basePath = "/admin/lunch-duty" }: Props) {
   const [pending, startTransition] = useTransition();
+  const isAdminView = basePath === "/admin/lunch-duty"; // 단독(외부) 페이지에서는 관리 기능을 숨긴다
   const [notice, setNotice] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   // 알림은 잠시 보여준 뒤 자동으로 사라진다
   useEffect(() => {
@@ -97,7 +98,7 @@ export default function LunchDutyBoard({ month, prevMonth, nextMonth, roster, da
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <h1 className="text-xl font-bold text-slate-900">매장 근무 스케쥴</h1>
-          {basePath === "/admin/lunch-duty" && (
+          {isAdminView && (
             <Link href="/lunch-duty" target="_blank" className="inline-flex min-h-11 items-center rounded border border-slate-300 bg-white px-3 text-sm font-semibold">단독 페이지</Link>
           )}
         </div>
@@ -128,6 +129,8 @@ export default function LunchDutyBoard({ month, prevMonth, nextMonth, roster, da
         >
           랜덤 배정
         </button>
+        {isAdminView && (
+          <>
         <button
           type="button"
           disabled={pending}
@@ -140,10 +143,12 @@ export default function LunchDutyBoard({ month, prevMonth, nextMonth, roster, da
           일괄 등록 {bulkOpen ? "닫기" : "열기"}
         </button>
         <Link href="/admin/lunch-duty/roster" className="inline-flex min-h-11 items-center rounded border border-slate-300 bg-white px-3 text-sm font-semibold">명단 관리</Link>
+          </>
+        )}
         </div>
       </div>
 
-      {bulkOpen && (
+      {isAdminView && bulkOpen && (
         <div className="flex flex-wrap items-end gap-3 rounded border border-sky-200 bg-sky-50 p-3">
           <label className="text-sm">
             <span className="mb-1 block font-semibold">매니저</span>
@@ -274,11 +279,11 @@ export default function LunchDutyBoard({ month, prevMonth, nextMonth, roster, da
         <ul className="grid grid-cols-2 gap-1.5 sm:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8">
           {staffOf(roster).map((m) => (
             <li key={m.name} className="flex items-center justify-between rounded border border-slate-200 bg-slate-50 px-2 py-1.5">
-              <span className="truncate text-slate-700">
-                {m.name}
-                {m.junior && <span className="ml-1 rounded bg-amber-100 px-1 text-[10px] font-semibold text-amber-800">1년 미만</span>}
+              <span className="flex min-w-0 flex-col items-start leading-tight text-slate-700">
+                <span className="truncate">{m.name}</span>
+                {m.junior && <span className="mt-0.5 whitespace-nowrap rounded bg-amber-100 px-1 text-[10px] font-semibold text-amber-800">1년 미만</span>}
               </span>
-              <b className="ml-2 text-base text-slate-900">{counts[m.name] ?? 0}<span className="text-xs font-normal text-slate-500">회</span></b>
+              <b className="ml-2 shrink-0 whitespace-nowrap text-base text-slate-900">{counts[m.name] ?? 0}<span className="text-xs font-normal text-slate-500">회</span></b>
             </li>
           ))}
         </ul>
@@ -310,7 +315,7 @@ export default function LunchDutyBoard({ month, prevMonth, nextMonth, roster, da
         />
       )}
 
-      {basePath === "/admin/lunch-duty" && log.length > 0 && (
+      {isAdminView && log.length > 0 && (
         <details className="rounded border border-slate-200 bg-white p-3 text-sm">
           <summary className="cursor-pointer font-semibold">최근 변경 이력</summary>
           <ul className="mt-2 space-y-1 text-slate-600">
