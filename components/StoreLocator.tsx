@@ -699,10 +699,10 @@ export default function StoreLocator({
               </span>
               <span className="min-w-0">
                 <span className="block font-extrabold text-sm md:text-lg leading-tight break-keep text-[#FFD54A]">12월 워크업에 금캐러 가자!</span>
-                <span className="hidden md:block text-[13px] mt-0.5 text-gray-300">지금 바로 참여하고 확인해 보세요</span>
+                <span className="hidden md:block text-[13px] mt-0.5 text-gray-300">지금 확인하고 워크업에 방문해 보세요</span>
               </span>
             </span>
-            <span className="promo-cta relative text-xs md:text-[13px] font-bold px-3 md:px-4 min-h-[44px] flex items-center bg-[#E5541B] flex-shrink-0"><span className="md:hidden">참여하기</span><span className="hidden md:inline">지금 참여하기</span></span>
+            <span className="promo-cta relative text-xs md:text-[13px] font-bold px-3 md:px-4 min-h-[44px] flex items-center bg-[#E5541B] flex-shrink-0"><span className="md:hidden">확인하기</span><span className="hidden md:inline">지금 확인하기</span></span>
           </a>
 
           {/* ── 온라인 스토어 (위치 무관, 항상 최상단 고정) ── */}
