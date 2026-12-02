@@ -1,5 +1,4 @@
 import { unstable_noStore as noStore } from "next/cache";
-import { randomBytes, timingSafeEqual } from "crypto";
 import { createAdminClient } from "@/lib/supabase-server";
 import {
   DEFAULT_ROSTER, computeMonth, emptyMonth,
@@ -68,27 +67,9 @@ export async function mutateLunchMonth(
   return error ? { ok: false, error: "저장하지 못했습니다. 잠시 후 다시 시도해 주세요." } : { ok: true };
 }
 
-// 단독(외부) 페이지 공유 링크 토큰 — 링크를 아는 사람만 연차 등록·교환·대체를 할 수 있다.
-const SHARE_SECTION = "lunch_duty_share";
-
-/** 공유 토큰 조회(create=true 이면 없을 때 새로 만든다). */
-export async function getShareToken(create: boolean): Promise<string | null> {
-  noStore();
-  const db = createAdminClient();
-  const { data } = await db.from("site_settings").select("config").eq("section", SHARE_SECTION).maybeSingle();
-  const saved = (data?.config as { token?: string } | null)?.token;
-  if (typeof saved === "string" && saved.length >= 20) return saved;
-  if (!create) return null;
-  const token = randomBytes(18).toString("hex");
-  const { error } = await db.from("site_settings").upsert({ section: SHARE_SECTION, config: { token }, updated_at: new Date().toISOString() }, { onConflict: "section" });
-  return error ? null : token;
-}
+// 단독(외부) 페이지 — /lunch-duty/pop. 로그인 없이 주소만 알면 열리고, 이 값으로 서버 동작을 허용한다.
+export const EXTERNAL_SLUG = "pop";
 
 export async function isValidShareToken(token: unknown): Promise<boolean> {
-  if (typeof token !== "string" || token.length < 20 || token.length > 100) return false;
-  const saved = await getShareToken(false);
-  if (!saved) return false;
-  const a = Buffer.from(token);
-  const b = Buffer.from(saved);
-  return a.length === b.length && timingSafeEqual(a, b);
+  return token === EXTERNAL_SLUG;
 }

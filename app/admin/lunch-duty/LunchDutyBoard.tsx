@@ -100,7 +100,7 @@ export default function LunchDutyBoard({ month, prevMonth, nextMonth, roster, da
         <div className="flex items-center gap-3">
           <h1 className="text-xl font-bold text-slate-900">매장 근무 스케쥴</h1>
           {isAdminView && (
-            <Link href={token ? `/lunch-duty/${token}` : "/lunch-duty"} target="_blank" className="inline-flex min-h-11 items-center rounded border border-slate-300 bg-white px-3 text-sm font-semibold">단독 페이지</Link>
+            <Link href="/lunch-duty/pop" target="_blank" className="inline-flex min-h-11 items-center rounded border border-slate-300 bg-white px-3 text-sm font-semibold">단독 페이지</Link>
           )}
         </div>
         <div className="flex items-center gap-2">
