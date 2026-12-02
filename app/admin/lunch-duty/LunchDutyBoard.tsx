@@ -111,10 +111,10 @@ export default function LunchDutyBoard({ month, prevMonth, nextMonth, roster, da
             <Link href="/lunch-duty/pop" target="_blank" className="inline-flex min-h-11 items-center rounded border border-slate-300 bg-white px-3 text-sm font-semibold">단독 페이지</Link>
           )}
         </div>
-        <div className="flex items-center gap-2">
-          <label className="flex items-center gap-1.5 text-sm font-semibold">
+        <div className="flex w-full flex-wrap items-center justify-between gap-2 md:w-auto md:justify-end">
+          <label className="flex w-full items-center gap-1.5 whitespace-nowrap text-sm font-semibold md:w-auto">
             직원별 보기
-            <select value={filterName} onChange={(e) => setFilterName(e.target.value)} className="min-h-11 rounded border border-slate-300 bg-white px-2 text-sm font-normal">
+            <select value={filterName} onChange={(e) => setFilterName(e.target.value)} className="min-h-11 min-w-0 flex-1 rounded border border-slate-300 bg-white px-2 text-sm font-normal">
               <option value="">전체</option>
               <optgroup label="매니저">
                 {storeSorted.map((m) => <option key={m.name} value={m.name}>{m.name}</option>)}
@@ -123,11 +123,11 @@ export default function LunchDutyBoard({ month, prevMonth, nextMonth, roster, da
                 {staffSorted.map((m) => <option key={m.name} value={m.name}>{m.name}</option>)}
               </optgroup>
             </select>
-            {filterName && <span className="text-xs font-normal text-slate-600">{days.filter(involves).length}일</span>}
+            {filterName && <span className="shrink-0 whitespace-nowrap text-xs font-normal text-slate-600">{days.filter(involves).length}일</span>}
           </label>
-          <Link href={`${basePath}?month=${prevMonth}`} className="inline-flex min-h-11 items-center rounded border border-slate-300 bg-white px-3 text-sm font-semibold">이전 달</Link>
-          <span className="min-w-24 text-center text-base font-bold">{year}년 {mon}월</span>
-          <Link href={`${basePath}?month=${nextMonth}`} className="inline-flex min-h-11 items-center rounded border border-slate-300 bg-white px-3 text-sm font-semibold">다음 달</Link>
+          <Link href={`${basePath}?month=${prevMonth}`} className="inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded border border-slate-300 bg-white px-3 text-sm font-semibold">이전 달</Link>
+          <span className="min-w-24 whitespace-nowrap text-center text-base font-bold">{year}년 {mon}월</span>
+          <Link href={`${basePath}?month=${nextMonth}`} className="inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded border border-slate-300 bg-white px-3 text-sm font-semibold">다음 달</Link>
         </div>
       </div>
 
@@ -259,7 +259,7 @@ export default function LunchDutyBoard({ month, prevMonth, nextMonth, roster, da
               const past = date < today;
               const dayLeaves = leaves.filter((l) => l.date === date);
               return (
-                <div key={ci} className={`space-y-1.5 border p-2 md:border-0 ${past ? "border-slate-200 bg-slate-100 text-slate-400" : "border-slate-200 bg-white"} ${filterName ? (involves(day) ? "ring-2 ring-inset ring-violet-500" : "opacity-30") : ""}`}>
+                <div key={ci} className={`space-y-1.5 border p-2 md:border-0 ${past ? "border-slate-200 bg-slate-100 text-slate-400" : "border-slate-200 bg-white"} ${filterName ? (involves(day) ? "ring-2 ring-inset ring-violet-500" : "hidden md:block md:opacity-30") : ""}`}>
                   <div className="flex items-center justify-between text-xs">
                     <span className={`font-semibold ${past ? "text-slate-400" : "text-slate-700"}`}>{mon}/{dateNum} ({WEEKDAY_LABELS[day.weekday]}){date === today ? " · 오늘" : ""}</span>
                     {!day.holiday && <select
