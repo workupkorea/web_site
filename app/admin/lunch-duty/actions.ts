@@ -25,6 +25,7 @@ async function run(
   const res = await mutateLunchMonth(month, admin.name, change, logText);
   if (!res.ok) return res;
   revalidatePath("/admin/lunch-duty");
+  revalidatePath("/lunch-duty");
   return { ok: true, message };
 }
 

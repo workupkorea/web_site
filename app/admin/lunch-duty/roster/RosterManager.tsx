@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import type { LunchMember, LunchRole } from "@/lib/lunch-duty";
 import { isStoreManager } from "@/lib/lunch-duty";
 import { addMember, moveMember, removeMember, updateMember } from "../actions";
@@ -42,6 +42,12 @@ function DayPicker({ value, onChange }: { value: number[]; onChange: (v: number[
 export default function RosterManager({ roster }: { roster: LunchMember[] }) {
   const [pending, startTransition] = useTransition();
   const [notice, setNotice] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
+  // 알림은 잠시 보여준 뒤 자동으로 사라진다
+  useEffect(() => {
+    if (!notice) return;
+    const t = setTimeout(() => setNotice(null), notice.kind === "ok" ? 3000 : 6000);
+    return () => clearTimeout(t);
+  }, [notice]);
   const [editing, setEditing] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState("");
   const [editJunior, setEditJunior] = useState(false);

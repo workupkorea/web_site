@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import type { LunchDay, LunchLeave, LunchMember } from "@/lib/lunch-duty";
 import LeaveDialog from "./LeaveDialog";
 import SwapDialog from "./SwapDialog";
@@ -20,15 +20,22 @@ type Props = {
   leaves: LunchLeave[];
   counts: Record<string, number>;
   today: string;
+  basePath?: string; // 이 화면의 경로(기본: 관리자 화면, 단독 페이지는 /lunch-duty)
   log: { at: string; by: string; text: string }[];
 };
 
 const WEEKDAY_LABELS = ["일", "월", "화", "수", "목", "금", "토"];
 const SUPPORT_LABELS = ["1차", "2차"];
 
-export default function LunchDutyBoard({ month, prevMonth, nextMonth, roster, days, leaves, counts, today, log }: Props) {
+export default function LunchDutyBoard({ month, prevMonth, nextMonth, roster, days, leaves, counts, today, log, basePath = "/admin/lunch-duty" }: Props) {
   const [pending, startTransition] = useTransition();
   const [notice, setNotice] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
+  // 알림은 잠시 보여준 뒤 자동으로 사라진다
+  useEffect(() => {
+    if (!notice) return;
+    const t = setTimeout(() => setNotice(null), notice.kind === "ok" ? 3000 : 6000);
+    return () => clearTimeout(t);
+  }, [notice]);
   const [menu, setMenu] = useState<CellRef | null>(null); // 팝업이 열린 근무 칸
   const [leaveDraft, setLeaveDraft] = useState<string | null>(null); // 연차 등록 팝업
   const [bulkOpen, setBulkOpen] = useState(false);
@@ -88,17 +95,18 @@ export default function LunchDutyBoard({ month, prevMonth, nextMonth, roster, da
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-xl font-bold text-slate-900">매장 근무 스케쥴</h1>
+        <div className="flex items-center gap-3">
+          <h1 className="text-xl font-bold text-slate-900">매장 근무 스케쥴</h1>
+          {basePath === "/admin/lunch-duty" && (
+            <Link href="/lunch-duty" target="_blank" className="inline-flex min-h-11 items-center rounded border border-slate-300 bg-white px-3 text-sm font-semibold">단독 페이지</Link>
+          )}
+        </div>
         <div className="flex items-center gap-2">
-          <Link href={`/admin/lunch-duty?month=${prevMonth}`} className="inline-flex min-h-11 items-center rounded border border-slate-300 bg-white px-3 text-sm font-semibold">이전 달</Link>
+          <Link href={`${basePath}?month=${prevMonth}`} className="inline-flex min-h-11 items-center rounded border border-slate-300 bg-white px-3 text-sm font-semibold">이전 달</Link>
           <span className="min-w-24 text-center text-base font-bold">{year}년 {mon}월</span>
-          <Link href={`/admin/lunch-duty?month=${nextMonth}`} className="inline-flex min-h-11 items-center rounded border border-slate-300 bg-white px-3 text-sm font-semibold">다음 달</Link>
+          <Link href={`${basePath}?month=${nextMonth}`} className="inline-flex min-h-11 items-center rounded border border-slate-300 bg-white px-3 text-sm font-semibold">다음 달</Link>
         </div>
       </div>
-
-      <p className="text-sm text-slate-600">
-        하루 {STORE_HEADCOUNT}명 기준입니다. 연차는 매장 매니저만 등록하며, 매니저가 연차를 내면 그만큼 사무실 직원이 더 투입되어 뒷순번이 앞칸으로 당겨집니다. 지난 날짜도 회색이지만 이름을 눌러 수정할 수 있습니다. 이름을 누르면 팝업이 떠서 다른 날 근무자와 교환하거나 다른 직원으로 대체할 수 있습니다. 바뀐 칸은 "변경"으로 표시됩니다.
-      </p>
 
       {notice && (
         <div role="status" className={`rounded border px-3 py-2 text-sm ${notice.kind === "ok" ? "border-emerald-300 bg-emerald-50 text-emerald-800" : "border-red-300 bg-red-50 text-red-700"}`}>
@@ -106,7 +114,12 @@ export default function LunchDutyBoard({ month, prevMonth, nextMonth, roster, da
         </div>
       )}
 
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <ul className="min-w-64 flex-1 list-disc space-y-0.5 pl-4 text-xs text-slate-600">
+          <li>하루 {STORE_HEADCOUNT}명 기준 (매니저 + 사무실 지원)</li>
+          <li>이름 클릭: 다른 날 근무자와 교환 / 다른 직원으로 대체</li>
+        </ul>
+        <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"
           disabled={pending}
@@ -127,6 +140,7 @@ export default function LunchDutyBoard({ month, prevMonth, nextMonth, roster, da
           일괄 등록 {bulkOpen ? "닫기" : "열기"}
         </button>
         <Link href="/admin/lunch-duty/roster" className="inline-flex min-h-11 items-center rounded border border-slate-300 bg-white px-3 text-sm font-semibold">명단 관리</Link>
+        </div>
       </div>
 
       {bulkOpen && (
@@ -256,10 +270,18 @@ export default function LunchDutyBoard({ month, prevMonth, nextMonth, roster, da
       </div>
 
       <section className="rounded border border-slate-200 bg-white p-3 text-sm">
-        <h2 className="mb-1.5 font-semibold">사무실 직원 이 달 근무 횟수</h2>
-        <p className="flex flex-wrap gap-x-4 gap-y-1 text-slate-700">
-          {staffOf(roster).map((m) => <span key={m.name}>{m.name}{m.junior ? "(1년 미만)" : ""} <b>{counts[m.name] ?? 0}</b></span>)}
-        </p>
+        <h2 className="mb-2 font-semibold">사무실 직원 이 달 근무 횟수</h2>
+        <ul className="grid grid-cols-2 gap-1.5 sm:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8">
+          {staffOf(roster).map((m) => (
+            <li key={m.name} className="flex items-center justify-between rounded border border-slate-200 bg-slate-50 px-2 py-1.5">
+              <span className="truncate text-slate-700">
+                {m.name}
+                {m.junior && <span className="ml-1 rounded bg-amber-100 px-1 text-[10px] font-semibold text-amber-800">1년 미만</span>}
+              </span>
+              <b className="ml-2 text-base text-slate-900">{counts[m.name] ?? 0}<span className="text-xs font-normal text-slate-500">회</span></b>
+            </li>
+          ))}
+        </ul>
       </section>
 
       {leaveDraft && (() => {
@@ -288,7 +310,7 @@ export default function LunchDutyBoard({ month, prevMonth, nextMonth, roster, da
         />
       )}
 
-      {log.length > 0 && (
+      {basePath === "/admin/lunch-duty" && log.length > 0 && (
         <details className="rounded border border-slate-200 bg-white p-3 text-sm">
           <summary className="cursor-pointer font-semibold">최근 변경 이력</summary>
           <ul className="mt-2 space-y-1 text-slate-600">
