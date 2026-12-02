@@ -108,6 +108,19 @@ export default function LunchDutyBoard({ month, prevMonth, nextMonth, roster, da
           )}
         </div>
         <div className="flex items-center gap-2">
+          <label className="flex items-center gap-1.5 text-sm font-semibold">
+            직원별 보기
+            <select value={filterName} onChange={(e) => setFilterName(e.target.value)} className="min-h-11 rounded border border-slate-300 bg-white px-2 text-sm font-normal">
+              <option value="">전체</option>
+              <optgroup label="매장 매니저">
+                {storeOf(roster).map((m) => <option key={m.name} value={m.name}>{m.name}</option>)}
+              </optgroup>
+              <optgroup label="사무실 직원">
+                {staffOf(roster).map((m) => <option key={m.name} value={m.name}>{m.name}</option>)}
+              </optgroup>
+            </select>
+            {filterName && <span className="text-xs font-normal text-slate-600">{days.filter(involves).length}일</span>}
+          </label>
           <Link href={`${basePath}?month=${prevMonth}`} className="inline-flex min-h-11 items-center rounded border border-slate-300 bg-white px-3 text-sm font-semibold">이전 달</Link>
           <span className="min-w-24 text-center text-base font-bold">{year}년 {mon}월</span>
           <Link href={`${basePath}?month=${nextMonth}`} className="inline-flex min-h-11 items-center rounded border border-slate-300 bg-white px-3 text-sm font-semibold">다음 달</Link>
@@ -127,19 +140,6 @@ export default function LunchDutyBoard({ month, prevMonth, nextMonth, roster, da
           <li>1차 : 12시 - 1시 근무 / 2차 : 1시 - 2시 근무</li>
         </ul>
         <div className="flex flex-wrap items-center gap-2">
-        <label className="flex items-center gap-1.5 text-sm font-semibold">
-          직원별 보기
-          <select value={filterName} onChange={(e) => setFilterName(e.target.value)} className="min-h-11 rounded border border-slate-300 bg-white px-2 text-sm font-normal">
-            <option value="">전체</option>
-            <optgroup label="매장 매니저">
-              {storeOf(roster).map((m) => <option key={m.name} value={m.name}>{m.name}</option>)}
-            </optgroup>
-            <optgroup label="사무실 직원">
-              {staffOf(roster).map((m) => <option key={m.name} value={m.name}>{m.name}</option>)}
-            </optgroup>
-          </select>
-          {filterName && <span className="text-xs font-normal text-slate-600">{days.filter(involves).length}일</span>}
-        </label>
         {isAdminView && (
           <>
         <button
