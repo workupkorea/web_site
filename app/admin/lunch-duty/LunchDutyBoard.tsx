@@ -124,7 +124,7 @@ export default function LunchDutyBoard({ month, prevMonth, nextMonth, roster, da
         <ul className="min-w-64 flex-1 list-disc space-y-0.5 pl-4 text-xs text-slate-600">
           <li>하루 {STORE_HEADCOUNT}명 기준 (매니저 + 사무실 지원)</li>
           <li>이름 클릭: 다른 날 근무자와 교환 / 다른 직원으로 대체</li>
-          <li>1차 : 12시 - 1시 근무 (2시 식사) / 2차 : 1시 - 2시 근무</li>
+          <li>1차 : 12시 - 1시 근무 / 2차 : 1시 - 2시 근무</li>
         </ul>
         <div className="flex flex-wrap items-center gap-2">
         <label className="flex items-center gap-1.5 text-sm font-semibold">
