@@ -120,15 +120,6 @@ export const navGroups: NavGroup[] = [
         ),
       },
       {
-        label: "매장 근무 스케쥴",
-        href: "/admin/lunch-duty",
-        icon: (
-          <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24" aria-hidden="true">
-            <path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4l3 2M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-          </svg>
-        ),
-      },
-      {
         label: "제품 목록",
         href: "/admin/products",
         icon: (
@@ -552,6 +543,12 @@ export default function AdminSidebar({ superAdmin: superAdminProp }: { superAdmi
 
         {/* 그룹 (아코디언) */}
         {visibleNavGroups.map((group) => {
+          // 즐겨찾기한 메뉴는 이 목록에서 빠지고(위 즐겨찾기 영역에만 표시), 해제하면 다시 나타난다.
+          const shownItems = group.items
+            .filter((item) => !item.superAdminOnly || superAdmin)
+            .map((item) => (isDropdown(item) ? { ...item, children: item.children.filter((c) => !isFavorite(c.href)) } : item))
+            .filter((item) => (isDropdown(item) ? item.children.length > 0 : !isFavorite(item.href)));
+          if (shownItems.length === 0) return null;
           const isGroupOpen = openGroup === group.label;
           const groupActive = activeGroup === group.label;
 
@@ -620,7 +617,7 @@ export default function AdminSidebar({ superAdmin: superAdminProp }: { superAdmi
 
               {isGroupOpen && (
                 <div className="space-y-0.5 mt-0.5 pb-1">
-                  {group.items.filter(item => !item.superAdminOnly || superAdmin).map((item) => {
+                  {shownItems.map((item) => {
                     if (isDropdown(item)) {
                       const isOpen = openDropdowns.has(item.label);
                       const hasActive = item.children.some((c) => isLeafActive(c, pathname, searchStr));

@@ -75,6 +75,8 @@ export async function setSlots(month: string, date: string, count: number, token
   if (!inMonth(month, date) || !isWeekday(date) || !Number.isInteger(count) || count < 0 || count > MAX_SUPPORT_SLOTS) return bad;
   const weekday = new Date(`${date}T00:00:00Z`).getUTCDay();
   const roster = await getLunchRoster();
+  const lowest = autoSupportCount(roster, weekday, new Set((await getLunchMonth(month)).data.leaves.filter((l) => l.date === date).map((l) => l.name)));
+  if (count > 0 && count < lowest) return { ok: false, error: `${date}은 매장 4명을 맞추려면 사무실 지원이 최소 ${lowest}명 필요합니다.` };
   return run(month, (d) => {
     const onLeave = new Set(d.leaves.filter((l) => l.date === date).map((l) => l.name));
     if (count === autoSupportCount(roster, weekday, onLeave)) delete d.slots[date]; else d.slots[date] = count;

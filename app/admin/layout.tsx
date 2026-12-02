@@ -19,13 +19,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       <header className="bg-[var(--admin-ink)] h-12 flex items-center justify-between px-3 sm:px-6 flex-shrink-0 z-20 border-b border-white/5">
         <div className="flex items-center gap-3 sm:gap-5">
           <Link href="/admin" className="flex items-center gap-3 group" title="대시보드로 이동">
-            <div className="w-8 h-8 bg-[var(--admin-accent)] flex items-center justify-center">
-              <span className="text-white text-[13px] font-black tracking-tight">WU</span>
-            </div>
-            <p className="text-white font-bold text-base tracking-wide leading-none group-hover:text-blue-300 transition-colors">WORKUP</p>
-          </Link>
-          <Link href="/admin/promotions/entries" className="inline-flex min-h-11 items-center whitespace-nowrap px-1 text-sm font-semibold text-slate-200 hover:text-white">
-            프로모션
+            <p className="text-white font-bold text-base tracking-wide leading-none group-hover:text-blue-300 transition-colors">WORKUP ADMIN</p>
           </Link>
         </div>
         <div className="flex items-center gap-4">
@@ -39,14 +33,23 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           <a
             href="/"
             target="_blank"
-            aria-label="사이트 미리보기"
-            className="flex items-center gap-2 text-slate-400 text-sm hover:text-white transition-colors"
+            aria-label="사이트보기"
+            className="inline-flex min-h-9 items-center gap-1.5 whitespace-nowrap rounded-full bg-white/10 px-3 text-xs font-semibold text-slate-100 transition-colors hover:bg-white/20"
           >
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+            <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true">
               <path strokeLinecap="round" strokeLinejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
             </svg>
-            <span className="hidden sm:inline">사이트 미리보기</span>
+            <span className="hidden sm:inline">사이트보기</span>
           </a>
+          <Link
+            href="/admin/lunch-duty"
+            className="inline-flex min-h-9 items-center gap-1.5 whitespace-nowrap rounded-full bg-white/10 px-3 text-xs font-semibold text-slate-100 transition-colors hover:bg-white/20"
+          >
+            <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4l3 2M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            매장스케줄
+          </Link>
           <AdminLogoutButton />
         </div>
       </header>

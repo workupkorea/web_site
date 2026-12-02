@@ -172,7 +172,10 @@ export function computeMonth(key: string, roster: LunchMember[], data: LunchMont
     }
     const onLeave = leaveByDate.get(date) ?? new Set<string>();
     const working = storeOf(roster).filter((m) => worksOn(m, weekday) && !onLeave.has(m.name)).map((m) => m.name);
-    const need = Math.max(0, Math.min(MAX_SUPPORT_SLOTS, data.slots[date] ?? autoSupportCount(roster, weekday, onLeave)));
+    // 직접 지정한 지원 인원이 4명 기준 필요 인원보다 적으면 자동으로 부족분을 채운다(0 = "매장 4명" 확정일은 그대로).
+    const auto = autoSupportCount(roster, weekday, onLeave);
+    const manual = data.slots[date];
+    const need = Math.max(0, Math.min(MAX_SUPPORT_SLOTS, manual === undefined ? auto : manual === 0 ? 0 : Math.max(manual, auto)));
     const full = need === 0;
     const day: LunchDay = {
       date, weekday, holiday: false, full,
