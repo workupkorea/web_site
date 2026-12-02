@@ -41,6 +41,10 @@ export default function LunchDutyBoard({ month, prevMonth, nextMonth, roster, da
   const [menu, setMenu] = useState<CellRef | null>(null); // 팝업이 열린 근무 칸
   const [leaveDraft, setLeaveDraft] = useState<string | null>(null); // 연차 등록 팝업
   const [bulkOpen, setBulkOpen] = useState(false);
+  const [holidayOpen, setHolidayOpen] = useState(false);
+  const [holidayDate, setHolidayDate] = useState(`${month}-01`);
+  const [filterName, setFilterName] = useState(""); // 직원별 보기(해당 직원이 없는 날은 흐리게)
+  const involves = (d: LunchDay) => !!filterName && (d.support.includes(filterName) || d.store.includes(filterName) || d.leaves.includes(filterName));
   const lastDay = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).getUTCDate();
   const [bulk, setBulk] = useState({
     name: "", from: `${month}-01`, to: `${month}-${String(lastDay).padStart(2, "0")}`,
@@ -122,6 +126,19 @@ export default function LunchDutyBoard({ month, prevMonth, nextMonth, roster, da
           <li>이름 클릭: 다른 날 근무자와 교환 / 다른 직원으로 대체</li>
         </ul>
         <div className="flex flex-wrap items-center gap-2">
+        <label className="flex items-center gap-1.5 text-sm font-semibold">
+          직원별 보기
+          <select value={filterName} onChange={(e) => setFilterName(e.target.value)} className="min-h-11 rounded border border-slate-300 bg-white px-2 text-sm font-normal">
+            <option value="">전체</option>
+            <optgroup label="매장 매니저">
+              {storeOf(roster).map((m) => <option key={m.name} value={m.name}>{m.name}</option>)}
+            </optgroup>
+            <optgroup label="사무실 직원">
+              {staffOf(roster).map((m) => <option key={m.name} value={m.name}>{m.name}</option>)}
+            </optgroup>
+          </select>
+          {filterName && <span className="text-xs font-normal text-slate-600">{days.filter(involves).length}일</span>}
+        </label>
         {isAdminView && (
           <>
         <button
@@ -143,11 +160,30 @@ export default function LunchDutyBoard({ month, prevMonth, nextMonth, roster, da
         <button type="button" aria-expanded={bulkOpen} onClick={() => setBulkOpen((v) => !v)} className="min-h-11 rounded border border-slate-300 bg-white px-3 text-sm font-semibold">
           일괄 등록 {bulkOpen ? "닫기" : "열기"}
         </button>
+        <button type="button" aria-expanded={holidayOpen} onClick={() => setHolidayOpen((v) => !v)} className="min-h-11 rounded border border-slate-300 bg-white px-3 text-sm font-semibold">
+          휴일 지정 {holidayOpen ? "닫기" : "열기"}
+        </button>
         <Link href="/admin/lunch-duty/roster" className="inline-flex min-h-11 items-center rounded border border-slate-300 bg-white px-3 text-sm font-semibold">명단 관리</Link>
           </>
         )}
         </div>
       </div>
+
+      {isAdminView && holidayOpen && (
+        <div className="space-y-2 rounded border border-red-200 bg-red-50 p-3">
+          <div className="flex flex-wrap items-end gap-2">
+            <label className="text-sm">
+              <span className="mb-1 block font-semibold">날짜</span>
+              <input type="date" value={holidayDate} min={`${month}-01`} max={`${month}-${String(lastDay).padStart(2, "0")}`} onChange={(e) => setHolidayDate(e.target.value)} className="min-h-11 rounded border border-slate-300 bg-white px-2" />
+            </label>
+            <button type="button" disabled={pending || !holidayDate} onClick={() => exec(() => setHoliday(month, holidayDate, true))} className="min-h-11 rounded bg-red-600 px-4 text-sm font-semibold text-white disabled:opacity-40">휴일로 지정</button>
+            <button type="button" disabled={pending || !holidayDate} onClick={() => exec(() => setHoliday(month, holidayDate, false))} className="min-h-11 rounded border border-slate-300 bg-white px-3 text-sm font-semibold disabled:opacity-40">근무일로 지정</button>
+          </div>
+          <p className="text-xs text-slate-600">
+            이 달 휴일: {days.filter((d) => d.holiday).length === 0 ? "없음" : days.filter((d) => d.holiday).map((d) => `${Number(d.date.slice(5, 7))}/${Number(d.date.slice(8))}(${WEEKDAY_LABELS[d.weekday]})`).join(", ")}
+          </p>
+        </div>
+      )}
 
       {isAdminView && bulkOpen && (
         <div className="flex flex-wrap items-end gap-3 rounded border border-sky-200 bg-sky-50 p-3">
@@ -218,7 +254,7 @@ export default function LunchDutyBoard({ month, prevMonth, nextMonth, roster, da
               const past = date < today;
               const dayLeaves = leaves.filter((l) => l.date === date);
               return (
-                <div key={ci} className={`space-y-1.5 border p-2 md:border-0 ${past ? "border-slate-200 bg-slate-100 text-slate-400" : "border-slate-200 bg-white"}`}>
+                <div key={ci} className={`space-y-1.5 border p-2 md:border-0 ${past ? "border-slate-200 bg-slate-100 text-slate-400" : "border-slate-200 bg-white"} ${filterName ? (involves(day) ? "ring-2 ring-inset ring-violet-500" : "opacity-30") : ""}`}>
                   <div className="flex items-center justify-between text-xs">
                     <span className={`font-semibold ${past ? "text-slate-400" : "text-slate-700"}`}>{mon}/{dateNum} ({WEEKDAY_LABELS[day.weekday]}){date === today ? " · 오늘" : ""}</span>
                     {!day.holiday && <select
@@ -236,9 +272,6 @@ export default function LunchDutyBoard({ month, prevMonth, nextMonth, roster, da
                   {day.holiday ? (
                     <div className="flex items-center justify-between gap-2 rounded bg-red-50 px-2 py-3 text-sm font-semibold text-red-600">
                       <span>휴일</span>
-                      {isAdminView && (
-                        <button type="button" disabled={pending} onClick={() => exec(() => setHoliday(month, date, false))} className="min-h-8 rounded border border-red-200 bg-white px-2 text-xs">근무일로 변경</button>
-                      )}
                     </div>
                   ) : day.full ? (
                     <div className={`rounded py-3 text-center text-sm font-semibold ${past ? "bg-slate-200 text-slate-400" : "bg-amber-100 text-amber-900"}`}>매장 4명</div>
@@ -269,13 +302,10 @@ export default function LunchDutyBoard({ month, prevMonth, nextMonth, roster, da
                       onClick={() => setLeaveDraft(date)}
                       className="min-h-8 flex-1 rounded border border-slate-200 bg-white px-1 text-xs font-semibold disabled:opacity-50"
                     >
-                      {storeOf(roster).length ? "매니저 연차·지원 등록" : "매장 매니저를 먼저 등록"}
+                      {storeOf(roster).length ? "연차/지원 등록" : "매장 매니저를 먼저 등록"}
                     </button>
                     {day.overridden && (
                       <button type="button" disabled={pending || past} onClick={() => exec(() => clearOverride(month, date, token))} className="min-h-8 rounded border border-slate-200 px-1.5 text-xs">변경 해제</button>
-                    )}
-                    {isAdminView && (
-                      <button type="button" disabled={pending} onClick={() => exec(() => setHoliday(month, date, true))} className="min-h-8 rounded border border-slate-200 px-1.5 text-xs">휴일 지정</button>
                     )}
                   </div>}
                 </div>
