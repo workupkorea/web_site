@@ -7,7 +7,7 @@ import LeaveDialog from "./LeaveDialog";
 import SwapDialog from "./SwapDialog";
 import { MAX_SUPPORT_SLOTS, STORE_HEADCOUNT, staffOf, storeOf } from "@/lib/lunch-duty";
 import {
-  addLeaves, bulkLeave, clearOverride, removeLeave, replaceCell, reshuffle, resetAssignments, setSlots, swapCells,
+  addLeaves, bulkLeave, clearOverride, setHoliday, removeLeave, replaceCell, reshuffle, resetAssignments, setSlots, swapCells,
   type CellRef, type DutyResult,
 } from "./actions";
 
@@ -220,7 +220,7 @@ export default function LunchDutyBoard({ month, prevMonth, nextMonth, roster, da
                 <div key={ci} className={`space-y-1.5 border p-2 md:border-0 ${past ? "border-slate-200 bg-slate-100 text-slate-400" : "border-slate-200 bg-white"}`}>
                   <div className="flex items-center justify-between text-xs">
                     <span className={`font-semibold ${past ? "text-slate-400" : "text-slate-700"}`}>{mon}/{dateNum} ({WEEKDAY_LABELS[day.weekday]}){date === today ? " · 오늘" : ""}</span>
-                    <select
+                    {!day.holiday && <select
                       aria-label={`${mon}월 ${dateNum}일 사무실 지원 인원`}
                       className="min-h-8 rounded border border-slate-200 bg-white px-1 text-xs"
                       value={day.full ? 0 : day.support.length}
@@ -229,10 +229,17 @@ export default function LunchDutyBoard({ month, prevMonth, nextMonth, roster, da
                     >
                       <option value={0}>매장 4명</option>
                       {Array.from({ length: MAX_SUPPORT_SLOTS }, (_, i) => i + 1).map((n) => <option key={n} value={n}>지원 {n}명</option>)}
-                    </select>
+                    </select>}
                   </div>
 
-                  {day.full ? (
+                  {day.holiday ? (
+                    <div className="flex items-center justify-between gap-2 rounded bg-red-50 px-2 py-3 text-sm font-semibold text-red-600">
+                      <span>휴일</span>
+                      {isAdminView && (
+                        <button type="button" disabled={pending} onClick={() => exec(() => setHoliday(month, date, false))} className="min-h-8 rounded border border-red-200 bg-white px-2 text-xs">근무일로 변경</button>
+                      )}
+                    </div>
+                  ) : day.full ? (
                     <div className={`rounded py-3 text-center text-sm font-semibold ${past ? "bg-slate-200 text-slate-400" : "bg-amber-100 text-amber-900"}`}>매장 4명</div>
                   ) : (
                     <>
@@ -254,7 +261,7 @@ export default function LunchDutyBoard({ month, prevMonth, nextMonth, roster, da
                     </div>
                   ))}
 
-                  <div className="flex items-center gap-1">
+                  {!day.holiday && <div className="flex items-center gap-1">
                     <button
                       type="button"
                       disabled={pending || past || storeOf(roster).length === 0}
@@ -266,7 +273,10 @@ export default function LunchDutyBoard({ month, prevMonth, nextMonth, roster, da
                     {day.overridden && (
                       <button type="button" disabled={pending || past} onClick={() => exec(() => clearOverride(month, date))} className="min-h-8 rounded border border-slate-200 px-1.5 text-xs">변경 해제</button>
                     )}
-                  </div>
+                    {isAdminView && (
+                      <button type="button" disabled={pending} onClick={() => exec(() => setHoliday(month, date, true))} className="min-h-8 rounded border border-slate-200 px-1.5 text-xs">휴일 지정</button>
+                    )}
+                  </div>}
                 </div>
               );
             })}

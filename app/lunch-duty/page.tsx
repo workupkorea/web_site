@@ -21,7 +21,7 @@ export default async function LunchDutyStandalonePage({ searchParams }: { search
   const { data, result, roster } = await getLunchMonth(month);
 
   return (
-    <main className="mx-auto max-w-7xl p-4">
+    <main className="admin-ui min-h-screen p-3 sm:p-6">
       <LunchDutyBoard
         key={month}
         basePath="/lunch-duty"

@@ -130,6 +130,17 @@ export async function replaceCell(month: string, cell: CellRef, name: string): P
     `대체: ${cell.date} ${before ?? "-"} → ${name}`, `${cell.date} ${before ?? "빈칸"}님을 ${name}님으로 대체했습니다.`);
 }
 
+/** 휴일 지정/해제 — 기본 공휴일표와 다르게 직접 지정한다(null = 지정 삭제, 기본값으로 복귀). */
+export async function setHoliday(month: string, date: string, holiday: boolean | null): Promise<DutyResult> {
+  if (!inMonth(month, date) || !isWeekday(date)) return bad;
+  return run(month, (d) => {
+    d.holidays = d.holidays ?? {};
+    if (holiday === null) delete d.holidays[date]; else d.holidays[date] = holiday;
+    delete d.overrides[date];
+    return null;
+  }, `${holiday === false ? "근무일 지정" : holiday ? "휴일 지정" : "휴일 지정 삭제"}: ${date}`, holiday ? `${date}을(를) 휴일로 지정했습니다.` : `${date}을(를) 근무일로 되돌렸습니다.`);
+}
+
 export async function clearOverride(month: string, date: string): Promise<DutyResult> {
   if (!inMonth(month, date)) return bad;
   return run(month, (d) => { delete d.overrides[date]; return null; }, `교환 해제: ${date}`, "교환을 해제하고 자동 배정으로 되돌렸습니다.");

@@ -33,12 +33,14 @@ export type LunchMonthData = {
   slots: Record<string, number>; // 날짜별 지원 인원(기본값 덮어쓰기)
   leaves: LunchLeave[];
   overrides: Record<string, { s: (string | null)[] }>;
+  holidays?: Record<string, boolean>; // 날짜별 휴일 지정(true=휴일, false=근무일). 없으면 기본 공휴일표를 따른다
   log: { at: string; by: string; text: string }[];
 };
 
 export type LunchDay = {
   date: string; // YYYY-MM-DD
   weekday: number; // 0=일 … 6=토
+  holiday: boolean; // 휴일(배정 없음)
   full: boolean; // "매장 4명" 확정일(지원 없음)
   store: string[]; // 출근한 매장 매니저
   support: (string | null)[]; // 사무실 지원 1차, 2차 … (null = 배정 불가)
@@ -74,6 +76,16 @@ export const DEFAULT_ROSTER: LunchMember[] = [
   { name: "안효정" },
   { name: "박세빈" },
 ];
+
+// 평일에 걸리는 법정 공휴일(대체공휴일 포함) 기본표 — 이 외의 휴일(임시공휴일·회사 휴무)은 화면에서 직접 지정한다.
+export const KR_HOLIDAYS: ReadonlySet<string> = new Set([
+  "2026-01-01", "2026-02-16", "2026-02-17", "2026-02-18", "2026-03-02", "2026-05-01", "2026-05-05", "2026-05-25",
+  "2026-06-03", "2026-08-17", "2026-09-24", "2026-09-25", "2026-09-26", "2026-10-05", "2026-10-09", "2026-12-25",
+  "2027-01-01", "2027-02-08", "2027-02-09", "2027-03-01", "2027-05-05", "2027-05-13", "2027-08-16", "2027-09-14",
+  "2027-09-15", "2027-09-16", "2027-10-04", "2027-10-11", "2027-12-27",
+]);
+
+export const isHolidayDate = (date: string, holidays?: Record<string, boolean>) => holidays?.[date] ?? KR_HOLIDAYS.has(date);
 
 export const emptyMonth = (): LunchMonthData => ({ slots: {}, leaves: [], overrides: {}, log: [] });
 
@@ -153,12 +165,17 @@ export function computeMonth(key: string, roster: LunchMember[], data: LunchMont
   const days: LunchDay[] = [];
   let prevWorked = new Set<string>();
   for (const { date, weekday } of weekdaysOf(key)) {
+    if (isHolidayDate(date, data.holidays)) {
+      days.push({ date, weekday, holiday: true, full: false, store: [], support: [], base: [], leaves: [], overridden: false, warnings: [] });
+      prevWorked = new Set<string>();
+      continue;
+    }
     const onLeave = leaveByDate.get(date) ?? new Set<string>();
     const working = storeOf(roster).filter((m) => worksOn(m, weekday) && !onLeave.has(m.name)).map((m) => m.name);
     const need = Math.max(0, Math.min(MAX_SUPPORT_SLOTS, data.slots[date] ?? autoSupportCount(roster, weekday, onLeave)));
     const full = need === 0;
     const day: LunchDay = {
-      date, weekday, full,
+      date, weekday, holiday: false, full,
       store: working,
       support: [], base: [], leaves: [...onLeave], overridden: false, warnings: [],
     };
