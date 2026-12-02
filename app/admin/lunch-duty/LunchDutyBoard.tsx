@@ -121,6 +121,8 @@ export default function LunchDutyBoard({ month, prevMonth, nextMonth, roster, da
           <li>이름 클릭: 다른 날 근무자와 교환 / 다른 직원으로 대체</li>
         </ul>
         <div className="flex flex-wrap items-center gap-2">
+        {isAdminView && (
+          <>
         <button
           type="button"
           disabled={pending}
@@ -129,8 +131,6 @@ export default function LunchDutyBoard({ month, prevMonth, nextMonth, roster, da
         >
           랜덤 배정
         </button>
-        {isAdminView && (
-          <>
         <button
           type="button"
           disabled={pending}
