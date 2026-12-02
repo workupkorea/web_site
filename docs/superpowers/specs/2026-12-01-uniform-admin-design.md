@@ -4,8 +4,8 @@
 코드에 고정된 `/uniform` 의 상품·견적 규칙·제작사례·문구를 S관리자가 직접 수정한다.
 
 ## 위치와 권한
-- 화면 `/admin/uniform`, 사이드바 "지점 및 상품관리 > 유니폼 관리". S관리자 전용.
-- API `/api/admin/uniform` (GET·PUT, S관리자 전용). 범용 `site-settings` API 에서는 `uniform_page` 읽기·쓰기를 막는다.
+- 화면 `/admin/uniform`, 사이드바 "지점 및 상품관리 > 유니폼 관리". 관리자(관리자·S관리자) 전용.
+- API `/api/admin/uniform` (GET·PUT, 관리자(관리자·S관리자) 전용). 범용 `site-settings` API 에서는 `uniform_page` 읽기·쓰기를 막는다.
 
 ## 저장
 - `site_settings` 의 `uniform_page` 한 건. SQL 실행 불필요.

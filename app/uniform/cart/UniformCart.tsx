@@ -7,6 +7,7 @@ import StoreConsultButton from "../StoreConsult";
 import { ikSrc } from "@/lib/imageSrc";
 import {
   formatWon,
+  uniformStockQuantity,
   formatWonRange,
   type UniformProduct,
   type UniformRules,
@@ -42,7 +43,7 @@ export default function UniformCart({ products, supplier, rules, rulesConfirmed 
     const product = products.find((p) => p.id === item.productId);
     if (!product) return [];
     // 품절된 사이즈에 담겨 있던 수량은 견적에서 제외한다.
-    const quantities = Object.fromEntries(Object.entries(item.quantities).filter(([size]) => !product.soldOutSizes.includes(size)));
+    const quantities = Object.fromEntries(Object.entries(item.quantities).filter(([size]) => uniformStockQuantity(product, item.color, size) !== 0));
     return [{ item: { ...item, quantities }, product }];
   });
   const customCount = lines.filter((line) => isCustomItem(line.item)).length;
@@ -159,7 +160,8 @@ export default function UniformCart({ products, supplier, rules, rulesConfirmed 
             </dl>
           </div>
 
-          {!summary.ready && (
+          {summary.stockErrors.map((error) => <p key={error} className={styles.warn} role="alert">{error}</p>)}
+          {!summary.ready && summary.stockErrors.length === 0 && (
             <p className={styles.warn}>
               {summary.count === 0
                 ? "견적을 낼 상품을 선택해 주세요."
@@ -201,7 +203,7 @@ function CartCard({ line: { item, product }, rules, checked, short, onCheck, onR
   const sizes = product.sizes.length > 0 ? product.sizes : [UNIFORM_FREE_SIZE];
   const methodName = rules.methods.find((m) => m.id === item.methodId)?.name ?? "";
   const setSize = (size: string, value: number) =>
-    onChange({ ...item, quantities: { ...item.quantities, [size]: clampQuantity(value, rules.maxQuantity) } });
+    onChange({ ...item, quantities: { ...item.quantities, [size]: clampQuantity(value, Math.min(rules.maxQuantity, uniformStockQuantity(product, item.color, size) ?? rules.maxQuantity)) } });
 
   return (
     <article className={styles.card}>
@@ -249,18 +251,20 @@ function CartCard({ line: { item, product }, rules, checked, short, onCheck, onR
         <tbody>
           {sizes.map((size) => {
             const value = item.quantities[size] ?? 0;
-            const soldOut = product.soldOutSizes.includes(size);
+            const stock = uniformStockQuantity(product, item.color, size);
+            const soldOut = stock === 0;
+            const maximum = Math.min(rules.maxQuantity, stock ?? rules.maxQuantity);
             return (
               <tr key={size}>
                 <th scope="row">{size}</th>
                 <td>
                   <div className={styles.stepper}>
                     <button type="button" aria-label={`${size} 수량 줄이기`} disabled={soldOut || value <= 0} onClick={() => setSize(size, value - 1)}>−</button>
-                    <input type="number" inputMode="numeric" disabled={soldOut} min={0} max={rules.maxQuantity} value={value} aria-label={`${product.name} ${size} 수량`} onFocus={(event) => event.target.select()} onChange={(event) => setSize(size, Number(event.target.value))} />
-                    <button type="button" aria-label={`${size} 수량 늘리기`} disabled={soldOut || value >= rules.maxQuantity} onClick={() => setSize(size, value + 1)}>+</button>
+                    <input type="number" inputMode="numeric" disabled={soldOut} min={0} max={maximum} value={value} aria-label={`${product.name} ${size} 수량`} onFocus={(event) => event.target.select()} onChange={(event) => setSize(size, Number(event.target.value))} />
+                    <button type="button" aria-label={`${size} 수량 늘리기`} disabled={soldOut || value >= maximum} onClick={() => setSize(size, value + 1)}>+</button>
                   </div>
                 </td>
-                <td className={soldOut ? styles.soldOut : styles.stock}>{soldOut ? "품절" : "문의"}</td>
+                <td className={soldOut ? styles.soldOut : styles.stock}>{soldOut ? "품절" : stock === null ? "문의" : `${stock.toLocaleString("ko-KR")}벌`}</td>
               </tr>
             );
           })}

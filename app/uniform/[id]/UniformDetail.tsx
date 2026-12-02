@@ -14,6 +14,7 @@ import {
   formatWonRange,
   uniformInquiryHref,
   uniformTiers,
+  uniformStockQuantity,
   type UniformProduct,
   type UniformRules,
 } from "@/lib/uniform";
@@ -44,7 +45,7 @@ export default function UniformDetail({ product, detailBlocks, sizeGuides, rules
   const inquiryHref = uniformInquiryHref({
     product,
     color,
-    sizes: product.sizes.filter((size) => sizes.includes(size)), // 선택 순서와 무관하게 화면 순서로 전달
+    sizes: product.sizes.filter((size) => sizes.includes(size) && uniformStockQuantity(product, color, size) !== 0), // 선택 순서와 무관하게 화면 순서로 전달
     ...(plain ? { methodId: UNIFORM_NO_LOGO.id, quantity } : {}),
   });
 
@@ -53,13 +54,13 @@ export default function UniformDetail({ product, detailBlocks, sizeGuides, rules
 
   const editorHref = `/uniform/${product.id}/custom?${new URLSearchParams({
     color,
-    sizes: product.sizes.filter((size) => sizes.includes(size)).join(","),
+    sizes: product.sizes.filter((size) => sizes.includes(size) && uniformStockQuantity(product, color, size) !== 0).join(","),
     quantity,
   })}`;
 
   // 최소 수량은 견적함에서 사이즈별 수량을 합쳐 확인하므로 여기서는 담기를 막지 않는다.
   const addToCart = () => {
-    const chosen = product.sizes.length === 0 ? [UNIFORM_FREE_SIZE] : product.sizes.filter((size) => sizes.includes(size));
+    const chosen = product.sizes.length === 0 ? [UNIFORM_FREE_SIZE] : product.sizes.filter((size) => sizes.includes(size) && uniformStockQuantity(product, color, size) !== 0);
     addToUniformCart({ productId: product.id, color, methodId: UNIFORM_NO_LOGO.id, quantities: splitQuantity(Number(quantity), chosen) });
     setAdded(chosen.length > 0
       ? "견적함에 담았습니다. 사이즈별 수량은 견적함에서 조정할 수 있습니다."
@@ -109,7 +110,7 @@ export default function UniformDetail({ product, detailBlocks, sizeGuides, rules
               <legend>색상{color && ` · ${color}`}</legend>
               <div className={styles.chips}>
                 {product.colors.map((item) => (
-                  <button type="button" key={item.name} aria-pressed={color === item.name} onClick={() => setColor(item.name)}>
+                  <button type="button" key={item.name} aria-pressed={color === item.name} onClick={() => { setColor(item.name); setSizes((prev) => prev.filter((size) => uniformStockQuantity(product, item.name, size) !== 0)); setAdded(""); }}>
                     <i style={{ background: item.hex }} aria-hidden="true" />{item.name}
                   </button>
                 ))}
@@ -122,8 +123,8 @@ export default function UniformDetail({ product, detailBlocks, sizeGuides, rules
               <legend>사이즈 (여러 개 선택 가능)</legend>
               <div className={styles.chips}>
                 {product.sizes.map((size) => (
-                  <button type="button" key={size} disabled={product.soldOutSizes.includes(size)} aria-pressed={sizes.includes(size)} onClick={() => toggleSize(size)}>
-                    {size}{product.soldOutSizes.includes(size) && " 품절"}
+                  <button type="button" key={size} disabled={uniformStockQuantity(product, color, size) === 0} aria-pressed={sizes.includes(size)} onClick={() => toggleSize(size)}>
+                    {size}{uniformStockQuantity(product, color, size) === 0 && " 품절"}
                   </button>
                 ))}
               </div>

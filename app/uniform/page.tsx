@@ -11,7 +11,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export const dynamic = "force-dynamic";
 
 export default async function Page() {
-  // 비공개 상태에서는 S관리자에게만 보이고 그 외에는 존재하지 않는 페이지로 처리한다.
+  // 비공개 상태에서는 관리자에게만 보이고 그 외에는 존재하지 않는 페이지로 처리한다.
   const config = await getUniformConfig();
   if (!(await canViewUniform(config))) notFound();
 

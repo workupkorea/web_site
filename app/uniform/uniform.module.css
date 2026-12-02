@@ -218,3 +218,8 @@
   .benefits b { font-size: 15px; }
   .benefits span { font-size: 13px; }
 }
+
+/* 관리자 미리보기: 영역을 누르면 편집 칸이 열린다. */
+.preview [data-uniform-section] { cursor: pointer; scroll-margin-top: 12px; }
+.preview [data-uniform-section]:hover { outline: 2px dashed #60a5fa; outline-offset: -2px; }
+.preview [data-uniform-section][data-selected="true"] { outline: 4px solid #2563eb; outline-offset: -4px; }

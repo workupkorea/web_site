@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { uniformStockQuantity } from "@/lib/uniform";
 import UniformEditor from "./UniformEditor";
 import { canViewUniform, getUniformConfig, getUniformProductDetail, uniformMetadata } from "@/lib/uniform-server";
 
@@ -36,7 +37,7 @@ export default async function Page({ params, searchParams }: Props) {
       rules={config.rules}
       rulesConfirmed={config.rulesConfirmed}
       color={color}
-      sizes={product.sizes.filter((size) => picked.includes(size) && !product.soldOutSizes.includes(size))}
+      sizes={product.sizes.filter((size) => picked.includes(size) && uniformStockQuantity(product, color, size) !== 0)}
       quantity={Number(text(query.quantity))}
     />
   );

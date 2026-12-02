@@ -7,6 +7,7 @@ import {
   UNIFORM_QUANTITY_LIMIT,
   uniformDiscountedPrice,
   uniformTierRate,
+  uniformStockQuantity,
   type UniformLogoMethodId,
   type UniformProduct,
   type UniformRules,
@@ -145,6 +146,18 @@ export function summarizeUniformCart(lines: UniformCartLine[], rules: UniformRul
   });
   const sum = (pick: (row: (typeof rows)[number]) => number) => rows.reduce((acc, row) => acc + pick(row), 0);
   const invalidProducts = [...perProduct].filter(([, n]) => n < rules.minQuantity || n > rules.maxQuantity).map(([id]) => id);
+  // 같은 컬러·사이즈를 여러 디자인에 나눠 담아도 실제 재고는 합산해 확인한다.
+  const variants = new Map<string, { product: UniformProduct; color: string; size: string; quantity: number }>();
+  for (const { item, product } of lines) for (const [size, quantity] of Object.entries(item.quantities)) {
+    const key = JSON.stringify([product.id, item.color, size]);
+    const previous = variants.get(key);
+    variants.set(key, { product, color: item.color, size, quantity: (previous?.quantity ?? 0) + quantity });
+  }
+  const stockErrors: string[] = [];
+  for (const { product, color, size, quantity } of variants.values()) {
+    const stock = uniformStockQuantity(product, color, size);
+    if (stock !== null && quantity > stock) stockErrors.push(`${product.name} ${color} ${size}: 재고 ${stock}벌보다 선택 수량(${quantity}벌)이 많습니다.`);
+  }
 
   return {
     rows,
@@ -157,7 +170,8 @@ export function summarizeUniformCart(lines: UniformCartLine[], rules: UniformRul
     totalMin: sum((r) => r.totalMin),
     totalMax: sum((r) => r.totalMax),
     invalidProducts,
-    ready: rows.length > 0 && invalidProducts.length === 0,
+    stockErrors,
+    ready: rows.length > 0 && invalidProducts.length === 0 && stockErrors.length === 0,
   };
 }
 

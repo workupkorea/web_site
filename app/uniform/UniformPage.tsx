@@ -16,7 +16,9 @@ import {
   type UniformCategoryId,
   type UniformConfig,
   type UniformProduct,
+  type UniformSectionId,
 } from "@/lib/uniform";
+import type { ReactNode } from "react";
 
 export default function UniformPage({ config, products, kakaoUrl }: { config: UniformConfig; products: UniformProduct[]; kakaoUrl?: string }) {
   const [category, setCategory] = useState<UniformCategoryId | "all">("all");
@@ -27,17 +29,14 @@ export default function UniformPage({ config, products, kakaoUrl }: { config: Un
   const benefitValues = uniformBenefitValues(rules);
   const notice = config.published
     ? config.notice
-    : `S관리자 전용 미리보기${config.rulesConfirmed ? "" : " · 할인율, 로고 작업비, 최소 수량은 확정 전 예시 값입니다."}`;
+    : `관리자 전용 미리보기${config.rulesConfirmed ? "" : " · 할인율, 로고 작업비, 최소 수량은 확정 전 예시 값입니다."}`;
 
-  return (
-    <main className={styles.page}>
-      <div className={styles.notice}>
-        <p>{notice}</p>
-        <Link href="/uniform/cart">견적함 ({cartCount})</Link>
-      </div>
-
+  // 영역별 화면. 순서와 표시 여부는 설정(layout)을 따른다.
+  const sections: Record<UniformSectionId, ReactNode> = {
+    hero: (
       <UniformHero copy={copy} rules={rules} products={products} />
-
+    ),
+    benefits: (
       <ul className={styles.benefits}>
         {copy.benefits.map((item, index) => (
           <li key={index}>
@@ -49,7 +48,8 @@ export default function UniformPage({ config, products, kakaoUrl }: { config: Un
           </li>
         ))}
       </ul>
-
+    ),
+    products: (
       <section id="uniform-products" className={styles.section}>
         <h2>유니폼 상품</h2>
         <div className={styles.uses} role="group" aria-label="상품 종류 선택">
@@ -79,7 +79,8 @@ export default function UniformPage({ config, products, kakaoUrl }: { config: Un
           ))}
         </ul>
       </section>
-
+    ),
+    methods: (
       <section className={styles.section}>
         <h2>로고 작업 방식</h2>
         <ul className={`${styles.cards} ${styles.methods}`} tabIndex={0} aria-label="로고 작업 방식 목록">
@@ -98,7 +99,8 @@ export default function UniformPage({ config, products, kakaoUrl }: { config: Un
           ))}
         </ul>
       </section>
-
+    ),
+    cases: (
       <section className={styles.showcase} aria-labelledby="uniform-cases-title">
         <div className={styles.showcaseHead}>
           <div>
@@ -112,29 +114,28 @@ export default function UniformPage({ config, products, kakaoUrl }: { config: Un
         </div>
         {cases.length > 0 && <UniformCases cases={cases} products={products} />}
       </section>
-
-      {copy.steps.length > 0 && (
-        <section className={styles.section}>
-          <h2>진행 순서</h2>
-          <ol className={styles.steps}>
-            {copy.steps.map((item, index) => (
-              <li key={index}><em>{String(index + 1).padStart(2, "0")}</em><strong>{item.title}</strong><span>{fillUniformText(item.desc, rules)}</span></li>
-            ))}
-          </ol>
-        </section>
-      )}
-
-      {copy.faq.length > 0 && (
-        <section className={styles.section}>
-          <h2>자주 묻는 질문</h2>
-          <div className={styles.faq}>
-            {copy.faq.map((item, index) => (
-              <details key={index}><summary>{fillUniformText(item.q, rules)}</summary><p>{fillUniformText(item.a, rules)}</p></details>
-            ))}
-          </div>
-        </section>
-      )}
-
+    ),
+    steps: copy.steps.length > 0 && (
+      <section className={styles.section}>
+        <h2>진행 순서</h2>
+        <ol className={styles.steps}>
+          {copy.steps.map((item, index) => (
+            <li key={index}><em>{String(index + 1).padStart(2, "0")}</em><strong>{item.title}</strong><span>{fillUniformText(item.desc, rules)}</span></li>
+          ))}
+        </ol>
+      </section>
+    ),
+    faq: copy.faq.length > 0 && (
+      <section className={styles.section}>
+        <h2>자주 묻는 질문</h2>
+        <div className={styles.faq}>
+          {copy.faq.map((item, index) => (
+            <details key={index}><summary>{fillUniformText(item.q, rules)}</summary><p>{fillUniformText(item.a, rules)}</p></details>
+          ))}
+        </div>
+      </section>
+    ),
+    closing: (
       <section className={styles.closing}>
         <div>
           <h2>{fillUniformText(copy.closingTitle, rules)}</h2>
@@ -146,6 +147,19 @@ export default function UniformPage({ config, products, kakaoUrl }: { config: Un
           {kakaoUrl && <a href={kakaoUrl} target="_blank" rel="noopener noreferrer" className={styles.secondary}>카카오톡 상담</a>}
         </div>
       </section>
+    ),
+  };
+
+  return (
+    <main className={styles.page}>
+      <div className={styles.notice}>
+        <p>{notice}</p>
+        <Link href="/uniform/cart">견적함 ({cartCount})</Link>
+      </div>
+
+      {config.layout.filter((item) => item.visible && sections[item.id]).map((item) => (
+        <div key={item.id} data-uniform-section={item.id}>{sections[item.id]}</div>
+      ))}
     </main>
   );
 }

@@ -1,0 +1,52 @@
+/* 지점 단체주문 — 휴대폰 우선 */
+.page { width: 100%; max-width: 960px; margin: 0 auto; padding: 0 12px 140px; color: #17181a; word-break: keep-all; }
+.page button:focus-visible, .page input:focus-visible, .page a:focus-visible { outline: 2px solid #e5541b; outline-offset: 1px; }
+.header { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 0 10px; }
+.header p { font-size: 12px; color: #63676c; }
+.header h1 { font-size: 18px; font-weight: 700; }
+.secondary { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border: 1px solid #cfcfcf; font-size: 13px; font-weight: 600; }
+.tabs { display: grid; grid-template-columns: 1fr 1fr; border-bottom: 1px solid #17181a; }
+.tabs button { min-height: 46px; font-size: 14px; font-weight: 600; color: #63676c; }
+.tabs button[aria-selected="true"] { background: #17181a; color: #fff; }
+.notice, .error { padding: 10px 0 0; font-size: 13px; color: #0f6b3a; }
+.error { color: #b91c1c; }
+.notice:empty, .error:empty { display: none; }
+.state { padding: 48px 8px; text-align: center; font-size: 14px; color: #63676c; }
+.search { width: 100%; min-height: 46px; margin-top: 10px; padding: 0 12px; border: 1px solid #cfcfcf; font-size: 16px; }
+
+.products > li { padding: 14px 0; border-bottom: 1px solid #cfcfcf; }
+.product { display: flex; gap: 10px; align-items: center; }
+.product img { width: 64px; height: 64px; object-fit: cover; background: #ebebeb; }
+.product span { display: inline-block; padding: 1px 6px; border-radius: 3px; background: #e0e7ff; font-size: 11px; font-weight: 700; color: #3730a3; }
+.product h2 { margin-top: 2px; font-size: 14px; font-weight: 700; line-height: 1.4; }
+.product p { font-size: 12px; color: #63676c; }
+.products fieldset { min-width: 0; margin-top: 10px; border: 0; padding: 0; }
+.products legend { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; font-size: 13px; font-weight: 600; }
+.products legend i { width: 12px; height: 12px; border: 1px solid #cfcfcf; }
+.sizes { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 6px; }
+.sizes label { display: grid; align-content: start; gap: 3px; text-align: center; }
+.sizes b { font-size: 12px; }
+.sizes input { width: 100%; min-height: 44px; padding: 0 6px; border: 1px solid #cfcfcf; text-align: center; font-size: 16px; background: #fff; }
+.sizes input:disabled { background: #f1f1f1; color: #9a9da1; }
+.sizes input[data-over="true"] { border-color: #b91c1c; background: #fff1f2; }
+.sizes small { font-size: 11px; line-height: 1.35; color: #63676c; }
+.sizes em { display: block; font-style: normal; color: #a15c00; }
+.page .over { color: #b91c1c; font-weight: 700; }
+
+/* 아래에 고정된 접수 막대 */
+.bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; display: grid; gap: 6px; max-width: 960px; margin: 0 auto; padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); border-top: 1px solid #17181a; background: #fff; }
+.bar input { min-height: 44px; padding: 0 12px; border: 1px solid #cfcfcf; font-size: 16px; }
+.bar button { min-height: 50px; background: #c4430f; font-size: 15px; font-weight: 700; color: #fff; }
+.bar button:disabled { background: #d5d7da; color: #5f6265; }
+
+.orders > li { margin-top: 12px; padding: 12px; border: 1px solid #cfcfcf; }
+.orders header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; }
+.orders header b { padding: 2px 8px; border-radius: 3px; background: #fef3c7; color: #92400e; font-size: 12px; }
+.orders header b[data-status="approved"] { background: #d1fae5; color: #065f46; }
+.orders header b[data-status="rejected"] { background: #fee2e2; color: #991b1b; }
+.orders header b[data-status="canceled"] { background: #e5e7eb; color: #4b5563; }
+.orders header button { margin-left: auto; min-height: 44px; padding: 0 12px; border: 1px solid #cfcfcf; font-size: 13px; font-weight: 600; }
+.orders table { width: 100%; margin-top: 8px; border-collapse: collapse; font-size: 12px; }
+.orders th, .orders td { padding: 6px 4px; border-top: 1px solid #e4e4e4; text-align: center; }
+.orders th:first-child, .orders td:first-child { text-align: left; }
+.reason { margin-top: 6px; font-size: 12px; color: #63676c; }

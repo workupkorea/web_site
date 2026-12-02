@@ -1,17 +1,35 @@
 "use client";
 
-// 유니폼 관리 화면의 공통 입력 요소.
+// 단체주문 관리 화면의 공통 입력 요소.
 import { useState, type ReactNode } from "react";
+import CommaInput from "@/components/CommaInput";
+import { ikSrc } from "@/lib/imageSrc";
 
-export type CatalogItem = { id: string; name: string; price: number; image: string; sizes: string[]; visible: boolean };
+export type CatalogItem = {
+  id: string; name: string; sku: string; brand: string; keywords: string; price: number; image: string;
+  colors: { name: string; hex: string }[]; sizes: string[]; visible: boolean;
+};
 
-export const INPUT = "min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-slate-900 focus:outline-none";
-export const BUTTON = "inline-flex min-h-11 items-center justify-center whitespace-nowrap rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40";
-export const CARD = "rounded-xl border border-slate-200 bg-white p-4";
+/** 고객 화면에서 빠지는 이유 */
+export const hiddenReason = (item: CatalogItem | undefined) =>
+  !item ? "상품 관리에서 삭제된 상품입니다." : !item.visible ? "숨김 상태라 화면에 나오지 않습니다." : item.price <= 0 ? "가격이 없어 화면에 나오지 않습니다." : "";
+
+export function Thumb({ url }: { url: string }) {
+  return (
+    <span className="block h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-slate-100">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      {url && <img src={ikSrc(url, 160)} alt="" loading="lazy" className="h-full w-full object-cover" />}
+    </span>
+  );
+}
+
+export const INPUT = "min-h-11 md:min-h-9 min-w-0 w-full rounded-lg border border-slate-300 bg-white px-2 text-sm text-slate-900 focus:border-blue-600 focus:outline-2 focus:outline-blue-600";
+export const BUTTON = "inline-flex min-h-11 md:min-h-9 items-center justify-center whitespace-nowrap rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-blue-600 disabled:opacity-40";
+export const CARD = "min-w-0 rounded-xl border border-slate-200 bg-white p-3";
 
 export function Section({ title, hint, action, children }: { title: string; hint?: string; action?: ReactNode; children: ReactNode }) {
   return (
-    <section className={`${CARD} space-y-3`}>
+    <section className={`${CARD} space-y-2`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="text-base font-bold text-slate-900">{title}</h2>
@@ -41,10 +59,12 @@ export function TextField({ label, value, onChange, className, placeholder }: { 
   );
 }
 
+export { CommaInput };
+
 export function NumberField({ label, value, onChange, className }: { label: string; value: number; onChange: (value: number) => void; className?: string }) {
   return (
     <Field label={label} className={className}>
-      <input className={INPUT} type="number" inputMode="numeric" min={0} value={value} onFocus={(event) => event.target.select()} onChange={(event) => onChange(Number(event.target.value))} />
+      <CommaInput className={INPUT} value={String(value)} onFocus={(event) => event.target.select()} onChange={(digits) => onChange(Number(digits))} />
     </Field>
   );
 }

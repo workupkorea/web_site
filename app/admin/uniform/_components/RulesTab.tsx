@@ -28,7 +28,7 @@ export default function RulesTab({ config, update }: TabProps) {
       </Section>
 
       <Section
-        title="수량별 할인" hint={`${rules.minQuantity}벌부터 0%이며, 그 위 구간을 적습니다. 상품가에만 적용하고 로고 작업비에는 적용하지 않습니다.`}
+        title="수량별 할인" hint={`${rules.minQuantity.toLocaleString("ko-KR")}벌부터 0%이며, 그 위 구간을 적습니다. 상품가에만 적용하고 로고 작업비에는 적용하지 않습니다.`}
         action={<button type="button" className={BUTTON} onClick={addTier}>구간 추가</button>}
       >
         {rules.tiers.length === 0 && <p className="text-sm text-slate-500">할인 구간이 없습니다.</p>}
@@ -43,7 +43,7 @@ export default function RulesTab({ config, update }: TabProps) {
         </ul>
       </Section>
 
-      <Section title="로고 작업 방식" hint="장당, 가공 위치 1곳 기준 금액대입니다. 방식의 종류와 위치·크기·색상은 고정입니다. 사진은 화면 문구 탭에서 바꿉니다.">
+      <Section title="로고 작업 방식" hint="장당, 가공 위치 1곳 기준 금액대입니다. 방식의 종류와 위치·크기·색상은 고정입니다. 사진은 화면 구성 탭에서 바꿉니다.">
         <ul className="space-y-3">
           {rules.methods.map((method) => (
             <li key={method.id} className="grid gap-3 rounded-lg border border-slate-200 p-3 sm:grid-cols-4">

@@ -1,22 +1,22 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import CasesTab from "./CasesTab";
-import CopyTab from "./CopyTab";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import styles from "./uniform-admin.module.css";
+import LayoutTab from "./LayoutTab";
+import OrdersTab from "./OrdersTab";
 import ProductsTab from "./ProductsTab";
-import PublishTab from "./PublishTab";
 import RulesTab from "./RulesTab";
 import { BUTTON, type CatalogItem } from "./ui";
 import { isPubliclyVisible, productDisplayName, type Product } from "@/data/products";
 import type { UniformConfig } from "@/lib/uniform";
-import { validateUniformConfig } from "@/lib/uniform-config";
+import { uniformPublishBlockers, validateUniformConfig } from "@/lib/uniform-config";
+import { uniformPrice } from "@/lib/uniform-map";
 
 const TABS = [
-  { id: "products", label: "상품" },
+  { id: "products", label: "상품·재고" },
   { id: "rules", label: "견적 규칙" },
-  { id: "cases", label: "제작사례" },
-  { id: "copy", label: "화면 문구" },
-  { id: "publish", label: "공개 설정" },
+  { id: "layout", label: "화면 구성" },
+  { id: "orders", label: "지점 주문" },
 ] as const;
 
 export type TabProps = {
@@ -28,8 +28,12 @@ export type TabProps = {
 const toCatalog = (product: Product): CatalogItem => ({
   id: product.id,
   name: productDisplayName(product),
-  price: Number((product.price ?? "").replace(/[^0-9]/g, "")),
+  sku: product.sku ?? "",
+  brand: product.brand ?? "",
+  keywords: [product.category, product.subCategory].filter(Boolean).join(" "),
+  price: uniformPrice(product.price),
   image: product.imageUrl ?? "",
+  colors: product.colors ?? [],
   sizes: product.sizes ?? [],
   visible: isPubliclyVisible(product),
 });
@@ -45,7 +49,8 @@ export default function UniformAdmin() {
   const [config, setConfig] = useState<UniformConfig | null>(null);
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const [savedPublished, setSavedPublished] = useState(false);
-  const [catalog, setCatalog] = useState<CatalogItem[]>([]);
+  const [dbProducts, setDbProducts] = useState<Product[]>([]);
+  const catalog = useMemo(() => dbProducts.map(toCatalog), [dbProducts]);
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [errors, setErrors] = useState<string[]>([]);
@@ -62,7 +67,7 @@ export default function UniformAdmin() {
       setConfig(settings.config);
       setSavedAt(settings.updatedAt);
       setSavedPublished(settings.config.published);
-      setCatalog((products as Product[]).map(toCatalog));
+      setDbProducts(products as Product[]);
     } catch (error) {
       setLoadError(error instanceof Error ? error.message : "불러오지 못했습니다.");
     }
@@ -99,6 +104,13 @@ export default function UniformAdmin() {
     setErrors([]);
   };
 
+  const changePublished = (published: boolean) => {
+    if (!config) return;
+    const blockers = published ? uniformPublishBlockers(config) : [];
+    if (blockers.length) return setErrors(["아직 공개할 수 없습니다.", ...blockers]);
+    update({ published });
+  };
+
   const save = async () => {
     if (!config) return;
     const found = validateUniformConfig(config);
@@ -107,7 +119,7 @@ export default function UniformAdmin() {
     if (found.length) return;
     if (config.published !== savedPublished && !window.confirm(config.published
       ? "저장하면 누구나 유니폼 화면을 볼 수 있게 됩니다. 공개할까요?"
-      : "저장하면 유니폼 화면이 S관리자 전용으로 바뀝니다. 비공개로 바꿀까요?")) return;
+      : "저장하면 유니폼 화면이 관리자 전용으로 바뀝니다. 비공개로 바꿀까요?")) return;
     setSaving(true);
     try {
       const data = await fetch("/api/admin/uniform", {
@@ -140,15 +152,29 @@ export default function UniformAdmin() {
   const props: TabProps = { config, catalog, update };
 
   return (
-    <div className="mx-auto w-full max-w-5xl p-4 sm:p-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className={styles.workspace}>
+      <div className={styles.toolbar}>
         <div className="flex items-center gap-2">
-          <h1 className="text-xl font-bold text-slate-900">유니폼 관리</h1>
-          <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${savedPublished ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"}`}>
-            {savedPublished ? "공개 중" : "비공개"}
-          </span>
+          <h1 className="whitespace-nowrap text-base font-bold text-slate-900">단체주문 관리</h1>
+          <select
+            value={config.published ? "public" : "private"} aria-label="공개 여부" onChange={(event) => changePublished(event.target.value === "public")}
+            className={`min-h-11 rounded-full border-0 px-3 text-xs font-bold md:min-h-8 ${config.published ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"}`}
+          >
+            <option value="private">비공개 (관리자만)</option>
+            <option value="public">공개</option>
+          </select>
         </div>
-        <div className="flex items-center gap-2">
+        <div className={styles.tabs} role="tablist" aria-label="단체주문 관리 항목">
+          {TABS.map((item) => (
+            <button
+              type="button" role="tab" key={item.id} id={`admin-uniform-tab-${item.id}`} aria-controls="admin-uniform-panel"
+              aria-selected={tab === item.id} onClick={() => setTab(item.id)}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+        <div className={styles.actions}>
           {dirty && <span className="text-xs text-amber-700">저장 전</span>}
           <a href="/uniform" target="_blank" className={BUTTON}>화면 보기</a>
           <button type="button" className={`${BUTTON} !border-slate-900 !bg-slate-900 !text-white`} disabled={!dirty || saving} onClick={save}>
@@ -157,7 +183,7 @@ export default function UniformAdmin() {
         </div>
       </div>
 
-      <div className="mt-3" aria-live="polite">
+      <div className={errors.length || message ? styles.feedback : ""} aria-live="polite">
         {errors.length > 0 && (
           <ul className="space-y-1 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
             {errors.map((error) => <li key={error}>{error}</li>)}
@@ -166,23 +192,11 @@ export default function UniformAdmin() {
         {message && <p className="text-sm text-emerald-700">{message}</p>}
       </div>
 
-      <div className="mt-3 flex gap-1 overflow-x-auto border-b border-slate-200" role="tablist" aria-label="유니폼 관리 항목">
-        {TABS.map((item) => (
-          <button
-            type="button" role="tab" key={item.id} aria-selected={tab === item.id} onClick={() => setTab(item.id)}
-            className={`min-h-11 whitespace-nowrap border-b-2 px-4 text-sm font-semibold ${tab === item.id ? "border-slate-900 text-slate-900" : "border-transparent text-slate-500"}`}
-          >
-            {item.label}
-          </button>
-        ))}
-      </div>
-
-      <div className="mt-4 space-y-4" role="tabpanel">
+      <div className={`${styles.panel} ${tab === "rules" ? styles.columns : ""}`} id="admin-uniform-panel" role="tabpanel" aria-labelledby={`admin-uniform-tab-${tab}`}>
         {tab === "products" && <ProductsTab {...props} />}
         {tab === "rules" && <RulesTab {...props} />}
-        {tab === "cases" && <CasesTab {...props} />}
-        {tab === "copy" && <CopyTab {...props} />}
-        {tab === "publish" && <PublishTab {...props} />}
+        {tab === "layout" && <LayoutTab {...props} dbProducts={dbProducts} onOpenProducts={() => setTab("products")} />}
+        {tab === "orders" && <OrdersTab {...props} />}
       </div>
     </div>
   );

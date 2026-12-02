@@ -4,7 +4,9 @@ import {
   UNIFORM_CATEGORIES,
   UNIFORM_HERO_MODEL_LIMIT,
   UNIFORM_QUANTITY_LIMIT,
+  UNIFORM_SECTIONS,
   type UniformConfig,
+  type UniformLayoutItem,
 } from "./uniform";
 
 const MAX_TEXT = 500;
@@ -24,6 +26,19 @@ const imageUrl = (value: unknown) => {
   return /^https:\/\//.test(url) || /^\/(?!\/)/.test(url) ? url : "";
 };
 
+/** 저장한 순서를 지키고, 모르는 영역은 버리며, 빠진 영역은 끝에 붙인다. */
+function normalizeLayout(value: unknown): UniformLayoutItem[] {
+  const result: UniformLayoutItem[] = [];
+  for (const item of Array.isArray(value) ? value.map(asObject) : []) {
+    const section = UNIFORM_SECTIONS.find((s) => s.id === item.id);
+    if (section && !result.some((r) => r.id === section.id)) result.push({ id: section.id, visible: flag(item.visible, true) });
+  }
+  for (const section of UNIFORM_SECTIONS) {
+    if (!result.some((r) => r.id === section.id)) result.push({ id: section.id, visible: true });
+  }
+  return result;
+}
+
 /** 저장본에 빠진 항목은 기본값으로 채운다. 값이 있으면 틀려도 그대로 두어 검증에서 걸리게 한다. */
 export function normalizeUniformConfig(raw: unknown): UniformConfig {
   const base = DEFAULT_UNIFORM_CONFIG;
@@ -33,6 +48,8 @@ export function normalizeUniformConfig(raw: unknown): UniformConfig {
   const savedMethods = Array.isArray(rules.methods) ? rules.methods.map(asObject) : [];
 
   return {
+    ordersOpen: flag(source.ordersOpen),
+    layout: normalizeLayout(source.layout),
     published: flag(source.published),
     rulesConfirmed: flag(source.rulesConfirmed),
     notice: text(source.notice),
@@ -42,6 +59,8 @@ export function normalizeUniformConfig(raw: unknown): UniformConfig {
       category: UNIFORM_CATEGORIES.find((c) => c.id === item.category)?.id ?? "tee",
       garment: item.garment === "bottom" ? "bottom" : "top",
       soldOutSizes: strings(item.soldOutSizes, []),
+      stock: list(item.stock, [], (entry) => ({ color: text(entry.color), size: text(entry.size), quantity: num(entry.quantity, -1) })),
+      ...(num(item.storeLimit) ? { storeLimit: num(item.storeLimit) } : {}),
     })),
     rules: {
       minQuantity: num(rules.minQuantity, base.rules.minQuantity),
@@ -110,6 +129,15 @@ export function validateUniformConfig(config: UniformConfig): string[] {
   config.products.forEach((item, i) => {
     if (!item.id || ids.has(item.id)) errors.push(`상품 ${i + 1}번이 중복되었거나 올바르지 않습니다.`);
     ids.add(item.id);
+    if (item.storeLimit !== undefined && !isInt(item.storeLimit, 0, UNIFORM_QUANTITY_LIMIT)) errors.push(`상품 ${i + 1}번의 지점당 한도를 확인해 주세요.`);
+    const variants = new Set<string>();
+    for (const entry of item.stock ?? []) {
+      const key = JSON.stringify([entry.color, entry.size]);
+      if (!entry.size || variants.has(key) || !isInt(entry.quantity, 0, UNIFORM_QUANTITY_LIMIT)) {
+        errors.push(`상품 ${i + 1}번의 재고를 확인해 주세요. 컬러·사이즈별로 0~${UNIFORM_QUANTITY_LIMIT.toLocaleString("ko-KR")} 사이의 정수를 입력해 주세요.`);
+      }
+      variants.add(key);
+    }
     if (!item.code) errors.push(`상품 ${i + 1}번의 품번을 입력해 주세요.`);
     else codes.set(item.code.toUpperCase(), (codes.get(item.code.toUpperCase()) ?? 0) + 1);
   });

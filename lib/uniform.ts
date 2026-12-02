@@ -38,10 +38,18 @@ export type UniformProduct = {
   colors: { name: string; hex: string }[];
   sizes: string[];
   soldOutSizes: string[];
+  stock?: UniformStock[];
 };
 
-/** 상품 DB에는 재고 정보가 없어 품절 사이즈는 직접 지정한다. */
-export type UniformPick = { id: string; code: string; category: UniformCategoryId; garment: UniformGarment; soldOutSizes: string[] };
+/** 재고 미입력 조합은 상담 확인. 빈 컬러와 FREE는 옵션이 없는 상품에 사용한다. */
+export type UniformStock = { color: string; size: string; quantity: number };
+export type UniformPick = { id: string; code: string; category: UniformCategoryId; garment: UniformGarment; soldOutSizes: string[]; stock?: UniformStock[]; storeLimit?: number };
+
+/** 조합별 수량이 기존 사이즈 단위 품절보다 우선한다. null은 미설정이다. */
+export function uniformStockQuantity(product: Pick<UniformPick, "stock" | "soldOutSizes">, color: string, size: string): number | null {
+  const entry = product.stock?.find((item) => item.color === color && item.size === size);
+  return entry ? entry.quantity : product.soldOutSizes.includes(size) ? 0 : null;
+}
 
 /** feeMin~feeMax: 장당, 가공 위치 1곳 기준 작업비 금액대 */
 export type UniformMethod = { id: (typeof UNIFORM_CUSTOM_IDS)[number]; name: string; desc: string; feeMin: number; feeMax: number; image: string };
@@ -66,7 +74,24 @@ export type UniformCopy = {
   closingText: string;
 };
 
+/** 메인 화면의 영역. 순서와 표시 여부를 관리자 화면에서 바꾼다. */
+export const UNIFORM_SECTIONS = [
+  { id: "hero", label: "상단 배너" },
+  { id: "benefits", label: "안내 4칸" },
+  { id: "products", label: "유니폼 상품" },
+  { id: "methods", label: "로고 작업 방식" },
+  { id: "cases", label: "제작사례" },
+  { id: "steps", label: "진행 순서" },
+  { id: "faq", label: "자주 묻는 질문" },
+  { id: "closing", label: "하단 안내" },
+] as const;
+
+export type UniformSectionId = (typeof UNIFORM_SECTIONS)[number]["id"];
+export type UniformLayoutItem = { id: UniformSectionId; visible: boolean };
+
 export type UniformConfig = {
+  ordersOpen: boolean; // 지점 주문 접수
+  layout: UniformLayoutItem[];
   published: boolean;
   rulesConfirmed: boolean;
   notice: string; // 공개 화면 상단 안내(비워 두면 견적함 링크만)
@@ -85,6 +110,8 @@ const sampleCase = (key: string, productId: string, title: string, method: strin
 
 // 할인율·작업비·최소수량은 "예시" 값이다. 공개 전에 확정해야 한다.
 export const DEFAULT_UNIFORM_CONFIG: UniformConfig = {
+  layout: UNIFORM_SECTIONS.map((section) => ({ id: section.id, visible: true })),
+  ordersOpen: false,
   published: false,
   rulesConfirmed: false,
   notice: "",

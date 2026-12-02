@@ -1,15 +1,21 @@
-"use client";
-
-import AdminTabs from "@/components/admin/AdminTabs";
+import { redirect } from "next/navigation";
 import ArrivalTab from "./_tabs/ArrivalTab";
-import PassTab, { PassNewWindowButton } from "./_tabs/PassTab";
 
-// 지점 및 상품관리 — 입고 스케쥴 / 지점 출고 패스를 탭으로 묶은 통합 페이지
-const TABS = [
-  { key: "arrival", label: "입고 스케쥴", Component: ArrivalTab },
-  { key: "pass", label: "지점 출고 패스", Component: PassTab, Actions: PassNewWindowButton },
-] as const;
+export const metadata = { title: "입고스케쥴" };
 
-export default function AdminArrivalPage() {
-  return <AdminTabs basePath="/admin/arrival" tabs={TABS} />;
+export default async function AdminArrivalPage({ searchParams }: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const query = await searchParams;
+  // 기존 즐겨찾기와 공유된 출고패스 탭 주소도 새 페이지로 연결한다.
+  if (query.tab === "pass") {
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(query)) {
+      if (key === "tab" || value === undefined) continue;
+      for (const entry of Array.isArray(value) ? value : [value]) params.append(key, entry);
+    }
+    const suffix = params.toString();
+    redirect(`/admin/pass${suffix ? `?${suffix}` : ""}`);
+  }
+  return <ArrivalTab />;
 }

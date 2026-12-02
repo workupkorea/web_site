@@ -31,6 +31,7 @@ type TabTimestamps = Record<string, number>;
 export default function AdminShell({ children, superAdmin }: { children: React.ReactNode; superAdmin?: boolean }) {
   const pathname = usePathname();
   const isPromotion = pathname.startsWith("/admin/promotions/");
+  const isUniform = pathname === "/admin/uniform";
   const searchParams = useSearchParams();
   const router = useRouter();
 
@@ -258,7 +259,7 @@ export default function AdminShell({ children, superAdmin }: { children: React.R
       <AdminSidebar superAdmin={superAdmin} />
       <div className="flex-1 min-w-0 flex flex-col overflow-hidden">
         <main className="flex-1 min-w-0 overflow-y-auto">
-          <div className={`px-3 pt-3 pb-8 sm:px-5 lg:px-6 ${isPromotion ? "" : "admin-content"}`}>
+          <div className={isUniform ? "" : `px-3 pt-3 pb-8 sm:px-5 lg:px-6 ${isPromotion ? "" : "admin-content"}`}>
             {isPromotion && (
               <AdminSectionNav
                 label="프로모션"

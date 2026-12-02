@@ -1,0 +1,111 @@
+.workspace { --text-xs: 0.75rem; --text-sm: 0.875rem; --text-base: 1rem; width: 100%; min-width: 0; background: #f8fafc; container-type: inline-size; }
+.toolbar { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding: 6px 16px; border-bottom: 1px solid #cbd5e1; background: white; position: sticky; top: 0; z-index: 10; }
+.tabs { display: flex; gap: 4px; min-width: 0; overflow-x: auto; }
+.tabs button { min-height: 36px; padding: 0 12px; white-space: nowrap; font-size: 13px; font-weight: 600; color: #64748b; border-bottom: 2px solid transparent; }
+.tabs button[aria-selected="true"] { color: #1d4ed8; border-color: #1d4ed8; background: #eff6ff; }
+.tabs button:focus-visible { outline: 2px solid #2563eb; outline-offset: -2px; }
+.actions { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.feedback { padding: 8px 16px 0; }
+.panel { display: grid; align-items: start; gap: 12px; padding: 12px 16px 24px; }
+.productToolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.selectionBar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 6px 8px; border: 1px solid #cbd5e1; background: #eef2f7; }
+.selectionBar > span { min-width: 104px; }
+/* 품번: 제품명 위의 작은 뱃지. 길어도 칸 폭 안에서 보이고, 누르면 바로 고친다. */
+.codeBadge { display: block; width: auto; max-width: 100%; height: 20px; margin-bottom: 3px; padding: 0 7px; border: 1px solid #c7d2fe; border-radius: 4px; background: #e0e7ff; font-size: 11px; font-weight: 700; color: #3730a3; field-sizing: content; }
+.codeBadge:focus { outline: 2px solid #2563eb; outline-offset: -1px; }
+
+/* 재고표: 컬러마다 한 줄, 상품 칸은 상품 단위로 묶는다. */
+.stockTable { min-width: 0; overflow-x: auto; border: 1px solid #cbd5e1; background: white; }
+.stockTable table { width: 100%; min-width: 860px; border-collapse: collapse; table-layout: fixed; }
+.colCheck { width: 40px; }
+.colProduct { width: 36%; }
+.colColor { width: 130px; }
+.colTotal { width: 80px; }
+.stockTable thead th { height: 34px; padding: 4px 8px; text-align: left; font-size: 12px; font-weight: 700; color: #475569; background: #f1f5f9; border-bottom: 1px solid #cbd5e1; }
+.stockTable thead em { font-style: normal; color: #b91c1c; }
+.group { border-bottom: 2px solid #94a3b8; }
+.group:last-of-type { border-bottom: 0; }
+.group td { padding: 4px 8px; vertical-align: middle; border-top: 1px solid #e2e8f0; }
+.group .checkCell { vertical-align: top; padding-top: 12px; text-align: center; }
+.group .productCell { padding: 8px; vertical-align: top; text-align: left; background: #f8fafc; border-right: 1px solid #e2e8f0; }
+.colorCell { font-size: 13px; font-weight: 600; color: #334155; }
+.stockTable thead th.number, .stockTable td.number { text-align: center; }
+.stockTable .number { font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; color: #0f172a; }
+/* 사이즈 이름을 입력칸 앞에 둔다: M [    ] */
+.sizes { display: flex; flex-wrap: wrap; gap: 4px 10px; }
+.sizes label { display: flex; align-items: center; gap: 4px; }
+.sizes span { min-width: 28px; font-size: 12px; font-weight: 600; color: #64748b; text-align: right; }
+.sizes input { width: 56px; height: 32px; border: 1px solid #cbd5e1; padding: 0 6px; text-align: right; font-size: 13px; background: white; color: #0f172a; appearance: textfield; }
+.sizes input::-webkit-inner-spin-button { appearance: none; }
+.sizes input[data-zero="true"] { color: #b91c1c; border-color: #fca5a5; background: #fff1f2; }
+.sizes input:focus { outline: 2px solid #2563eb; outline-offset: -1px; background: #eff6ff; }
+
+/* 상품 검색 창 */
+.picker { width: min(720px, calc(100vw - 24px)); height: min(720px, 86dvh); max-width: none; margin: auto; padding: 0; border: 0; border-radius: 12px; background: white; color: #0f172a; }
+.picker::backdrop { background: rgba(15, 23, 42, 0.55); }
+.pickerPanel { display: flex; flex-direction: column; gap: 10px; height: 100%; padding: 16px; }
+.pickerBody { flex: 1; min-height: 0; overflow-y: auto; border-block: 1px solid #cbd5e1; }
+.pickerBody li { border-bottom: 1px solid #f1f5f9; }
+.pickerState { padding: 32px 8px; text-align: center; font-size: 13px; color: #64748b; }
+
+/* 설정 카드는 높이가 제각각이라 빈칸 없이 위에서부터 채운다. */
+.columns { display: block; column-gap: 12px; }
+.columns > * { break-inside: avoid; margin-bottom: 12px; }
+.columns > p { column-span: all; }
+@container (min-width: 1000px) {
+  .columns { columns: 2; }
+}
+@container (min-width: 1450px) {
+  .columns { columns: 3; }
+}
+@container (max-width: 999px) {
+  .tabs { order: 3; width: 100%; }
+  .toolbar { gap: 4px 12px; }
+}
+@media (max-width: 767px), (pointer: coarse) {
+  .sizes input, .tabs button, .codeBadge { min-height: 44px; }
+}
+@media (max-width: 767px) {
+  .toolbar { padding: 8px; }
+  .panel { padding: 8px; gap: 8px; }
+  .actions { gap: 4px; }
+}
+
+/* 화면 구성: 왼쪽 영역 목록·편집, 오른쪽 실제 화면 미리보기 */
+.layoutEditor { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 12px; }
+.sectionItem { border: 1px solid #cbd5e1; background: white; }
+.sectionItem[data-open="true"] { border: 2px solid #2563eb; }
+.sectionHead { display: flex; align-items: center; gap: 4px; padding: 4px 6px; }
+.grip { display: inline-flex; align-items: center; justify-content: center; width: 24px; align-self: stretch; color: #94a3b8; cursor: grab; user-select: none; }
+.sectionBody { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 10px; border-top: 1px solid #e2e8f0; }
+.previewPane { display: flex; flex-direction: column; gap: 8px; height: 70dvh; min-width: 0; padding: 10px; border: 1px solid #cbd5e1; background: white; }
+.previewStage { position: relative; flex: 1; min-height: 0; overflow: hidden; background: #e2e8f0; }
+.previewStage iframe { position: absolute; top: 0; border: 0; background: white; transform-origin: 0 0; }
+@container (min-width: 1000px) {
+  .layoutEditor { grid-template-columns: minmax(360px, 440px) minmax(0, 1fr); }
+  /* 화면 전체는 스크롤하지 않고, 왼쪽 목록만 따로 넘긴다. 미리보기는 항상 보인다. */
+  .layoutEditor { height: calc(100dvh - 136px); min-height: 420px; align-items: stretch; }
+  .layoutList { position: relative; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-right: 4px; }
+  .previewPane { height: 100%; }
+}
+
+/* 지점 주문 현황표 */
+.report { min-width: 0; overflow-x: auto; border: 1px solid #cbd5e1; background: white; }
+.reportTable { width: 100%; border-collapse: collapse; font-size: 12px; }
+.reportTable th, .reportTable td { padding: 6px 8px; border-top: 1px solid #e2e8f0; text-align: center; vertical-align: middle; font-variant-numeric: tabular-nums; color: #0f172a; }
+.reportTable thead th { border-top: 0; background: #f1f5f9; font-weight: 700; color: #475569; white-space: nowrap; }
+.reportTable tbody th { text-align: left; font-weight: 600; white-space: nowrap; }
+.reportTable td.danger { background: #fff1f2; font-weight: 700; color: #b91c1c; }
+
+/* 처리 내역: 한 줄 표 + 아코디언 */
+.report .reportTable { table-layout: fixed; }
+.colStatus { width: 76px; }
+.colStore { width: 220px; }
+.colDate { width: 110px; }
+.colQty { width: 64px; }
+.colToggle { width: 56px; }
+.accordion > tr:first-child { cursor: pointer; }
+.accordion > tr:first-child:hover { background: #f8fafc; }
+.accordion[data-open="true"] > tr:first-child { background: #eef2ff; }
+.accordionBody > td { padding: 10px 12px; background: #f8fafc; }
+.accordionBody .reportTable { background: white; table-layout: auto; }
