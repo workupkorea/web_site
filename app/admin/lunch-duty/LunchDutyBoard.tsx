@@ -1,0 +1,303 @@
+"use client";
+
+import Link from "next/link";
+import { useState, useTransition } from "react";
+import type { LunchDay, LunchLeave, LunchMember } from "@/lib/lunch-duty";
+import LeaveDialog from "./LeaveDialog";
+import SwapDialog from "./SwapDialog";
+import { MAX_SUPPORT_SLOTS, STORE_HEADCOUNT, staffOf, storeOf } from "@/lib/lunch-duty";
+import {
+  addLeaves, bulkLeave, clearOverride, removeLeave, replaceCell, reshuffle, resetAssignments, setSlots, swapCells,
+  type CellRef, type DutyResult,
+} from "./actions";
+
+type Props = {
+  month: string;
+  prevMonth: string;
+  nextMonth: string;
+  roster: LunchMember[];
+  days: LunchDay[];
+  leaves: LunchLeave[];
+  counts: Record<string, number>;
+  today: string;
+  log: { at: string; by: string; text: string }[];
+};
+
+const WEEKDAY_LABELS = ["일", "월", "화", "수", "목", "금", "토"];
+const SUPPORT_LABELS = ["1차", "2차"];
+
+export default function LunchDutyBoard({ month, prevMonth, nextMonth, roster, days, leaves, counts, today, log }: Props) {
+  const [pending, startTransition] = useTransition();
+  const [notice, setNotice] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
+  const [menu, setMenu] = useState<CellRef | null>(null); // 팝업이 열린 근무 칸
+  const [leaveDraft, setLeaveDraft] = useState<string | null>(null); // 연차 등록 팝업
+  const [bulkOpen, setBulkOpen] = useState(false);
+  const lastDay = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).getUTCDate();
+  const [bulk, setBulk] = useState({
+    name: "", from: `${month}-01`, to: `${month}-${String(lastDay).padStart(2, "0")}`,
+    reason: "연차", weekdays: [1, 2, 3, 4, 5],
+  });
+
+  const titleOf = new Map(roster.map((m) => [m.name, m.title ?? ""]));
+  const label = (name: string | null) => (name ? `${name}${titleOf.get(name) ? ` ${titleOf.get(name)}` : ""}` : "배정 불가");
+  const [year, mon] = month.split("-").map(Number);
+
+  const exec = (task: () => Promise<DutyResult>) => {
+    startTransition(async () => {
+      const res = await task();
+      setNotice(res.ok ? { kind: "ok", text: res.message ?? "저장했습니다." } : { kind: "error", text: res.error });
+    });
+  };
+
+  // 달력: 일~토 7열 주 단위로 배치(평일 데이터만 있으므로 주말 칸은 날짜만 표시)
+  const dayByDate = new Map(days.map((d) => [d.date, d]));
+  const firstWeekday = new Date(Date.UTC(year, mon - 1, 1)).getUTCDay();
+  const lastDate = new Date(Date.UTC(year, mon, 0)).getUTCDate();
+  const cells: (number | null)[] = [...Array(firstWeekday).fill(null), ...Array.from({ length: lastDate }, (_, i) => i + 1)];
+  while (cells.length % 7 !== 0) cells.push(null);
+  const weeks = Array.from({ length: cells.length / 7 }, (_, i) => cells.slice(i * 7, i * 7 + 7));
+
+  // 1차·2차를 한 칸(한 줄)에 나란히 표시하고, 각각 눌러서 교환·대체한다. 직급은 생략한다.
+  const supportRow = (day: LunchDay, past: boolean) => (
+    <div>
+      <div className={`flex divide-x overflow-hidden rounded border ${past ? "divide-slate-200 border-slate-200 bg-slate-100" : "divide-slate-200 border-slate-300 bg-white"}`}>
+        {day.support.map((name, idx) => {
+          const isLeaveHit = !!name && day.leaves.includes(name);
+          const changed = day.overridden && day.base[idx] !== name; // 교환·대체로 바뀐 칸
+          return (
+            <button
+              key={idx}
+              type="button"
+              onClick={() => setMenu({ date: day.date, idx })}
+              disabled={pending}
+              title={past ? "지난 일정 수정" : "눌러서 교환·대체"}
+              className={`flex min-h-9 flex-1 items-center justify-center gap-1 px-1 text-[13px] ${
+                past ? "text-slate-400" : changed ? "bg-amber-50 hover:bg-amber-100" : "hover:bg-slate-50"
+              } ${!past && (!name || isLeaveHit) ? "text-red-600" : ""}`}
+            >
+              <span className={`text-[11px] font-semibold ${past ? "text-slate-400" : "text-violet-600"}`}>{SUPPORT_LABELS[idx]}</span>
+              <span>{name ?? "배정 불가"}</span>
+              {changed && <span className="rounded bg-amber-400 px-1 text-[10px] font-bold text-white">변경</span>}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-xl font-bold text-slate-900">매장 근무 스케쥴</h1>
+        <div className="flex items-center gap-2">
+          <Link href={`/admin/lunch-duty?month=${prevMonth}`} className="inline-flex min-h-11 items-center rounded border border-slate-300 bg-white px-3 text-sm font-semibold">이전 달</Link>
+          <span className="min-w-24 text-center text-base font-bold">{year}년 {mon}월</span>
+          <Link href={`/admin/lunch-duty?month=${nextMonth}`} className="inline-flex min-h-11 items-center rounded border border-slate-300 bg-white px-3 text-sm font-semibold">다음 달</Link>
+        </div>
+      </div>
+
+      <p className="text-sm text-slate-600">
+        하루 {STORE_HEADCOUNT}명 기준입니다. 연차는 매장 매니저만 등록하며, 매니저가 연차를 내면 그만큼 사무실 직원이 더 투입되어 뒷순번이 앞칸으로 당겨집니다. 지난 날짜도 회색이지만 이름을 눌러 수정할 수 있습니다. 이름을 누르면 팝업이 떠서 다른 날 근무자와 교환하거나 다른 직원으로 대체할 수 있습니다. 바뀐 칸은 "변경"으로 표시됩니다.
+      </p>
+
+      {notice && (
+        <div role="status" className={`rounded border px-3 py-2 text-sm ${notice.kind === "ok" ? "border-emerald-300 bg-emerald-50 text-emerald-800" : "border-red-300 bg-red-50 text-red-700"}`}>
+          {notice.text}
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          disabled={pending}
+          onClick={() => { if (window.confirm("이 달 배정을 랜덤으로 새로 만들까요? 직접 교환한 내용은 초기화됩니다.")) exec(() => reshuffle(month)); }}
+          className="min-h-11 rounded bg-[var(--admin-accent)] px-4 text-sm font-semibold text-white disabled:opacity-40"
+        >
+          랜덤 배정
+        </button>
+        <button
+          type="button"
+          disabled={pending}
+          onClick={() => { if (window.confirm("이 달의 교환·대체와 직접 지정한 인원을 모두 지우고 기본 배정으로 되돌릴까요? 연차 기록은 유지됩니다.")) exec(() => resetAssignments(month)); }}
+          className="min-h-11 rounded border border-slate-300 bg-white px-3 text-sm font-semibold disabled:opacity-40"
+        >
+          배정 초기화
+        </button>
+        <button type="button" aria-expanded={bulkOpen} onClick={() => setBulkOpen((v) => !v)} className="min-h-11 rounded border border-slate-300 bg-white px-3 text-sm font-semibold">
+          일괄 등록 {bulkOpen ? "닫기" : "열기"}
+        </button>
+        <Link href="/admin/lunch-duty/roster" className="inline-flex min-h-11 items-center rounded border border-slate-300 bg-white px-3 text-sm font-semibold">명단 관리</Link>
+      </div>
+
+      {bulkOpen && (
+        <div className="flex flex-wrap items-end gap-3 rounded border border-sky-200 bg-sky-50 p-3">
+          <label className="text-sm">
+            <span className="mb-1 block font-semibold">매니저</span>
+            <select value={bulk.name} onChange={(e) => setBulk({ ...bulk, name: e.target.value })} className="min-h-11 rounded border border-slate-300 bg-white px-2">
+              <option value="">{storeOf(roster).length ? "선택" : "매장 매니저를 먼저 등록"}</option>
+              {storeOf(roster).map((m) => <option key={m.name} value={m.name}>{label(m.name)}</option>)}
+            </select>
+          </label>
+          <label className="text-sm">
+            <span className="mb-1 block font-semibold">시작일</span>
+            <input type="date" value={bulk.from} onChange={(e) => setBulk({ ...bulk, from: e.target.value })} className="min-h-11 rounded border border-slate-300 bg-white px-2" />
+          </label>
+          <label className="text-sm">
+            <span className="mb-1 block font-semibold">종료일</span>
+            <input type="date" value={bulk.to} onChange={(e) => setBulk({ ...bulk, to: e.target.value })} className="min-h-11 rounded border border-slate-300 bg-white px-2" />
+          </label>
+          <label className="text-sm">
+            <span className="mb-1 block font-semibold">사유</span>
+            <select value={bulk.reason} onChange={(e) => setBulk({ ...bulk, reason: e.target.value })} className="min-h-11 rounded border border-slate-300 bg-white px-2">
+              {["연차", "타매장 지원", "교육", "기타"].map((r) => <option key={r} value={r}>{r}</option>)}
+            </select>
+          </label>
+          <div className="text-sm">
+            <span className="mb-1 block font-semibold">요일</span>
+            <div className="flex min-h-11 items-center gap-2.5">
+              {[1, 2, 3, 4, 5].map((w) => (
+                <label key={w} className="flex items-center gap-1">
+                  <input
+                    type="checkbox"
+                    checked={bulk.weekdays.includes(w)}
+                    onChange={(e) => setBulk({ ...bulk, weekdays: e.target.checked ? [...bulk.weekdays, w].sort() : bulk.weekdays.filter((x) => x !== w) })}
+                  />
+                  {WEEKDAY_LABELS[w]}
+                </label>
+              ))}
+            </div>
+          </div>
+          <button
+            type="button"
+            className="min-h-11 rounded border border-slate-300 bg-white px-3 text-sm font-semibold"
+            onClick={() => setBulk({ ...bulk, from: `${month}-01`, to: `${month}-${String(lastDay).padStart(2, "0")}` })}
+          >
+            이번 달 전체
+          </button>
+          <button type="button" disabled={pending || !bulk.name} onClick={() => exec(() => bulkLeave("add", bulk.name, bulk.from, bulk.to, bulk.weekdays, bulk.reason))} className="min-h-11 rounded bg-[var(--admin-accent)] px-4 text-sm font-semibold text-white disabled:opacity-40">일괄 등록</button>
+          <button type="button" disabled={pending || !bulk.name} onClick={() => { if (window.confirm(`${bulk.name}님의 ${bulk.from} ~ ${bulk.to} 기록을 취소할까요?`)) exec(() => bulkLeave("remove", bulk.name, bulk.from, bulk.to, bulk.weekdays, "")); }} className="min-h-11 rounded border border-slate-300 bg-white px-4 text-sm font-semibold disabled:opacity-40">일괄 취소</button>
+        </div>
+      )}
+
+      {/* 데스크톱: 7열 달력 / 모바일: 평일 세로 목록 */}
+      <div className="hidden md:grid grid-cols-5 gap-px rounded border border-slate-300 bg-slate-300 text-center text-sm font-semibold">
+        {WEEKDAY_LABELS.slice(1, 6).map((w) => (
+          <div key={w} className="bg-slate-50 py-2">{w}</div>
+        ))}
+      </div>
+      <div className="space-y-3 md:space-y-px md:rounded md:border md:border-slate-300 md:bg-slate-300">
+        {weeks.map((week, wi) => (
+          <div key={wi} className="grid grid-cols-1 gap-3 md:grid-cols-5 md:gap-px">
+            {week.map((dateNum, ci) => {
+              // 토·일은 표시하지 않는다
+              if (ci === 0 || ci === 6) return null;
+              if (dateNum === null) return <div key={ci} className="hidden md:block bg-slate-50" />;
+              const date = `${month}-${String(dateNum).padStart(2, "0")}`;
+              const day = dayByDate.get(date);
+              if (!day) return <div key={ci} className="hidden md:block bg-slate-50" />;
+              const past = date < today;
+              const dayLeaves = leaves.filter((l) => l.date === date);
+              return (
+                <div key={ci} className={`space-y-1.5 border p-2 md:border-0 ${past ? "border-slate-200 bg-slate-100 text-slate-400" : "border-slate-200 bg-white"}`}>
+                  <div className="flex items-center justify-between text-xs">
+                    <span className={`font-semibold ${past ? "text-slate-400" : "text-slate-700"}`}>{mon}/{dateNum} ({WEEKDAY_LABELS[day.weekday]}){date === today ? " · 오늘" : ""}</span>
+                    <select
+                      aria-label={`${mon}월 ${dateNum}일 사무실 지원 인원`}
+                      className="min-h-8 rounded border border-slate-200 bg-white px-1 text-xs"
+                      value={day.full ? 0 : day.support.length}
+                      disabled={pending || past}
+                      onChange={(e) => exec(() => setSlots(month, date, Number(e.target.value)))}
+                    >
+                      <option value={0}>매장 4명</option>
+                      {Array.from({ length: MAX_SUPPORT_SLOTS }, (_, i) => i + 1).map((n) => <option key={n} value={n}>지원 {n}명</option>)}
+                    </select>
+                  </div>
+
+                  {day.full ? (
+                    <div className={`rounded py-3 text-center text-sm font-semibold ${past ? "bg-slate-200 text-slate-400" : "bg-amber-100 text-amber-900"}`}>매장 4명</div>
+                  ) : (
+                    <>
+                      {day.store.length > 0 && (
+                        <div className={`rounded border px-1.5 py-1 text-center text-[12px] ${past ? "border-slate-200 bg-slate-200 text-slate-400" : "border-sky-200 bg-sky-50 text-sky-900"}`}>
+                          <span className="font-semibold">매장 매니저</span> {day.store.join(", ")}
+                        </div>
+                      )}
+                      {supportRow(day, past)}
+                    </>
+                  )}
+
+                  {day.warnings.length > 0 && <p className="text-xs font-semibold text-red-600">{day.warnings.join(" · ")}</p>}
+
+                  {dayLeaves.map((l) => (
+                    <div key={l.id} className="flex items-center justify-between rounded bg-red-50 px-1.5 py-1 text-xs text-red-700">
+                      <span>{l.reason || "연차"} · {label(l.name)}</span>
+                      <button type="button" disabled={pending || past} onClick={() => exec(() => removeLeave(month, l.id))} className="ml-1 min-h-8 px-1 font-semibold underline">취소</button>
+                    </div>
+                  ))}
+
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      disabled={pending || past || storeOf(roster).length === 0}
+                      onClick={() => setLeaveDraft(date)}
+                      className="min-h-8 flex-1 rounded border border-slate-200 bg-white px-1 text-xs font-semibold disabled:opacity-50"
+                    >
+                      {storeOf(roster).length ? "매니저 연차·지원 등록" : "매장 매니저를 먼저 등록"}
+                    </button>
+                    {day.overridden && (
+                      <button type="button" disabled={pending || past} onClick={() => exec(() => clearOverride(month, date))} className="min-h-8 rounded border border-slate-200 px-1.5 text-xs">변경 해제</button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        ))}
+      </div>
+
+      <section className="rounded border border-slate-200 bg-white p-3 text-sm">
+        <h2 className="mb-1.5 font-semibold">사무실 직원 이 달 근무 횟수</h2>
+        <p className="flex flex-wrap gap-x-4 gap-y-1 text-slate-700">
+          {staffOf(roster).map((m) => <span key={m.name}>{m.name}{m.junior ? "(1년 미만)" : ""} <b>{counts[m.name] ?? 0}</b></span>)}
+        </p>
+      </section>
+
+      {leaveDraft && (() => {
+        const target = dayByDate.get(leaveDraft);
+        return (
+          <LeaveDialog
+            dateText={`${Number(leaveDraft.slice(5, 7))}/${Number(leaveDraft.slice(8))} (${WEEKDAY_LABELS[target?.weekday ?? 0]})`}
+            managers={storeOf(roster).map((m) => ({ name: m.name, text: label(m.name), registered: !!target?.leaves.includes(m.name) }))}
+            pending={pending}
+            onClose={() => setLeaveDraft(null)}
+            onConfirm={(reason, names) => { const date = leaveDraft; setLeaveDraft(null); exec(() => addLeaves(month, date, names, reason)); }}
+          />
+        );
+      })()}
+
+      {menu && (
+        <SwapDialog
+          cell={menu}
+          days={days}
+          roster={roster}
+          pending={pending}
+          label={label}
+          onClose={() => setMenu(null)}
+          onSwap={(target) => { const from = menu; setMenu(null); exec(() => swapCells(month, from, target)); }}
+          onReplace={(name) => { const from = menu; setMenu(null); exec(() => replaceCell(month, from, name)); }}
+        />
+      )}
+
+      {log.length > 0 && (
+        <details className="rounded border border-slate-200 bg-white p-3 text-sm">
+          <summary className="cursor-pointer font-semibold">최근 변경 이력</summary>
+          <ul className="mt-2 space-y-1 text-slate-600">
+            {log.map((l, i) => (
+              <li key={i}>{new Date(l.at).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })} · {l.by} · {l.text}</li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </div>
+  );
+}

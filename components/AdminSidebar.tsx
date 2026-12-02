@@ -120,6 +120,15 @@ export const navGroups: NavGroup[] = [
         ),
       },
       {
+        label: "매장 근무 스케쥴",
+        href: "/admin/lunch-duty",
+        icon: (
+          <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24" aria-hidden="true">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4l3 2M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+        ),
+      },
+      {
         label: "제품 목록",
         href: "/admin/products",
         icon: (
