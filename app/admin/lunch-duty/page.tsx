@@ -1,4 +1,4 @@
-import { getLunchMonth } from "@/lib/lunch-duty-server";
+import { getLunchMonth, getShareToken } from "@/lib/lunch-duty-server";
 import { addMonths, isMonthKey, monthKey } from "@/lib/lunch-duty";
 import LunchDutyBoard from "./LunchDutyBoard";
 
@@ -17,12 +17,13 @@ const currentMonthKey = () => {
 export default async function LunchDutyPage({ searchParams }: { searchParams: Promise<{ month?: string }> }) {
   const { month: raw } = await searchParams;
   const month = raw && isMonthKey(raw) ? raw : currentMonthKey();
-  const { data, result, roster } = await getLunchMonth(month);
+  const [{ data, result, roster }, token] = await Promise.all([getLunchMonth(month), getShareToken(true)]);
 
   return (
     <LunchDutyBoard
       key={month}
       today={todayKey()}
+      token={token ?? undefined}
       month={month}
       prevMonth={addMonths(month, -1)}
       nextMonth={addMonths(month, 1)}

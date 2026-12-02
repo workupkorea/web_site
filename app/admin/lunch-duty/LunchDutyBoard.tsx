@@ -20,6 +20,7 @@ type Props = {
   leaves: LunchLeave[];
   counts: Record<string, number>;
   today: string;
+  token?: string; // 단독 페이지 공유 토큰(관리자 화면에서는 단독 페이지 링크용)
   basePath?: string; // 이 화면의 경로(기본: 관리자 화면, 단독 페이지는 /lunch-duty)
   log: { at: string; by: string; text: string }[];
 };
@@ -27,7 +28,7 @@ type Props = {
 const WEEKDAY_LABELS = ["일", "월", "화", "수", "목", "금", "토"];
 const SUPPORT_LABELS = ["1차", "2차"];
 
-export default function LunchDutyBoard({ month, prevMonth, nextMonth, roster, days, leaves, counts, today, log, basePath = "/admin/lunch-duty" }: Props) {
+export default function LunchDutyBoard({ month, prevMonth, nextMonth, roster, days, leaves, counts, today, log, basePath = "/admin/lunch-duty", token }: Props) {
   const [pending, startTransition] = useTransition();
   const isAdminView = basePath === "/admin/lunch-duty"; // 단독(외부) 페이지에서는 관리 기능을 숨긴다
   const [notice, setNotice] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
@@ -99,7 +100,7 @@ export default function LunchDutyBoard({ month, prevMonth, nextMonth, roster, da
         <div className="flex items-center gap-3">
           <h1 className="text-xl font-bold text-slate-900">매장 근무 스케쥴</h1>
           {isAdminView && (
-            <Link href="/lunch-duty" target="_blank" className="inline-flex min-h-11 items-center rounded border border-slate-300 bg-white px-3 text-sm font-semibold">단독 페이지</Link>
+            <Link href={token ? `/lunch-duty/${token}` : "/lunch-duty"} target="_blank" className="inline-flex min-h-11 items-center rounded border border-slate-300 bg-white px-3 text-sm font-semibold">단독 페이지</Link>
           )}
         </div>
         <div className="flex items-center gap-2">
@@ -225,7 +226,7 @@ export default function LunchDutyBoard({ month, prevMonth, nextMonth, roster, da
                       className="min-h-8 rounded border border-slate-200 bg-white px-1 text-xs"
                       value={day.full ? 0 : day.support.length}
                       disabled={pending || past}
-                      onChange={(e) => exec(() => setSlots(month, date, Number(e.target.value)))}
+                      onChange={(e) => exec(() => setSlots(month, date, Number(e.target.value), token))}
                     >
                       <option value={0}>매장 4명</option>
                       {Array.from({ length: MAX_SUPPORT_SLOTS }, (_, i) => i + 1).map((n) => <option key={n} value={n}>지원 {n}명</option>)}
@@ -257,7 +258,7 @@ export default function LunchDutyBoard({ month, prevMonth, nextMonth, roster, da
                   {dayLeaves.map((l) => (
                     <div key={l.id} className="flex items-center justify-between rounded bg-red-50 px-1.5 py-1 text-xs text-red-700">
                       <span>{l.reason || "연차"} · {label(l.name)}</span>
-                      <button type="button" disabled={pending || past} onClick={() => exec(() => removeLeave(month, l.id))} className="ml-1 min-h-8 px-1 font-semibold underline">취소</button>
+                      <button type="button" disabled={pending || past} onClick={() => exec(() => removeLeave(month, l.id, token))} className="ml-1 min-h-8 px-1 font-semibold underline">취소</button>
                     </div>
                   ))}
 
@@ -271,7 +272,7 @@ export default function LunchDutyBoard({ month, prevMonth, nextMonth, roster, da
                       {storeOf(roster).length ? "매니저 연차·지원 등록" : "매장 매니저를 먼저 등록"}
                     </button>
                     {day.overridden && (
-                      <button type="button" disabled={pending || past} onClick={() => exec(() => clearOverride(month, date))} className="min-h-8 rounded border border-slate-200 px-1.5 text-xs">변경 해제</button>
+                      <button type="button" disabled={pending || past} onClick={() => exec(() => clearOverride(month, date, token))} className="min-h-8 rounded border border-slate-200 px-1.5 text-xs">변경 해제</button>
                     )}
                     {isAdminView && (
                       <button type="button" disabled={pending} onClick={() => exec(() => setHoliday(month, date, true))} className="min-h-8 rounded border border-slate-200 px-1.5 text-xs">휴일 지정</button>
@@ -307,7 +308,7 @@ export default function LunchDutyBoard({ month, prevMonth, nextMonth, roster, da
             managers={storeOf(roster).map((m) => ({ name: m.name, text: label(m.name), registered: !!target?.leaves.includes(m.name) }))}
             pending={pending}
             onClose={() => setLeaveDraft(null)}
-            onConfirm={(reason, names) => { const date = leaveDraft; setLeaveDraft(null); exec(() => addLeaves(month, date, names, reason)); }}
+            onConfirm={(reason, names) => { const date = leaveDraft; setLeaveDraft(null); exec(() => addLeaves(month, date, names, reason, token)); }}
           />
         );
       })()}
@@ -320,8 +321,8 @@ export default function LunchDutyBoard({ month, prevMonth, nextMonth, roster, da
           pending={pending}
           label={label}
           onClose={() => setMenu(null)}
-          onSwap={(target) => { const from = menu; setMenu(null); exec(() => swapCells(month, from, target)); }}
-          onReplace={(name) => { const from = menu; setMenu(null); exec(() => replaceCell(month, from, name)); }}
+          onSwap={(target) => { const from = menu; setMenu(null); exec(() => swapCells(month, from, target, token)); }}
+          onReplace={(name) => { const from = menu; setMenu(null); exec(() => replaceCell(month, from, name, token)); }}
         />
       )}
 

@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { getAdminMember } from "@/lib/admin-auth";
-import { getLunchMonth, getLunchRoster, mutateLunchMonth, saveLunchRoster } from "@/lib/lunch-duty-server";
+import { getLunchMonth, getLunchRoster, isValidShareToken, mutateLunchMonth, saveLunchRoster } from "@/lib/lunch-duty-server";
 import {
   MAX_SUPPORT_SLOTS, autoSupportCount, isDateKey, isMonthKey, staffOf, storeOf, type LunchMember, type LunchRole,
 } from "@/lib/lunch-duty";
@@ -18,11 +18,12 @@ async function run(
   change: Parameters<typeof mutateLunchMonth>[2],
   logText: string,
   message: string,
+  token?: string, // 단독(외부) 페이지 공유 링크 토큰 — 관리자 로그인 대신 허용
 ): Promise<DutyResult> {
   const admin = await getAdminMember();
-  if (!admin) return denied;
+  if (!admin && !(await isValidShareToken(token))) return denied;
   if (!isMonthKey(month)) return bad;
-  const res = await mutateLunchMonth(month, admin.name, change, logText);
+  const res = await mutateLunchMonth(month, admin ? admin.name : "외부 링크", change, logText);
   if (!res.ok) return res;
   revalidatePath("/admin/lunch-duty");
   revalidatePath("/lunch-duty");
@@ -36,7 +37,7 @@ const isWeekday = (date: string) => {
 };
 
 /** 매장 매니저 연차·타매장 지원 등 부재 등록 — 선택한 매니저를 한 번에 등록한다(사무실 직원이 그만큼 더 투입된다). */
-export async function addLeaves(month: string, date: string, names: string[], reason: string): Promise<DutyResult> {
+export async function addLeaves(month: string, date: string, names: string[], reason: string, token?: string): Promise<DutyResult> {
   if (!inMonth(month, date) || !isWeekday(date)) return { ok: false, error: "평일 날짜를 선택해 주세요." };
   if (!Array.isArray(names) || names.length === 0 || names.length > 30) return { ok: false, error: "매니저를 한 명 이상 선택해 주세요." };
   const roster = await getLunchRoster();
@@ -53,12 +54,12 @@ export async function addLeaves(month: string, date: string, names: string[], re
     if (added === 0) return "이미 모두 등록되어 있습니다.";
     delete d.overrides[date]; // 인원이 바뀌므로 고정(교환)된 칸은 자동 배정으로 되돌린다
     return null;
-  }, `${note || "연차"} 등록: ${names.join(", ")} ${date}`, "");
+  }, `${note || "연차"} 등록: ${names.join(", ")} ${date}`, "", token);
   if (!res.ok) return res;
   return { ok: true, message: `${names.join(", ")}님 ${date} ${note || "연차"} ${added}건을 등록했습니다. 사무실 직원이 자동으로 더 투입됩니다.` };
 }
 
-export async function removeLeave(month: string, id: string): Promise<DutyResult> {
+export async function removeLeave(month: string, id: string, token?: string): Promise<DutyResult> {
   if (typeof id !== "string" || id.length > 60) return bad;
   return run(month, (d) => {
     const found = d.leaves.find((l) => l.id === id);
@@ -66,11 +67,11 @@ export async function removeLeave(month: string, id: string): Promise<DutyResult
     d.leaves = d.leaves.filter((l) => l.id !== id);
     delete d.overrides[found.date];
     return null;
-  }, "연차 취소", "연차를 취소했습니다. 배정이 원래 순서로 돌아왔습니다.");
+  }, "연차 취소", "연차를 취소했습니다. 배정이 원래 순서로 돌아왔습니다.", token);
 }
 
 /** 날짜별 사무실 지원 인원(0=매장 4명 확정일). 자동값(매장 매니저 출근 수 기준)과 같으면 설정을 지운다. */
-export async function setSlots(month: string, date: string, count: number): Promise<DutyResult> {
+export async function setSlots(month: string, date: string, count: number, token?: string): Promise<DutyResult> {
   if (!inMonth(month, date) || !isWeekday(date) || !Number.isInteger(count) || count < 0 || count > MAX_SUPPORT_SLOTS) return bad;
   const weekday = new Date(`${date}T00:00:00Z`).getUTCDay();
   const roster = await getLunchRoster();
@@ -79,11 +80,11 @@ export async function setSlots(month: string, date: string, count: number): Prom
     if (count === autoSupportCount(roster, weekday, onLeave)) delete d.slots[date]; else d.slots[date] = count;
     delete d.overrides[date];
     return null;
-  }, `지원 인원 변경: ${date} → ${count}명`, count === 0 ? `${date}을 '매장 4명' 확정일로 지정했습니다.` : `${date} 사무실 지원을 ${count}명으로 변경했습니다.`);
+  }, `지원 인원 변경: ${date} → ${count}명`, count === 0 ? `${date}을 '매장 4명' 확정일로 지정했습니다.` : `${date} 사무실 지원을 ${count}명으로 변경했습니다.`, token);
 }
 
 /** 두 칸의 사무실 직원을 서로 교환한다. 교환한 날짜는 고정되며 다른 날짜 순번은 그대로다. */
-export async function swapCells(month: string, a: CellRef, b: CellRef): Promise<DutyResult> {
+export async function swapCells(month: string, a: CellRef, b: CellRef, token?: string): Promise<DutyResult> {
   if (!inMonth(month, a.date) || !inMonth(month, b.date)) return bad;
   if (a.date === b.date && a.idx === b.idx) return { ok: false, error: "서로 다른 두 칸을 선택해 주세요." };
   const { result } = await getLunchMonth(month);
@@ -110,11 +111,11 @@ export async function swapCells(month: string, a: CellRef, b: CellRef): Promise<
   return run(month, (d) => {
     for (const [date, s] of next) d.overrides[date] = { s };
     return null;
-  }, `교환: ${a.date} ${va ?? "-"} ↔ ${b.date} ${vb ?? "-"}`, `${va ?? "빈칸"}님과 ${vb ?? "빈칸"}님의 근무를 교환했습니다.`);
+  }, `교환: ${a.date} ${va ?? "-"} ↔ ${b.date} ${vb ?? "-"}`, `${va ?? "빈칸"}님과 ${vb ?? "빈칸"}님의 근무를 교환했습니다.`, token);
 }
 
 /** 한 칸을 다른 사무실 직원으로 대체한다(교환과 달리 상대 칸은 바뀌지 않는다). */
-export async function replaceCell(month: string, cell: CellRef, name: string): Promise<DutyResult> {
+export async function replaceCell(month: string, cell: CellRef, name: string, token?: string): Promise<DutyResult> {
   if (!inMonth(month, cell.date)) return bad;
   const roster = await getLunchRoster();
   if (!staffOf(roster).some((m) => m.name === name)) return { ok: false, error: "명단에 없는 직원입니다." };
@@ -127,7 +128,7 @@ export async function replaceCell(month: string, cell: CellRef, name: string): P
   const next = [...day.support];
   next[cell.idx] = name;
   return run(month, (d) => { d.overrides[cell.date] = { s: next }; return null; },
-    `대체: ${cell.date} ${before ?? "-"} → ${name}`, `${cell.date} ${before ?? "빈칸"}님을 ${name}님으로 대체했습니다.`);
+    `대체: ${cell.date} ${before ?? "-"} → ${name}`, `${cell.date} ${before ?? "빈칸"}님을 ${name}님으로 대체했습니다.`, token);
 }
 
 /** 휴일 지정/해제 — 기본 공휴일표와 다르게 직접 지정한다(null = 지정 삭제, 기본값으로 복귀). */
@@ -141,9 +142,9 @@ export async function setHoliday(month: string, date: string, holiday: boolean |
   }, `${holiday === false ? "근무일 지정" : holiday ? "휴일 지정" : "휴일 지정 삭제"}: ${date}`, holiday ? `${date}을(를) 휴일로 지정했습니다.` : `${date}을(를) 근무일로 되돌렸습니다.`);
 }
 
-export async function clearOverride(month: string, date: string): Promise<DutyResult> {
+export async function clearOverride(month: string, date: string, token?: string): Promise<DutyResult> {
   if (!inMonth(month, date)) return bad;
-  return run(month, (d) => { delete d.overrides[date]; return null; }, `교환 해제: ${date}`, "교환을 해제하고 자동 배정으로 되돌렸습니다.");
+  return run(month, (d) => { delete d.overrides[date]; return null; }, `교환 해제: ${date}`, "교환을 해제하고 자동 배정으로 되돌렸습니다.", token);
 }
 
 /** 배정 초기화 — 교환·대체, 지원 인원 직접 지정, 랜덤 시드를 모두 지우고 기본 자동 배정으로 되돌린다(연차 기록은 유지). */
