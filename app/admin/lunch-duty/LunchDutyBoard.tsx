@@ -44,6 +44,10 @@ export default function LunchDutyBoard({ month, prevMonth, nextMonth, roster, da
   const [holidayOpen, setHolidayOpen] = useState(false);
   const [holidayDate, setHolidayDate] = useState(`${month}-01`);
   const [filterName, setFilterName] = useState(""); // 직원별 보기(해당 직원이 없는 날은 흐리게)
+  // 이름 목록은 가나다순으로 표시한다
+  const byName = (a: LunchMember, b: LunchMember) => a.name.localeCompare(b.name, "ko");
+  const storeSorted = [...storeOf(roster)].sort(byName);
+  const staffSorted = [...staffOf(roster)].sort(byName);
   const involves = (d: LunchDay) => !!filterName && (d.support.includes(filterName) || d.store.includes(filterName) || d.leaves.includes(filterName));
   const lastDay = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).getUTCDate();
   const [bulk, setBulk] = useState({
@@ -112,11 +116,11 @@ export default function LunchDutyBoard({ month, prevMonth, nextMonth, roster, da
             직원별 보기
             <select value={filterName} onChange={(e) => setFilterName(e.target.value)} className="min-h-11 rounded border border-slate-300 bg-white px-2 text-sm font-normal">
               <option value="">전체</option>
-              <optgroup label="매장 매니저">
-                {storeOf(roster).map((m) => <option key={m.name} value={m.name}>{m.name}</option>)}
+              <optgroup label="매니저">
+                {storeSorted.map((m) => <option key={m.name} value={m.name}>{m.name}</option>)}
               </optgroup>
-              <optgroup label="사무실 직원">
-                {staffOf(roster).map((m) => <option key={m.name} value={m.name}>{m.name}</option>)}
+              <optgroup label="사무실">
+                {staffSorted.map((m) => <option key={m.name} value={m.name}>{m.name}</option>)}
               </optgroup>
             </select>
             {filterName && <span className="text-xs font-normal text-slate-600">{days.filter(involves).length}일</span>}
@@ -192,7 +196,7 @@ export default function LunchDutyBoard({ month, prevMonth, nextMonth, roster, da
             <span className="mb-1 block font-semibold">매니저</span>
             <select value={bulk.name} onChange={(e) => setBulk({ ...bulk, name: e.target.value })} className="min-h-11 rounded border border-slate-300 bg-white px-2">
               <option value="">{storeOf(roster).length ? "선택" : "매장 매니저를 먼저 등록"}</option>
-              {storeOf(roster).map((m) => <option key={m.name} value={m.name}>{label(m.name)}</option>)}
+              {storeSorted.map((m) => <option key={m.name} value={m.name}>{label(m.name)}</option>)}
             </select>
           </label>
           <label className="text-sm">
@@ -280,7 +284,7 @@ export default function LunchDutyBoard({ month, prevMonth, nextMonth, roster, da
                     <>
                       {day.store.length > 0 && (
                         <div className={`rounded border px-1.5 py-1 text-center text-[12px] ${past ? "border-slate-200 bg-slate-200 text-slate-400" : "border-sky-200 bg-sky-50 text-sky-900"}`}>
-                          <span className="font-semibold">매장 매니저</span> {day.store.join(", ")}
+                          <span className="font-semibold">매장 매니저</span> {[...day.store].sort((a, b) => a.localeCompare(b, "ko")).join(", ")}
                         </div>
                       )}
                       {supportRow(day, past)}
@@ -319,7 +323,7 @@ export default function LunchDutyBoard({ month, prevMonth, nextMonth, roster, da
       <section className="rounded border border-slate-200 bg-white p-3 text-sm">
         <h2 className="mb-2 font-semibold">사무실 직원 이 달 근무 횟수</h2>
         <ul className="grid grid-cols-2 gap-1.5 sm:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8">
-          {staffOf(roster).map((m) => (
+          {staffSorted.map((m) => (
             <li key={m.name} className="flex items-center justify-between rounded border border-slate-200 bg-slate-50 px-2 py-1.5">
               <span className="flex min-w-0 flex-col items-start leading-tight text-slate-700">
                 <span className="truncate">{m.name}</span>
@@ -336,7 +340,7 @@ export default function LunchDutyBoard({ month, prevMonth, nextMonth, roster, da
         return (
           <LeaveDialog
             dateText={`${Number(leaveDraft.slice(5, 7))}/${Number(leaveDraft.slice(8))} (${WEEKDAY_LABELS[target?.weekday ?? 0]})`}
-            managers={storeOf(roster).map((m) => ({ name: m.name, text: label(m.name), registered: !!target?.leaves.includes(m.name) }))}
+            managers={storeSorted.map((m) => ({ name: m.name, text: label(m.name), registered: !!target?.leaves.includes(m.name) }))}
             pending={pending}
             onClose={() => setLeaveDraft(null)}
             onConfirm={(reason, names) => { const date = leaveDraft; setLeaveDraft(null); exec(() => addLeaves(month, date, names, reason, token)); }}

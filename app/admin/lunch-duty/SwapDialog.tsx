@@ -43,7 +43,7 @@ export default function SwapDialog({ cell, days, roster, pending, label, onSwap,
   const slotOptions = (targetDay?.support ?? [])
     .map((name, idx) => ({ name, idx }))
     .filter((s) => !(targetDate === cell.date && s.idx === cell.idx));
-  const candidates = staffOf(roster).filter((m) => !day.support.includes(m.name) && !day.leaves.includes(m.name));
+  const candidates = staffOf(roster).filter((m) => !day.support.includes(m.name) && !day.leaves.includes(m.name)).sort((a, b) => a.name.localeCompare(b.name, "ko"));
 
   const field = "min-h-11 w-full rounded border border-slate-300 bg-white px-2 text-sm";
   const primary = "min-h-11 w-full rounded bg-[var(--admin-accent)] px-4 text-sm font-semibold text-white disabled:opacity-40";
