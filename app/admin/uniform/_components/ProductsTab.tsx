@@ -29,7 +29,7 @@ const quantitiesOf = (pick: UniformPick, item: CatalogItem | undefined) =>
   item ? colorsOf(item).flatMap((color) => sizesOf(item).map((size) => uniformStockQuantity(pick, color.name, size))) : [];
 
 export default function ProductsTab({ config, catalog, update }: TabProps) {
-  const { products, copy } = config;
+  const { products, copy, purposes } = config;
   const [picking, setPicking] = useState(false);
   const [limit, setLimit] = useState("");
   const [keyword, setKeyword] = useState("");
@@ -113,6 +113,18 @@ export default function ProductsTab({ config, catalog, update }: TabProps) {
   const changePicked = (patch: Partial<UniformPick>) =>
     update({ products: products.map((item) => (picked.includes(item.id) ? { ...item, ...patch } : item)) });
 
+  // 값은 "add:목적id" 또는 "remove:목적id"
+  const changePurpose = (value: string) => {
+    const [action, id] = [value.slice(0, value.indexOf(":")), value.slice(value.indexOf(":") + 1)];
+    update({
+      products: products.map((item) => {
+        if (!picked.includes(item.id)) return item;
+        const rest = (item.purposes ?? []).filter((purpose) => purpose !== id);
+        return { ...item, purposes: action === "add" ? [...rest, id] : rest };
+      }),
+    });
+  };
+
   const statusOptions: { id: Status; label: string }[] = [
     { id: "all", label: "전체" },
     { id: "soldOut", label: "품절 있음" },
@@ -157,6 +169,14 @@ export default function ProductsTab({ config, catalog, update }: TabProps) {
           <option value="">상·하의 변경</option>
           {GARMENTS.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
         </select>
+        <select
+          className={`${INPUT} !w-40`} value="" disabled={picked.length === 0 || purposes.length === 0} aria-label="선택한 상품의 목적 지정"
+          onChange={(event) => changePurpose(event.target.value)}
+        >
+          <option value="">목적 지정</option>
+          <optgroup label="추가">{purposes.map((item) => <option key={item.id} value={`add:${item.id}`}>{item.name}</option>)}</optgroup>
+          <optgroup label="해제">{purposes.map((item) => <option key={item.id} value={`remove:${item.id}`}>{item.name} 해제</option>)}</optgroup>
+        </select>
         <div className="flex items-center gap-1">
           <CommaInput className={`${INPUT} !w-28 text-right`} value={limit} onChange={setLimit} disabled={picked.length === 0} placeholder="지점당 한도" aria-label="선택한 상품의 지점당 한도" />
           <button
@@ -189,6 +209,7 @@ export default function ProductsTab({ config, catalog, update }: TabProps) {
           {visible.map((row) => (
             <ProductRows
               key={row.pick.id} row={row}
+              purposeNames={purposes.filter((item) => row.pick.purposes?.includes(item.id)).map((item) => item.name)}
               checked={picked.includes(row.pick.id)} onCheck={(checked) => select([row.pick.id], checked)}
               onChange={(patch) => change(row.index, patch)}
             />
@@ -219,8 +240,9 @@ export default function ProductsTab({ config, catalog, update }: TabProps) {
 
 type Row = { pick: UniformPick; index: number; item: CatalogItem | undefined; name: string; warning: string };
 
-function ProductRows({ row, checked, onCheck, onChange }: {
+function ProductRows({ row, purposeNames, checked, onCheck, onChange }: {
   row: Row;
+  purposeNames: string[];
   checked: boolean;
   onCheck: (checked: boolean) => void;
   onChange: (patch: Partial<UniformPick>) => void;
@@ -275,7 +297,7 @@ function ProductRows({ row, checked, onCheck, onChange }: {
                       />
                       <p className="text-[13px] font-bold leading-snug text-slate-900">{index + 1}. {name}</p>
                       <p className="text-xs font-normal text-slate-500">
-                        {[item ? formatWon(item.price) : pick.id, UNIFORM_CATEGORIES.find((c) => c.id === pick.category)?.name, GARMENTS.find((g) => g.id === pick.garment)?.name, pick.storeLimit ? `지점당 ${pick.storeLimit.toLocaleString("ko-KR")}벌` : ""].filter(Boolean).join(" · ")}
+                        {[item ? formatWon(item.price) : pick.id, UNIFORM_CATEGORIES.find((c) => c.id === pick.category)?.name, GARMENTS.find((g) => g.id === pick.garment)?.name, pick.storeLimit ? `지점당 ${pick.storeLimit.toLocaleString("ko-KR")}벌` : "", purposeNames.join(", ")].filter(Boolean).join(" · ")}
                       </p>
                       {warning && <p className="text-xs font-semibold text-amber-700">{warning}</p>}
                     </div>

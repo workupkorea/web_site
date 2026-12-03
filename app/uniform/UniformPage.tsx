@@ -13,17 +13,30 @@ import {
   fillUniformText,
   formatWon,
   uniformBenefitValues,
-  type UniformCategoryId,
   type UniformConfig,
   type UniformProduct,
   type UniformSectionId,
 } from "@/lib/uniform";
 import type { ReactNode } from "react";
 
-export default function UniformPage({ config, products, kakaoUrl }: { config: UniformConfig; products: UniformProduct[]; kakaoUrl?: string }) {
-  const [category, setCategory] = useState<UniformCategoryId | "all">("all");
+/** 안내 4칸의 선 아이콘. 순서: 최소 수량 · 할인 · 로고 작업 · 견적서 */
+const BENEFIT_ICONS = [
+  "M8 4l-5 3 2 4 2-1v10h10V10l2 1 2-4-5-3a4 4 0 01-8 0z", // 옷
+  "M3 12V4a1 1 0 011-1h8l9 9-9 9-9-9zM8 8h.01", // 할인(가격표)
+  "M4 20l1-4L16 5l3 3L8 19l-4 1zM14 7l3 3", // 로고 작업
+  "M6 3h9l4 4v14H6zM15 3v4h4M9 12h7M9 16h7", // 견적서
+];
+
+export default function UniformPage({ config, products, heroPants, kakaoUrl }: { config: UniformConfig; products: UniformProduct[]; heroPants?: UniformProduct; kakaoUrl?: string }) {
+  const [mode, setMode] = useState<"category" | "purpose">("purpose");
+  const [selected, setSelected] = useState("all");
   const cartCount = useUniformCart().length;
-  const visibleProducts = products.filter((item) => category === "all" || item.category === category);
+  // 선택 줄의 항목: 상품 종류 또는 목적
+  const byPurpose = mode === "purpose" && config.purposes.length > 0;
+  const filters: readonly { id: string; name: string }[] = byPurpose ? config.purposes : UNIFORM_CATEGORIES;
+  const matches = (item: UniformProduct, id: string) => (byPurpose ? !!item.purposes?.includes(id) : item.category === id);
+  const filtering = config.showCategories && filters.some((item) => item.id === selected);
+  const visibleProducts = filtering ? products.filter((item) => matches(item, selected)) : products;
   const { rules, copy } = config;
   const cases = config.cases.filter((item) => item.visible);
   const benefitValues = uniformBenefitValues(rules);
@@ -34,15 +47,17 @@ export default function UniformPage({ config, products, kakaoUrl }: { config: Un
   // 영역별 화면. 순서와 표시 여부는 설정(layout)을 따른다.
   const sections: Record<UniformSectionId, ReactNode> = {
     hero: (
-      <UniformHero copy={copy} rules={rules} products={products} />
+      <UniformHero copy={copy} rules={rules} products={products} extraPants={heroPants} />
     ),
     benefits: (
       <ul className={styles.benefits}>
         {copy.benefits.map((item, index) => (
           <li key={index}>
-            <strong>{benefitValues[index].value}{benefitValues[index].unit && <small>{benefitValues[index].unit}</small>}</strong>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d={BENEFIT_ICONS[index]} />
+            </svg>
             <div>
-              <b>{item.label}</b>
+              <b>{item.label} <em>{item.value ? fillUniformText(item.value, rules) : `${benefitValues[index].value}${benefitValues[index].unit}`}</em></b>
               <span>{fillUniformText(item.desc, rules)}</span>
             </div>
           </li>
@@ -52,15 +67,28 @@ export default function UniformPage({ config, products, kakaoUrl }: { config: Un
     products: (
       <section id="uniform-products" className={styles.section}>
         <h2>단체복 상품</h2>
-        <div className={styles.uses} role="group" aria-label="상품 종류 선택">
-          <button type="button" aria-pressed={category === "all"} onClick={() => setCategory("all")}>전체<span>{products.length}</span></button>
-          {UNIFORM_CATEGORIES.map((item) => (
-            <button type="button" key={item.id} aria-pressed={category === item.id} onClick={() => setCategory(item.id)}>
-              {item.name}<span>{products.filter((product) => product.category === item.id).length}</span>
-            </button>
-          ))}
-        </div>
-        {visibleProducts.length === 0 && <p className={styles.empty}>상품을 불러오지 못했습니다. 잠시 후 다시 열어 주세요.</p>}
+        {config.showCategories && (
+          <div className={styles.filterBar}>
+            <div className={styles.uses} role="group" aria-label={byPurpose ? "목적 선택" : "상품 종류 선택"}>
+              <button type="button" aria-pressed={!filtering} onClick={() => setSelected("all")}>전체<span>{products.length}</span></button>
+              {filters.map((item) => (
+                <button type="button" key={item.id} aria-pressed={selected === item.id} onClick={() => setSelected(item.id)}>
+                  {item.name}<span>{products.filter((product) => matches(product, item.id)).length}</span>
+                </button>
+              ))}
+            </div>
+            {config.purposes.length > 0 && (
+              <div className={styles.modes} role="group" aria-label="보기 기준">
+                {([["purpose", "목적별"], ["category", "카테고리별"]] as const).map(([id, label]) => (
+                  <button type="button" key={id} aria-pressed={(byPurpose ? "purpose" : "category") === id} onClick={() => { setMode(id); setSelected("all"); }}>{label}</button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+        {visibleProducts.length === 0 && (
+          <p className={styles.empty}>{filtering ? "아직 등록된 상품이 없습니다. 매장에서 상담해 주세요." : "상품을 불러오지 못했습니다. 잠시 후 다시 열어 주세요."}</p>
+        )}
         <ul className={styles.products}>
           {visibleProducts.map((item) => (
             <li key={item.id}>
@@ -112,7 +140,7 @@ export default function UniformPage({ config, products, kakaoUrl }: { config: Un
             <StoreConsultButton className={styles.secondary}>매장에서 상담하기</StoreConsultButton>
           </div>
         </div>
-        {cases.length > 0 && <UniformCases cases={cases} products={products} />}
+        {cases.length > 0 && <UniformCases cases={cases} products={products} slider />}
       </section>
     ),
     steps: copy.steps.length > 0 && (

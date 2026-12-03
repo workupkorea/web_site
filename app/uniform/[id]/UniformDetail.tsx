@@ -13,7 +13,7 @@ import {
   formatWon,
   formatWonRange,
   uniformInquiryHref,
-  uniformTiers,
+  describeUniformTiers,
   uniformStockQuantity,
   type UniformProduct,
   type UniformRules,
@@ -146,7 +146,7 @@ export default function UniformDetail({ product, detailBlocks, sizeGuides, rules
                 수량(벌)
                 <input type="number" inputMode="numeric" min={rules.minQuantity} max={rules.maxQuantity} step={1} value={quantity} onChange={(event) => setQuantity(event.target.value)} />
               </label>
-              <p className={styles.hint}>{uniformTiers(rules).map((tier) => `${tier.min}벌 이상 ${tier.rate}%`).join(" · ")} 할인</p>
+              <p className={styles.hint}>{describeUniformTiers(rules)} 할인</p>
               <div className={styles.result} aria-live="polite">
                 {quote ? (
                   <>

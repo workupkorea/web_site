@@ -7,7 +7,7 @@ export const uniformPrice = (price?: string) => Number((price ?? "").replace(/[^
 /** 숨김 상태이거나 가격이 없는 상품은 고객 화면에서 뺀다. */
 export const isUniformSellable = (product: Product) => isPubliclyVisible(product) && uniformPrice(product.price) > 0;
 
-export function toUniformProduct(product: Product, { code, category, garment, soldOutSizes, stock }: UniformPick): UniformProduct {
+export function toUniformProduct(product: Product, { code, category, garment, soldOutSizes, stock, purposes }: UniformPick): UniformProduct {
   return {
     id: product.id,
     category,
@@ -21,6 +21,7 @@ export function toUniformProduct(product: Product, { code, category, garment, so
     sizes: product.sizes ?? [],
     soldOutSizes,
     stock,
+    purposes,
   };
 }
 

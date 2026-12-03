@@ -6,7 +6,7 @@ import { isAdmin } from "./admin-auth";
 import { pageMetadata } from "./seo";
 import { getSiteSection } from "./site-settings";
 import { createAdminClient, mapFromDb } from "./supabase-server";
-import { UNIFORM_SECTION, type UniformConfig } from "./uniform";
+import { DEFAULT_UNIFORM_CONFIG, UNIFORM_SECTION, type UniformConfig, type UniformProduct } from "./uniform";
 import { normalizeUniformConfig } from "./uniform-config";
 import { isUniformSellable, toUniformProduct, toUniformProducts } from "./uniform-map";
 
@@ -33,6 +33,15 @@ async function fetchProducts(ids: string[]): Promise<Product[]> {
 
 export async function getUniformProducts({ products }: UniformConfig) {
   return toUniformProducts(products, await fetchProducts(products.map((pick) => pick.id)));
+}
+
+/** 상단 배너의 "추천 하의". 유니폼 상품에 팬츠가 없을 때만 기본 팬츠 상품을 가져온다. */
+export async function getUniformHeroPants(products: UniformProduct[]) {
+  if (products.some((item) => item.category === "pants" && item.images[0])) return undefined;
+  const pick = DEFAULT_UNIFORM_CONFIG.products.find((item) => item.category === "pants");
+  if (!pick) return undefined;
+  const [product] = await fetchProducts([pick.id]);
+  return product ? toUniformProduct(product, pick) : undefined;
 }
 
 /** 유니폼 대상 상품만 상세로 연다. */

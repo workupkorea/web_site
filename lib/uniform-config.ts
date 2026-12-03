@@ -5,7 +5,9 @@ import {
   UNIFORM_HERO_MODEL_LIMIT,
   UNIFORM_QUANTITY_LIMIT,
   UNIFORM_SECTIONS,
+  type UniformCategoryId,
   type UniformConfig,
+  type UniformPick,
   type UniformLayoutItem,
 } from "./uniform";
 
@@ -25,6 +27,19 @@ const imageUrl = (value: unknown) => {
   const url = text(value).trim();
   return /^https:\/\//.test(url) || /^\/(?!\/)/.test(url) ? url : "";
 };
+
+/** 목적을 한 번도 지정하지 않았을 때 나눠 담는 임시 값. 관리자에서 바꿔 저장하면 그 값을 쓴다.
+ *  n 은 같은 종류 안에서의 순번(0부터). */
+const defaultPurposes: Record<UniformCategoryId, (n: number) => string[]> = {
+  tee: (n) => [...(n < 2 ? ["company"] : []), "club", ...(n < 3 ? ["event"] : [])],
+  shirt: () => ["company", "club"],
+  outer: (n) => ["company", ...(n < 2 ? ["work"] : [])],
+  pants: () => ["work"],
+};
+const withDefaultPurposes = (picks: UniformPick[]) =>
+  picks.some((pick) => pick.purposes?.length)
+    ? picks
+    : picks.map((pick, i) => ({ ...pick, purposes: defaultPurposes[pick.category](picks.slice(0, i).filter((p) => p.category === pick.category).length) }));
 
 /** 저장한 순서를 지키고, 모르는 영역은 버리며, 빠진 영역은 끝에 붙인다. */
 function normalizeLayout(value: unknown): UniformLayoutItem[] {
@@ -50,22 +65,27 @@ export function normalizeUniformConfig(raw: unknown): UniformConfig {
   return {
     ordersOpen: flag(source.ordersOpen),
     layout: normalizeLayout(source.layout),
+    showCategories: flag(source.showCategories, true),
+    purposes: list(source.purposes, base.purposes, (item, index) => ({ id: text(item.id) || `purpose-${index}`, name: text(item.name) })),
     published: flag(source.published),
     rulesConfirmed: flag(source.rulesConfirmed),
     notice: text(source.notice),
-    products: list(source.products, base.products, (item) => ({
+    products: withDefaultPurposes(list(source.products, base.products, (item): UniformPick => ({
       id: text(item.id),
       code: text(item.code).trim(),
       category: UNIFORM_CATEGORIES.find((c) => c.id === item.category)?.id ?? "tee",
       garment: item.garment === "bottom" ? "bottom" : "top",
       soldOutSizes: strings(item.soldOutSizes, []),
+      purposes: strings(item.purposes, []),
       stock: list(item.stock, [], (entry) => ({ color: text(entry.color), size: text(entry.size), quantity: num(entry.quantity, -1) })),
       ...(num(item.storeLimit) ? { storeLimit: num(item.storeLimit) } : {}),
-    })),
+    }))),
     rules: {
       minQuantity: num(rules.minQuantity, base.rules.minQuantity),
       maxQuantity: num(rules.maxQuantity, base.rules.maxQuantity),
       tiers: list(rules.tiers, base.rules.tiers, (item) => ({ min: num(item.min), rate: num(item.rate) })),
+      discountBy: rules.discountBy === "amount" ? "amount" : "quantity",
+      amountTiers: list(rules.amountTiers, base.rules.amountTiers, (item) => ({ min: num(item.min), rate: num(item.rate) })),
       // 방식의 종류와 순서는 고정
       methods: base.rules.methods.map((method) => {
         const saved = savedMethods.find((item) => item.id === method.id);
@@ -97,7 +117,7 @@ export function normalizeUniformConfig(raw: unknown): UniformConfig {
       heroModels: strings(copy.heroModels, base.copy.heroModels),
       benefits: base.copy.benefits.map((benefit, index) => {
         const saved = asObject(Array.isArray(copy.benefits) ? copy.benefits[index] : undefined);
-        return { label: text(saved.label, benefit.label), desc: text(saved.desc, benefit.desc) };
+        return { label: text(saved.label, benefit.label), desc: text(saved.desc, benefit.desc), value: text(saved.value) };
       }),
       steps: list(copy.steps, base.copy.steps, (item) => ({ title: text(item.title), desc: text(item.desc) })),
       faq: list(copy.faq, base.copy.faq, (item) => ({ q: text(item.q), a: text(item.a) })),
@@ -154,6 +174,11 @@ export function validateUniformConfig(config: UniformConfig): string[] {
     }
     if (!isInt(tier.rate, previous?.rate ?? 0, 90)) errors.push(`할인 구간 ${i + 1}: 할인율은 앞 구간 이상, 90% 이하의 정수여야 합니다.`);
   });
+  rules.amountTiers.forEach((tier, i) => {
+    const previous = rules.amountTiers[i - 1];
+    if (!isInt(tier.min, (previous?.min ?? 0) + 1, Number.MAX_SAFE_INTEGER)) errors.push(`금액 할인 구간 ${i + 1}: 금액은 앞 구간보다 커야 합니다.`);
+    if (!isInt(tier.rate, previous?.rate ?? 0, 90)) errors.push(`금액 할인 구간 ${i + 1}: 할인율은 앞 구간 이상, 90% 이하의 정수여야 합니다.`);
+  });
   for (const method of rules.methods) {
     if (!method.name.trim()) errors.push("로고 작업 방식의 이름을 입력해 주세요.");
     if (!isInt(method.feeMin, 0, 10_000_000) || !isInt(method.feeMax, 0, 10_000_000)) errors.push(`${method.name}: 작업비는 0 이상의 정수여야 합니다.`);
@@ -166,6 +191,7 @@ export function validateUniformConfig(config: UniformConfig): string[] {
     if (!isInt(item.quantity, 1, UNIFORM_QUANTITY_LIMIT)) errors.push(`제작사례 ${i + 1}번의 수량을 입력해 주세요.`);
   });
 
+  if (config.purposes.some((item) => !item.name.trim())) errors.push("목적 이름을 모두 입력해 주세요.");
   if (!copy.heroTitle1.trim()) errors.push("배너 제목 첫 줄을 입력해 주세요.");
   if (copy.heroModels.length > UNIFORM_HERO_MODEL_LIMIT) errors.push(`배너 모델은 ${UNIFORM_HERO_MODEL_LIMIT}명까지입니다.`);
   if (copy.steps.some((step) => !step.title.trim())) errors.push("진행 순서의 제목을 모두 입력해 주세요.");

@@ -154,7 +154,7 @@ export default function UniformCart({ products, supplier, rules, rulesConfirmed 
               <div><dt>품목 수</dt><dd>{summary.count}개</dd></div>
               <div><dt>총 수량</dt><dd>{summary.quantity.toLocaleString("ko-KR")}벌</dd></div>
               <div><dt>상품 금액</dt><dd>{formatWon(summary.goods)}</dd></div>
-              <div><dt>수량 할인</dt><dd>{summary.discount > 0 ? `-${formatWon(summary.discount)}` : formatWon(0)}</dd></div>
+              <div><dt>{summary.discountLabel}</dt><dd>{summary.discount > 0 ? `-${formatWon(summary.discount)}` : formatWon(0)}</dd></div>
               <div><dt>커스텀 작업비</dt><dd>{formatWonRange(summary.feeMin, summary.feeMax)}</dd></div>
               <div className={styles.total}><dt>예상 합계</dt><dd>{formatWonRange(summary.totalMin, summary.totalMax)}</dd></div>
             </dl>

@@ -20,6 +20,9 @@ export type UniformCategoryId = (typeof UNIFORM_CATEGORIES)[number]["id"];
 
 export type UniformGarment = "top" | "bottom";
 
+/** 목적별 보기의 항목. 이름과 개수는 관리자가 바꾼다. */
+export type UniformPurpose = { id: string; name: string };
+
 /** 로고 방식의 종류는 커스텀 에디터와 묶여 있어 고정이고, 이름·설명·작업비만 설정한다. */
 export const UNIFORM_CUSTOM_IDS = ["embroidery", "digital", "screen"] as const;
 export const UNIFORM_METHOD_IDS = ["none", ...UNIFORM_CUSTOM_IDS] as const;
@@ -39,11 +42,12 @@ export type UniformProduct = {
   sizes: string[];
   soldOutSizes: string[];
   stock?: UniformStock[];
+  purposes?: string[];
 };
 
 /** 재고 미입력 조합은 상담 확인. 빈 컬러와 FREE는 옵션이 없는 상품에 사용한다. */
 export type UniformStock = { color: string; size: string; quantity: number };
-export type UniformPick = { id: string; code: string; category: UniformCategoryId; garment: UniformGarment; soldOutSizes: string[]; stock?: UniformStock[]; storeLimit?: number };
+export type UniformPick = { id: string; code: string; category: UniformCategoryId; garment: UniformGarment; soldOutSizes: string[]; stock?: UniformStock[]; storeLimit?: number; purposes?: string[] };
 
 /** 조합별 수량이 기존 사이즈 단위 품절보다 우선한다. null은 미설정이다. */
 export function uniformStockQuantity(product: Pick<UniformPick, "stock" | "soldOutSizes">, color: string, size: string): number | null {
@@ -54,10 +58,10 @@ export function uniformStockQuantity(product: Pick<UniformPick, "stock" | "soldO
 /** feeMin~feeMax: 장당, 가공 위치 1곳 기준 작업비 금액대 */
 export type UniformMethod = { id: (typeof UNIFORM_CUSTOM_IDS)[number]; name: string; desc: string; feeMin: number; feeMax: number; image: string };
 
-/** 수량 구간별 상품가 할인율(%). 로고 작업비에는 적용하지 않는다. */
+/** 구간별 상품가 할인율(%). min 은 기준에 따라 벌 수 또는 원. 로고 작업비에는 적용하지 않는다. */
 export type UniformTier = { min: number; rate: number };
 
-export type UniformRules = { minQuantity: number; maxQuantity: number; tiers: UniformTier[]; methods: UniformMethod[] };
+export type UniformRules = { minQuantity: number; maxQuantity: number; tiers: UniformTier[]; discountBy: "quantity" | "amount"; amountTiers: UniformTier[]; methods: UniformMethod[] };
 
 /** sample: 실제 사례가 아닌 화면 구성용 예시 */
 export type UniformCase = { id: string; productId: string; image: string; title: string; method: string; quantity: number; visible: boolean; sample: boolean };
@@ -67,7 +71,7 @@ export type UniformCopy = {
   heroTitle2: string;
   heroSubtitle: string;
   heroModels: string[]; // 상품 id, 왼쪽부터
-  benefits: { label: string; desc: string }[]; // 최소 수량 · 최대 할인 · 로고 방식 · 견적서 순서
+  benefits: { label: string; desc: string; value?: string }[]; // value 가 비면 견적 규칙에서 자동 // 최소 수량 · 최대 할인 · 로고 방식 · 견적서 순서
   steps: { title: string; desc: string }[];
   faq: { q: string; a: string }[];
   closingTitle: string;
@@ -79,8 +83,8 @@ export const UNIFORM_SECTIONS = [
   { id: "hero", label: "상단 배너" },
   { id: "benefits", label: "안내 4칸" },
   { id: "products", label: "단체복 상품" },
-  { id: "methods", label: "로고 작업 방식" },
   { id: "cases", label: "제작사례" },
+  { id: "methods", label: "로고 작업 방식" },
   { id: "steps", label: "진행 순서" },
   { id: "faq", label: "자주 묻는 질문" },
   { id: "closing", label: "하단 안내" },
@@ -92,6 +96,8 @@ export type UniformLayoutItem = { id: UniformSectionId; visible: boolean };
 export type UniformConfig = {
   ordersOpen: boolean; // 지점 주문 접수
   layout: UniformLayoutItem[];
+  showCategories: boolean; // 상품 영역의 종류 선택 줄
+  purposes: UniformPurpose[];
   published: boolean;
   rulesConfirmed: boolean;
   notice: string; // 공개 화면 상단 안내(비워 두면 견적함 링크만)
@@ -112,6 +118,13 @@ const sampleCase = (key: string, productId: string, title: string, method: strin
 export const DEFAULT_UNIFORM_CONFIG: UniformConfig = {
   layout: UNIFORM_SECTIONS.map((section) => ({ id: section.id, visible: true })),
   ordersOpen: false,
+  showCategories: true,
+  purposes: [
+    { id: "company", name: "회사 단체복" },
+    { id: "club", name: "모임 단체복" },
+    { id: "event", name: "행사·체육대회" },
+    { id: "work", name: "매장·현장 유니폼" },
+  ],
   published: false,
   rulesConfirmed: false,
   notice: "",
@@ -129,6 +142,8 @@ export const DEFAULT_UNIFORM_CONFIG: UniformConfig = {
     minQuantity: 10,
     maxQuantity: 10000,
     tiers: [{ min: 100, rate: 5 }, { min: 300, rate: 10 }, { min: 500, rate: 15 }],
+    discountBy: "quantity",
+    amountTiers: [{ min: 1_000_000, rate: 5 }, { min: 2_000_000, rate: 10 }, { min: 3_000_000, rate: 15 }],
     methods: [
       { id: "embroidery", name: "자수", desc: "입체감이 있고 세탁에 강한 방식", feeMin: 4900, feeMax: 5900, image: "/images/uniform/logo-embroidery.webp" },
       { id: "digital", name: "디지털 프린팅", desc: "여러 색과 세밀한 그래픽에 적합", feeMin: 3900, feeMax: 4900, image: "/images/uniform/logo-digital.webp" },
@@ -178,26 +193,37 @@ export const DEFAULT_UNIFORM_CONFIG: UniformConfig = {
 
 export const fillUniformText = (text: string, rules: UniformRules) => text.replaceAll(UNIFORM_MIN_TOKEN, String(rules.minQuantity));
 
-/** 최소 수량 구간(0%)을 포함한 전체 할인 구간 */
-export const uniformTiers = (rules: UniformRules): UniformTier[] => [{ min: rules.minQuantity, rate: 0 }, ...rules.tiers];
+/** 지금 적용하는 할인 기준의 구간 */
+export const uniformActiveTiers = (rules: UniformRules) => (rules.discountBy === "amount" ? rules.amountTiers : rules.tiers);
+
+export const uniformDiscountLabel = (rules: UniformRules) => (rules.discountBy === "amount" ? "금액 할인" : "수량 할인");
+
+/** 화면 안내용. 예: 100벌 이상 5% · 300벌 이상 10% */
+export const describeUniformTiers = (rules: UniformRules) =>
+  uniformActiveTiers(rules)
+    .map((tier) => `${rules.discountBy === "amount" ? formatWon(tier.min) : `${tier.min.toLocaleString("ko-KR")}벌`} 이상 ${tier.rate}%`)
+    .join(" · ");
 
 /** 배너 아래 안내의 큰 글자. 숫자는 견적 규칙에서 가져온다. */
 export const uniformBenefitValues = (rules: UniformRules) => [
   { value: String(rules.minQuantity), unit: "벌~" },
-  { value: String(Math.max(0, ...rules.tiers.map((tier) => tier.rate))), unit: "%" },
+  { value: String(Math.max(0, ...uniformActiveTiers(rules).map((tier) => tier.rate))), unit: "%" },
   { value: String(rules.methods.length), unit: "종" },
   { value: "PDF", unit: "" },
 ];
 
-export const uniformTierRate = (quantity: number, rules: UniformRules) =>
-  uniformTiers(rules).reduce((applied, tier) => (quantity >= tier.min ? tier.rate : applied), 0);
+/** amount: 할인 전 상품가 합계(작업비 제외) */
+export const uniformTierRate = (quantity: number, amount: number, rules: UniformRules) => {
+  const value = rules.discountBy === "amount" ? amount : quantity;
+  return uniformActiveTiers(rules).reduce((applied, tier) => (value >= tier.min ? tier.rate : applied), 0);
+};
 
 export const uniformDiscountedPrice = (price: number, rate: number) => Math.round((price * (100 - rate)) / 100);
 
 /** 최소 수량 미만이거나 정수가 아니면 null */
 export function calculateUniformQuote(price: number, fee: { feeMin: number; feeMax: number }, quantity: number, rules: UniformRules) {
   if (!Number.isInteger(quantity) || quantity < rules.minQuantity || quantity > rules.maxQuantity) return null;
-  const rate = uniformTierRate(quantity, rules);
+  const rate = uniformTierRate(quantity, price * quantity, rules);
   const goods = uniformDiscountedPrice(price, rate);
   const unitMin = goods + fee.feeMin;
   const unitMax = goods + fee.feeMax;

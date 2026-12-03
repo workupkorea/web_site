@@ -151,7 +151,7 @@ export async function createUniformQuotePdf({ summary, custom, supplier, rulesCo
     for (const value of nameLines) { text(value, PAGE.margin + 14, at, { size: 11, bold: true }); at -= 15; }
     for (const value of detailLines) { text(value, PAGE.margin + 14, at, { size: 8.5, color: MUTED }); at -= 13; }
     line(at + 4, 0.7, LINE, PAGE.margin + 14, RIGHT - 14);
-    text(`총 ${row.quantity.toLocaleString("ko-KR")}벌 · 수량 할인 ${row.rate}%`, PAGE.margin + 14, at - 11, { size: 8.5, color: MUTED });
+    text(`총 ${row.quantity.toLocaleString("ko-KR")}벌 · ${summary.discountLabel} ${row.rate}%`, PAGE.margin + 14, at - 11, { size: 8.5, color: MUTED });
     y -= height + 8;
   }
 
@@ -196,7 +196,7 @@ export async function createUniformQuotePdf({ summary, custom, supplier, rulesCo
   const labelX = PAGE.margin + WIDTH * 0.46;
   const amounts: [string, string][] = [
     ["상품 금액", formatWon(summary.goods)],
-    ["수량 할인", summary.discount > 0 ? `-${formatWon(summary.discount)}` : formatWon(0)],
+    [summary.discountLabel, summary.discount > 0 ? `-${formatWon(summary.discount)}` : formatWon(0)],
     ["커스텀 가공비", formatWonRange(summary.feeMin, summary.feeMax)],
   ];
   y -= 8;
@@ -216,7 +216,7 @@ export async function createUniformQuotePdf({ summary, custom, supplier, rulesCo
   const notes = [
     "본 견적서는 확정 견적이 아닌 예상 견적이며, 유효기간 안에서도 재고 상황에 따라 상품과 납기가 변동될 수 있습니다.",
     "커스텀 가공비는 로고 크기·위치·도수와 시안에 따라 정해지며, 상담 후 금액이 확정됩니다.",
-    ...(rulesConfirmed ? [] : ["수량 할인율과 커스텀 가공비는 확정 전 예시 값입니다."]),
+    ...(rulesConfirmed ? [] : ["할인율과 커스텀 가공비는 확정 전 예시 값입니다."]),
     "본 견적서는 참고 문서이며 발급 자체가 주문이나 결제를 구속하지 않습니다.",
   ].map((value) => wrap(`· ${value}`, WIDTH, 8));
   ensure(notes.flat().length * 13 + 24);

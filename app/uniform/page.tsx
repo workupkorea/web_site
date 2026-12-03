@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import UniformPage from "./UniformPage";
 import { getFooterConfig } from "@/lib/footer-server";
-import { canViewUniform, getUniformConfig, getUniformProducts, uniformMetadata } from "@/lib/uniform-server";
+import { canViewUniform, getUniformConfig, getUniformHeroPants, getUniformProducts, uniformMetadata } from "@/lib/uniform-server";
 
 export async function generateMetadata(): Promise<Metadata> {
   return uniformMetadata("워크업 단체복", "/uniform");
@@ -16,7 +16,8 @@ export default async function Page() {
   if (!(await canViewUniform(config))) notFound();
 
   const [footer, products] = await Promise.all([getFooterConfig(), getUniformProducts(config)]);
+  const heroPants = await getUniformHeroPants(products);
   const kakaoUrl = footer.socialLinks.find((link) => link.platform === "kakao" && link.href.trim())?.href;
 
-  return <UniformPage config={config} products={products} kakaoUrl={kakaoUrl} />;
+  return <UniformPage config={config} products={products} heroPants={heroPants} kakaoUrl={kakaoUrl} />;
 }

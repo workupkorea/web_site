@@ -6,6 +6,7 @@ import {
   UNIFORM_NO_LOGO,
   UNIFORM_QUANTITY_LIMIT,
   uniformDiscountedPrice,
+  uniformDiscountLabel,
   uniformTierRate,
   uniformStockQuantity,
   type UniformLogoMethodId,
@@ -117,14 +118,16 @@ export function splitQuantity(total: number, sizes: string[]): Record<string, nu
 // ── 견적 계산 ───────────────────────────────────────────────────────────────
 export type UniformCartLine = { item: UniformCartItem; product: UniformProduct };
 
-/** 최소 수량과 할인 구간은 선택한 항목 중 같은 상품의 수량을 합산해 적용한다. */
+/** 최소 수량·수량 할인은 같은 상품의 수량 합계, 금액 할인은 선택한 전체 상품가 합계로 적용한다. */
 export function summarizeUniformCart(lines: UniformCartLine[], rules: UniformRules) {
   const perProduct = new Map<string, number>();
   for (const { item } of lines) perProduct.set(item.productId, (perProduct.get(item.productId) ?? 0) + cartItemQuantity(item));
 
+  const goodsTotal = lines.reduce((acc, { item, product }) => acc + product.price * cartItemQuantity(item), 0);
+
   const rows = lines.map(({ item, product }) => {
     const quantity = cartItemQuantity(item);
-    const rate = uniformTierRate(perProduct.get(item.productId) ?? 0, rules);
+    const rate = uniformTierRate(perProduct.get(item.productId) ?? 0, goodsTotal, rules);
     const method = rules.methods.find((m) => m.id === item.methodId) ?? UNIFORM_NO_LOGO;
     const discounted = uniformDiscountedPrice(product.price, rate);
     // 작업비는 가공 위치 수만큼 계산한다.
@@ -162,6 +165,7 @@ export function summarizeUniformCart(lines: UniformCartLine[], rules: UniformRul
   return {
     rows,
     count: rows.length,
+    discountLabel: uniformDiscountLabel(rules),
     quantity: sum((r) => r.quantity),
     goods: sum((r) => r.goods),
     discount: sum((r) => r.discount),

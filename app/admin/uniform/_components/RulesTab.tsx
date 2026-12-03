@@ -2,20 +2,23 @@
 
 import type { TabProps } from "./UniformAdmin";
 import { BUTTON, NumberField, Section, TextField } from "./ui";
-import type { UniformMethod, UniformRules, UniformTier } from "@/lib/uniform";
+import { uniformActiveTiers, type UniformMethod, type UniformRules, type UniformTier } from "@/lib/uniform";
 
 export default function RulesTab({ config, update }: TabProps) {
   const { rules } = config;
   // 규칙을 고치면 다시 확인받는다.
   const change = (patch: Partial<UniformRules>) => update({ rules: { ...rules, ...patch }, rulesConfirmed: false });
+  const byAmount = rules.discountBy === "amount";
+  const tiers = uniformActiveTiers(rules);
+  const changeTiers = (next: UniformTier[]) => change(byAmount ? { amountTiers: next } : { tiers: next });
   const changeTier = (index: number, patch: Partial<UniformTier>) =>
-    change({ tiers: rules.tiers.map((tier, i) => (i === index ? { ...tier, ...patch } : tier)) });
+    changeTiers(tiers.map((tier, i) => (i === index ? { ...tier, ...patch } : tier)));
   const changeMethod = (id: UniformMethod["id"], patch: Partial<UniformMethod>) =>
     change({ methods: rules.methods.map((method) => (method.id === id ? { ...method, ...patch } : method)) });
 
   const addTier = () => {
-    const last = rules.tiers.at(-1) ?? { min: rules.minQuantity, rate: 0 };
-    change({ tiers: [...rules.tiers, { min: last.min + 100, rate: last.rate + 5 }] });
+    const last = tiers.at(-1) ?? { min: byAmount ? 0 : rules.minQuantity, rate: 0 };
+    changeTiers([...tiers, { min: last.min + (byAmount ? 1_000_000 : 100), rate: last.rate + 5 }]);
   };
 
   return (
@@ -28,16 +31,22 @@ export default function RulesTab({ config, update }: TabProps) {
       </Section>
 
       <Section
-        title="수량별 할인" hint={`${rules.minQuantity.toLocaleString("ko-KR")}벌부터 0%이며, 그 위 구간을 적습니다. 상품가에만 적용하고 로고 작업비에는 적용하지 않습니다.`}
-        action={<button type="button" className={BUTTON} onClick={addTier}>구간 추가</button>}
+        title="구간 할인"
+        hint={`${byAmount ? "견적함에서 선택한 상품가 합계(할인 전)를 기준으로 합니다." : `${rules.minQuantity.toLocaleString("ko-KR")}벌부터 0%이며, 그 위 구간을 적습니다.`} 상품가에만 적용하고 로고 작업비에는 적용하지 않습니다.`}
       >
-        {rules.tiers.length === 0 && <p className="text-sm text-slate-500">할인 구간이 없습니다.</p>}
+        <div className="flex flex-wrap gap-1" role="group" aria-label="할인 기준과 구간 추가">
+          {([["quantity", "수량 기준"], ["amount", "금액 기준"]] as const).map(([id, label]) => (
+            <button key={id} type="button" aria-pressed={rules.discountBy === id} className={`${BUTTON} aria-pressed:!border-blue-600 aria-pressed:!bg-blue-600 aria-pressed:!text-white`} onClick={() => change({ discountBy: id })}>{label}</button>
+          ))}
+          <button type="button" className={`${BUTTON} ml-auto`} onClick={addTier}>구간 추가</button>
+        </div>
+        {tiers.length === 0 && <p className="text-sm text-slate-500">할인 구간이 없습니다.</p>}
         <ul className="space-y-2">
-          {rules.tiers.map((tier, index) => (
+          {tiers.map((tier, index) => (
             <li key={index} className="flex items-end gap-2">
-              <NumberField className="flex-1" label="몇 벌 이상" value={tier.min} onChange={(min) => changeTier(index, { min })} />
+              <NumberField className="flex-1" label={byAmount ? "얼마 이상(원)" : "몇 벌 이상"} value={tier.min} onChange={(min) => changeTier(index, { min })} />
               <NumberField className="flex-1" label="할인율(%)" value={tier.rate} onChange={(rate) => changeTier(index, { rate })} />
-              <button type="button" className={`${BUTTON} text-red-600`} onClick={() => change({ tiers: rules.tiers.filter((_, i) => i !== index) })} aria-label={`할인 구간 ${index + 1} 삭제`}>삭제</button>
+              <button type="button" className={`${BUTTON} text-red-600`} onClick={() => changeTiers(tiers.filter((_, i) => i !== index))} aria-label={`할인 구간 ${index + 1} 삭제`}>삭제</button>
             </li>
           ))}
         </ul>

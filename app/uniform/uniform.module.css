@@ -36,13 +36,31 @@
 .secondary:hover { background: var(--soft); }
 
 
-.section { padding: 64px var(--gutter) 0; scroll-margin-top: 80px; }
+/* 영역 사이는 띠로 나누되, 진행 순서는 배경색으로만 나눈다. 순서를 바꿔도 유지된다. */
+.section { padding: 48px var(--gutter); border-top: 8px solid #efefed; scroll-margin-top: 80px; }
+[data-uniform-section="steps"] .section { border-top: 0; background: #f6f6f4; }
+:is([data-uniform-section="steps"], [data-uniform-section="benefits"]) + [data-uniform-section] .section { border-top: 0; }
 .section h2, .closing h2 { margin-bottom: 24px; font-size: 22px; font-weight: 700; letter-spacing: -0.02em; }
 .tinted { background: none; }
 
+/* 카테고리별 / 목적별 전환 */
+/* 선택 줄: 왼쪽은 탭, 오른쪽은 선 위에 붙는 전환 버튼 */
+.filterBar { display: flex; align-items: flex-end; gap: 16px; border-bottom: 1px solid var(--line); }
+.filterBar .uses { flex: 1; min-width: 0; border-bottom: 0; }
+.modes { display: flex; flex-shrink: 0; }
+.modes button { min-height: 36px; padding: 0 16px; border: 1px solid var(--line); border-bottom: 0; font-size: 13px; color: var(--muted); }
+.modes button + button { border-left: 0; }
+.modes button[aria-pressed="true"] { border-color: var(--ink); background: var(--ink); font-weight: 600; color: #fff; }
+@media (max-width: 767px) {
+  /* 좁은 폭: 버튼을 윗줄 오른쪽에 두고 아랫선에 붙인다. */
+  .filterBar { flex-direction: column-reverse; align-items: stretch; gap: 0; }
+  .modes { justify-content: flex-end; border-bottom: 1px solid var(--line); }
+}
 .uses { display: flex; gap: 24px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; border-bottom: 1px solid var(--line); }
 .uses button { display: inline-flex; flex-shrink: 0; align-items: center; gap: 6px; min-height: 48px; border-bottom: 1px solid transparent; font-size: 15px; color: var(--muted); white-space: nowrap; }
 .uses button[aria-pressed="true"] { border-bottom-color: var(--ink); font-weight: 600; color: var(--ink); }
+/* 가로 스크롤 줄에서 포커스 테두리가 잘리지 않게 안쪽에 그린다. */
+.uses button:focus-visible { outline-offset: -2px; }
 .uses span { font-size: 12px; font-weight: 400; color: var(--muted); }
 
 .products { display: grid; grid-template-columns: 1fr 1fr; gap: 32px 2px; margin-top: 24px; }
@@ -64,36 +82,39 @@
 .cards span { font-size: 14px; line-height: 1.6; color: var(--muted); }
 
 /* 로고 작업 방식의 근접 예시 사진 */
-.cards.methods li { padding-top: 16px; }
+.cards.methods { border-top: 0; }
+.cards.methods li { padding-top: 0; }
 .methods figure { position: relative; margin-bottom: 8px; }
 .methods img { width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; }
 .methods figure b, .casePhoto b { position: absolute; top: 10px; left: 10px; padding: 3px 8px; background: rgba(0, 0, 0, 0.72); color: #fff; font-size: 11px; font-weight: 600; }
 
 /* 제작사례 — 상품 목록과 헷갈리지 않도록 어두운 띠에 확대 사진과 작업 정보를 보여준다. */
-.showcase { margin-top: 64px; padding: 56px var(--gutter); background: #141414; color: #fff; }
+.showcase { padding: 56px var(--gutter); background: #303236; color: #fff; }
 .showcase h2 { margin-bottom: 8px; font-size: 22px; font-weight: 700; letter-spacing: -0.02em; }
 .caseNotice { font-size: 13px; color: #a9acb0; }
 /* 제목은 왼쪽, 행동 버튼은 오른쪽 위. 좁은 화면에서는 제목 아래로 내려간다. */
 .showcaseHead { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px 24px; margin-bottom: 28px; }
 .showcaseHead .actions { margin: 0 0 0 auto; }
-.cases { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
-.cases li { min-width: 0; background: #1f1f1f; }
-.casePhoto { position: relative; aspect-ratio: 16 / 10; overflow: hidden; background: #ebebeb; }
+.cases { display: grid; grid-template-columns: minmax(0, 1fr); gap: 40px 24px; }
+.cases li { display: flex; flex-direction: column; min-width: 0; }
+.casePhoto { position: relative; aspect-ratio: 4 / 3; overflow: hidden; background: #ebebeb; }
 .casePhoto img { width: 100%; height: 100%; object-fit: cover; object-position: center 30%; }
-.caseBody { padding: 24px 20px; }
+.caseBody { display: flex; flex: 1; flex-direction: column; padding: 20px 0 0; }
 /* 첫 줄은 케이스 번호와 작은 배지 버튼, 제목은 아래 줄 전체를 쓴다. 배지의 누르는 영역은 위아래로 넓힌다. */
-.caseTop { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-.caseBody em { font-size: 11px; font-style: normal; font-weight: 700; letter-spacing: 0.08em; color: #ff8a52; }
-.caseBody h3 { margin-top: 10px; font-size: 18px; font-weight: 600; letter-spacing: -0.02em; }
-.caseBody a { position: relative; display: inline-flex; flex-shrink: 0; align-items: center; height: 24px; padding: 0 9px; border: 1px solid #4a4a4a; border-radius: 12px; font-size: 11px; color: #d9dbde; transition: border-color 0.15s, color 0.15s; }
-.caseBody a::after { content: ""; position: absolute; inset: -11px 0; }
-.caseBody a:hover { border-color: #a9acb0; color: #fff; }
-.caseBody dl { margin-top: 20px; border-top: 1px solid #3a3a3a; }
-.caseBody dl > div { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid #3a3a3a; font-size: 13px; }
-.caseBody dt { color: #a9acb0; }
+.caseBody em { font-size: 11px; font-style: normal; font-weight: 600; letter-spacing: 0.18em; color: #a9acb0; }
+.caseTitle { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 8px; }
+.caseBody h3 { min-width: 0; font-size: 20px; font-weight: 600; letter-spacing: -0.02em; }
+/* 제목 오른쪽의 배지. 보이는 크기는 작게, 누르는 영역은 44px. */
+.caseBody a { position: relative; flex-shrink: 0; padding: 5px 12px; border: 1px solid #6b6f75; border-radius: 999px; font-size: 12px; font-weight: 500; color: #d9dbde; white-space: nowrap; }
+.caseBody a::after { content: ""; position: absolute; inset: -8px 0; }
+.caseBody a:hover { border-color: #fff; color: #fff; }
+.caseBody dl { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); margin: 16px 0 4px; padding: 14px 0; border-top: 1px solid #4a4d52; border-bottom: 1px solid #4a4d52; }
+.caseBody dl > div { display: grid; align-content: start; gap: 4px; padding: 0 12px; border-left: 1px solid #4a4d52; font-size: 13px; overflow-wrap: anywhere; }
+.caseBody dl > div:first-child { padding-left: 0; border-left: 0; }
+.caseBody dt { font-size: 11px; color: #a9acb0; }
 .caseBody dd { font-weight: 600; }
-.cases .caseEmpty { display: flex; align-items: center; justify-content: center; min-height: 240px; border: 1px dashed #454545; background: transparent; text-align: center; }
-.caseEmpty em { font-size: 11px; font-style: normal; font-weight: 700; letter-spacing: 0.08em; color: #7d8084; }
+.cases .caseEmpty { display: flex; align-items: center; justify-content: center; min-height: 240px; border: 1px dashed #5a5d61; background: transparent; text-align: center; }
+.caseEmpty em { font-size: 11px; font-style: normal; font-weight: 700; letter-spacing: 0.08em; color: #8d9094; }
 .caseEmpty p { margin-top: 8px; font-size: 13px; color: #a9acb0; }
 
 /* 전체보기 페이지 */
@@ -109,7 +130,7 @@
 .faq summary { min-height: 56px; padding: 17px 0; font-size: 15px; font-weight: 600; cursor: pointer; }
 .faq p { padding-bottom: 20px; font-size: 14px; line-height: 1.6; color: var(--muted); }
 
-.closing { margin-top: 64px; padding: 56px var(--gutter); background: var(--ink); color: #fff; }
+.closing { padding: 56px var(--gutter); background: var(--ink); color: #fff; }
 .closing h2 { margin: 0 0 12px; }
 .closing p { font-size: 14px; color: #c6c9cc; }
 .closing .primary { background: var(--orange); border-color: var(--orange); }
@@ -125,9 +146,8 @@
 }
 
 @media (min-width: 1100px) {
-  /* PC에서는 가로 세 칸. 메인 화면은 한 줄(3건)만 보이고 나머지는 전체보기에서 본다. */
+  /* PC에서는 가로 세 칸 */
   .cases { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .showcase:not(.showcaseFull) .cases li:nth-child(n+4) { display: none; }
 }
 
 @media (min-width: 768px) {
@@ -145,23 +165,47 @@
 /* 사진이 있는 작업 방식 칸은 폭을 똑같이 나눠 높이를 맞춘다(구분선 대신 간격). */
 @media (min-width: 768px) {
   .cards.methods { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-  .cards.methods li, .cards.methods li:not(:first-child) { padding: 16px 0 0; border-left: 0; }
+  .cards.methods li, .cards.methods li:not(:first-child) { padding: 0; border-left: 0; }
 }
 
-/* 제작사례 슬라이드 — 메인 화면의 좁은 폭에서는 옆으로 넘겨 본다(전체보기는 세로 목록). */
-@media (max-width: 899px) {
-  .showcase:not(.showcaseFull) .cases {
-    display: flex; gap: 8px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none;
-    margin: 0 calc(-1 * var(--gutter)); padding: 0 var(--gutter); scroll-padding-inline: var(--gutter);
-  }
-  .showcase:not(.showcaseFull) .cases li { flex: 0 0 86%; max-width: 420px; scroll-snap-align: start; }
+/* 제작사례 슬라이드 — 메인 화면은 좌우 화살표나 밀기로 넘겨 본다(전체보기는 목록). */
+.caseSlider { position: relative; padding: 0 32px; }
+/* 화살표 자리를 빼고 영역 좌우 여백을 줄인다. */
+.showcase:not(.showcaseFull) { padding-inline: 12px; }
+.caseSlider .cases { display: flex; gap: 24px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scroll-behavior: smooth; scrollbar-width: none; }
+.caseSlider .cases li { flex: 0 0 86%; scroll-snap-align: start; }
+/* 화살표를 사진 높이의 가운데에 둔다. */
+.caseArrows { position: absolute; top: 0; left: 0; right: 0; display: flex; justify-content: space-between; align-items: center; aspect-ratio: 31 / 20; pointer-events: none; }
+.caseArrows button { display: flex; align-items: center; justify-content: center; width: 32px; height: 44px; color: #fff; pointer-events: auto; }
+.caseArrows button:disabled { opacity: 0.3; cursor: default; }
+.caseArrows svg { width: 28px; height: 28px; }
+@media (max-width: 599px) {
+  .caseSlider .cases { gap: 8px; }
+  .caseSlider .cases li { flex-basis: 100%; }
+  .caseArrows { aspect-ratio: 8 / 5; }
+}
+@media (min-width: 600px) {
+  .caseSlider .cases li { flex-basis: calc((100% - 24px) / 2); }
+  .caseArrows { aspect-ratio: 8 / 3; }
+}
+@media (min-width: 768px) {
+  .showcase:not(.showcaseFull) { padding-inline: 20px; }
+  .caseSlider { padding: 0 44px; }
+  .caseArrows button { width: 44px; }
+}
+@media (min-width: 1100px) {
+  .caseSlider .cases li { flex-basis: calc((100% - 48px) / 3); }
+  .caseArrows { aspect-ratio: 4 / 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .caseSlider .cases { scroll-behavior: auto; }
 }
 
 /* 로고 작업 방식도 좁은 폭에서는 옆으로 넘겨 본다. */
 @media (max-width: 767px) {
   .cards.methods {
     display: flex; gap: 8px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none;
-    margin: 0 calc(-1 * var(--gutter)); padding: 0 var(--gutter); scroll-padding-inline: var(--gutter); border-top: 0;
+    margin: 0 calc(-1 * var(--gutter)); padding: 0 var(--gutter); scroll-padding-inline: var(--gutter);
   }
   .cards.methods li { flex: 0 0 82%; max-width: 420px; padding: 0; border: 0; scroll-snap-align: start; }
 }
@@ -172,6 +216,10 @@
 .showcase .showcaseHead :is(h1, h2) { grid-area: 1 / 1; margin: 0; }
 .showcase .showcaseHead .caseNotice { grid-area: 2 / 1 / 3 / -1; }
 .showcase .showcaseHead .actions { grid-area: 1 / 2; gap: 6px; margin: 0; }
+.showcase:not(.showcaseFull) .showcaseHead { padding-inline: 32px; }
+@media (min-width: 768px) {
+  .showcase:not(.showcaseFull) .showcaseHead { padding-inline: 44px; }
+}
 .showcase .showcaseHead .actions > * { position: relative; min-height: 36px; padding: 0 12px; border: 1px solid #4a4a4a; background: transparent; font-size: 12px; font-weight: 500; color: #d9dbde; }
 .showcase .showcaseHead .actions > *:hover { border-color: #a9acb0; color: #fff; }
 /* 보이는 크기는 작게, 누르는 영역은 44px 로 유지한다. */
@@ -183,6 +231,7 @@
 .steps li:last-child { padding-bottom: 0; }
 .steps li:not(:last-child)::before { content: ""; position: absolute; top: 44px; bottom: 0; left: 21.5px; width: 1px; background: #d5d7da; }
 .steps em { grid-row: 1 / span 2; display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; border: 1px solid #d5d7da; border-radius: 50%; font-size: 13px; font-style: normal; font-weight: 700; color: var(--ink); }
+.steps li:not(:last-child) em { background: #fff; }
 .steps li:last-child em { border-color: var(--orange); background: var(--orange); color: #fff; }
 .steps strong { align-self: end; font-size: 16px; }
 .steps span { margin-top: 4px; font-size: 13px; line-height: 1.65; color: var(--muted); }
@@ -194,28 +243,28 @@
   .steps span { margin-top: 8px; }
 }
 
-/* 상단 안내 — 흰 바탕, 위는 굵은 선·아래는 얇은 선. 좁은 폭은 두 칸에 세로 배치, 넓은 폭은 숫자 옆에 설명. */
-.benefits { display: grid; grid-template-columns: 1fr 1fr; margin: 24px var(--gutter) 0; border-top: 2px solid #111; border-bottom: 1px solid #d6d6d6; text-align: center; }
-.benefits li { display: grid; justify-items: center; align-content: start; gap: 6px; min-width: 0; padding: 18px 8px; }
+/* 상단 안내 — 상단 배너와 같은 회색으로 이어 붙인다. 아이콘은 왼쪽, 글은 오른쪽 두 줄. 좁은 폭은 두 칸에 세로 배치. */
+.benefits { display: grid; grid-template-columns: 1fr 1fr; padding: 0 var(--gutter); background: #ebebeb; border-top: 1px solid #d4d4d4; text-align: center; }
+.benefits li { display: grid; justify-items: center; align-content: start; gap: 8px; min-width: 0; padding: 18px 8px; }
 /* 좁은 폭의 두 칸 배치: 가운데 세로선과 줄 사이 가로선 */
-.benefits li:nth-child(even) { border-left: 1px solid #e4e4e4; }
-.benefits li:nth-child(n+3) { border-top: 1px solid #e4e4e4; }
-.benefits strong { font-size: 28px; font-weight: 600; line-height: 1.2; letter-spacing: -0.02em; color: #111; white-space: nowrap; }
-.benefits small { margin-left: 2px; font-size: 15px; font-weight: 500; letter-spacing: 0; }
+.benefits li:nth-child(even) { border-left: 1px solid #d4d4d4; }
+.benefits li:nth-child(n+3) { border-top: 1px solid #d4d4d4; }
+.benefits svg { width: 28px; height: 28px; color: #4a4a4a; }
 .benefits div { display: grid; gap: 2px; }
 .benefits b { font-size: 14px; font-weight: 600; color: #111; }
+.benefits em { font-style: normal; white-space: nowrap; }
 .benefits span { font-size: 12px; color: var(--muted); }
 @media (min-width: 768px) {
-  .benefits { grid-template-columns: repeat(4, 1fr); margin-top: 32px; padding: 22px 0; }
+  .benefits { grid-template-columns: repeat(4, 1fr); padding: 22px var(--gutter); }
   .benefits li { padding: 0 8px; }
   .benefits li:nth-child(n+3) { border-top: 0; }
-  .benefits li + li { border-left: 1px solid #e4e4e4; }
-  .benefits strong { font-size: 34px; }
+  .benefits li + li { border-left: 1px solid #d4d4d4; }
 }
 @media (min-width: 1100px) {
-  .benefits { padding: 24px 0; text-align: left; }
-  .benefits li { display: flex; justify-content: center; align-items: center; gap: 16px; }
-  .benefits b { font-size: 15px; }
+  .benefits { padding: 24px var(--gutter); text-align: left; }
+  .benefits li { display: flex; justify-content: center; align-items: center; gap: 14px; }
+  .benefits svg { width: 32px; height: 32px; flex-shrink: 0; }
+  .benefits b { font-size: 16px; }
   .benefits span { font-size: 13px; }
 }
 
