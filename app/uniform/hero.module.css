@@ -1,35 +1,37 @@
 /* 상단 배너: 큰 WORKUP 글자 위로 모델컷이 한 명씩 옆에서 밀려 들어온다.
-   --bg 는 상품 대표 사진의 배경색과 같아야 사진 경계가 보이지 않는다. --h 는 사진(정사각) 크기. */
-.hero { --bg: #ebebeb; --h: 320px; position: relative; isolation: isolate; overflow: hidden; background: var(--bg); text-align: center; }
+   모델 사진은 배경을 지우고 뒤에 조명을 비추는 *-cut2.webp 를 쓴다. --h 는 사진(정사각) 크기. */
+.hero { --bg: #303236; --h: 320px; position: relative; isolation: isolate; overflow: hidden; background: var(--bg); color: #fff; text-align: center; }
 
-.watermark { position: absolute; left: 50%; bottom: calc(var(--h) * 0.42); transform: translateX(-50%); font-size: 17vw; font-weight: 900; line-height: 1; letter-spacing: -0.02em; color: #e2e2e2; white-space: nowrap; pointer-events: none; user-select: none; }
+.watermark { position: absolute; left: 50%; bottom: calc(var(--h) * 0.42); transform: translateX(-50%); font-size: 17vw; font-weight: 900; line-height: 1; letter-spacing: -0.02em; color: #46494f; white-space: nowrap; pointer-events: none; user-select: none; }
 
 .copy { position: relative; padding: 28px var(--gutter) 0; }
 .copy h1 { font-size: 26px; font-weight: 700; line-height: 1.3; letter-spacing: -0.02em; }
-.copy p { margin-top: 10px; font-size: 14px; line-height: 1.6; color: #5f6265; }
+.copy p { margin-top: 10px; font-size: 14px; line-height: 1.6; color: #c3c6ca; }
 .actions { display: flex; justify-content: center; gap: 6px; margin-top: 18px; }
-.actions a { display: inline-flex; flex: 1; align-items: center; justify-content: center; min-height: 48px; padding: 0 16px; background: #fff; border: 1px solid #dadada; border-radius: 3px; font-size: 14px; font-weight: 600; }
-.actions .primary { background: #000; border-color: #000; color: #fff; }
+.actions a { display: inline-flex; flex: 1; align-items: center; justify-content: center; min-height: 48px; padding: 0 16px; background: transparent; border: 1px solid #7d8086; border-radius: 3px; font-size: 14px; font-weight: 600; }
+.actions .primary { background: #fff; border-color: #fff; color: #111; }
 
-/* darken 은 li 에 준다. li 의 투명도·이동 때문에 안쪽 img 의 혼합은 뒤 글자까지 닿지 않는다. */
 .stage { position: relative; height: var(--h); margin-top: 16px; }
-.stage li { position: absolute; top: 0; left: 50%; width: var(--h); height: var(--h); margin-left: calc(var(--h) / -2); mix-blend-mode: darken; opacity: 0; visibility: hidden; transform: translateX(40px); transition: opacity 0.6s, transform 0.6s, visibility 0s 0.6s; }
+.stage li { position: absolute; top: 0; left: 50%; width: var(--h); height: var(--h); margin-left: calc(var(--h) / -2); opacity: 0; visibility: hidden; transform: translateX(40px); transition: opacity 0.6s, transform 0.6s, visibility 0s 0.6s; }
 .stage li[data-active="true"] { opacity: 1; visibility: visible; transform: none; transition: opacity 0.6s, transform 0.6s; }
 /* 누르는 영역은 가운데 사람 폭만 두어 겹쳐 서도 각각 눌린다. */
 .stage li a { display: flex; justify-content: center; width: 46%; height: 100%; margin: 0 auto; }
 .stage li img { flex-shrink: 0; width: var(--h); height: var(--h); max-width: none; object-fit: contain; pointer-events: none; }
 /* 마지막 장면: 단체사진 한 장. 가장자리를 흐려 배너 바탕과 잇는다. */
-.group { position: absolute; bottom: 0; left: 50%; width: min(100%, calc(var(--h) * 1.79)); transform: translateX(calc(-50% + 40px)); mix-blend-mode: darken; opacity: 0; visibility: hidden; transition: opacity 0.6s, transform 0.6s, visibility 0s 0.6s; mask-image: linear-gradient(to right, transparent, #000 7%, #000 93%, transparent); }
+.group { position: absolute; bottom: 0; left: 50%; width: min(100%, calc(var(--h) * 1.79)); transform: translateX(calc(-50% + 40px)); opacity: 0; visibility: hidden; transition: opacity 0.6s, transform 0.6s, visibility 0s 0.6s; mask-image: linear-gradient(to right, transparent, #000 7%, #000 93%, transparent); }
 .group[data-active="true"] { transform: translateX(-50%); opacity: 1; visibility: visible; transition: opacity 0.6s, transform 0.6s; }
 .group img { display: block; width: 100%; height: auto; }
+/* 모델 뒤 조명: 배경만 은은하게 밝혀 어두운 머리·옷을 분리한다. 사진보다 뒤에 깔린다. */
+.stage::before { content: ""; position: absolute; z-index: -1; bottom: 0; left: 50%; width: calc(var(--h) * 2.3); height: calc(100% + 24px); transform: translateX(-50%); background: radial-gradient(closest-side, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0.21) 15%, rgba(255, 255, 255, 0.16) 30%, rgba(255, 255, 255, 0.11) 45%, rgba(255, 255, 255, 0.065) 60%, rgba(255, 255, 255, 0.03) 75%, rgba(255, 255, 255, 0.008) 90%, transparent); pointer-events: none; transition: left 0.6s, width 0.6s; }
+.stage[data-group="true"]::before { width: min(100%, calc(var(--h) * 2.4)); }
 
 /* 상품 카드: 넓은 화면에서는 옷 위의 점에서 선이 뻗고 카드가 나타난다. */
 .tags { display: contents; }
 .callout { position: absolute; top: 46%; left: calc(50% + 24px); }
-.callout i { position: absolute; width: 9px; height: 9px; margin: -4px 0 0 -4px; border-radius: 50%; background: #555; animation: dot 0.3s 0.5s both; }
-.callout span { position: absolute; width: 120px; height: 1px; background: #555; transform-origin: left; animation: line 0.45s 0.7s both; }
-.callout div { position: absolute; left: 120px; display: flex; align-items: center; gap: 10px; width: 220px; margin-top: -34px; padding: 10px; background: rgba(255, 255, 255, 0.88); text-align: left; animation: card 0.5s 1.05s both; }
-.callout img { width: 48px; height: 48px; object-fit: cover; background: var(--bg); }
+.callout i { position: absolute; width: 9px; height: 9px; margin: -4px 0 0 -4px; border-radius: 50%; background: #fff; animation: dot 0.3s 0.5s both; }
+.callout span { position: absolute; width: 120px; height: 1px; background: #fff; transform-origin: left; animation: line 0.45s 0.7s both; }
+.callout div { position: absolute; left: 120px; display: flex; align-items: center; gap: 10px; width: 220px; margin-top: -34px; padding: 10px; background: rgba(255, 255, 255, 0.92); color: #111; text-align: left; animation: card 0.5s 1.05s both; }
+.callout img { width: 48px; height: 48px; object-fit: cover; background: #ebebeb; }
 .callout p { display: grid; gap: 3px; min-width: 0; font-size: 12px; line-height: 1.4; }
 .callout b { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-weight: 500; }
 .callout em { font-style: normal; font-weight: 700; }
@@ -46,8 +48,8 @@
 .controls { position: absolute; right: var(--gutter); bottom: 0; display: flex; align-items: center; }
 /* 넘김 표시: 칸을 이어 붙인 한 줄 바. 지금 칸만 진하게. */
 .dot { position: relative; width: 32px; height: 44px; }
-.dot::after { content: ""; position: absolute; top: 21px; left: 0; right: 0; height: 2px; background: #cfcfcf; }
-.dot[aria-current="true"]::after { background: #111; }
+.dot::after { content: ""; position: absolute; top: 21px; left: 0; right: 0; height: 2px; background: #5a5d63; }
+.dot[aria-current="true"]::after { background: #fff; }
 .hero :is(a, button):focus-visible { outline: 1px solid #e5541b; outline-offset: -2px; }
 
 /* 좁은 폭: 제목 → 모델·상품 카드 → 카드와 폭을 맞춘 버튼 한 줄. */
@@ -76,6 +78,7 @@
   .stage { margin-top: 24px; }
   /* 왼쪽 글을 가리지 않게 오른쪽에 둔다. */
   .group { left: 69%; width: min(60%, calc(var(--h) * 1.79)); }
+  .stage[data-group="true"]::before { left: 69%; width: min(62%, calc(var(--h) * 2.2)); }
   .copy { position: absolute; z-index: 1; left: 0; bottom: 56px; max-width: 40%; padding-top: 0; text-align: left; }
   .copy h1 { font-size: 30px; }
   .copy h1 br { display: inline; }

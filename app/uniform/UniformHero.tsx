@@ -8,7 +8,7 @@ import { fillUniformText, formatWon, type UniformCopy, type UniformProduct, type
 
 const SLIDE_MS = 4000;
 const GROUP_MS = 6000; // 마지막 단체 장면
-const GROUP_PHOTO = "/images/uniform/hero-group.webp"; // HERO_PHOTOS 6명이 함께 선 사진
+const GROUP_PHOTO = "/images/uniform/hero-group-cut2.webp"; // HERO_PHOTOS 6명이 함께 선 사진
 
 // 배너 전용 포즈 사진(AI 생성, 상품 id 기준). 없는 상품은 대표 사진을 쓴다.
 const HERO_PHOTOS: Record<string, string> = Object.fromEntries(
@@ -19,10 +19,11 @@ const HERO_PHOTOS: Record<string, string> = Object.fromEntries(
     ["b9bdc2a4d0d1-c6b0be10-bca0c2a4d2b8", "vest"],
     ["c2dcd2f0-c640d50c-b9e8d22cb9e8", "sweatshirt"],
     ["d2b8b9accf54d2b8-cfe8b9c1-14-c9d1c5c5-d2f0", "zipup"],
-  ].map(([id, name]) => [id, `/images/uniform/hero-${name}.webp`]),
+    ["ba40d2f0c274b4dc-d3f4b85cd2f0", "multipolo"],
+  ].map(([id, name]) => [id, `/images/uniform/hero-${name}-cut2.webp`]),
 );
 
-// 모델컷을 한 명씩 보여준다. 대표 사진의 배경색(#EBEBEB)이 배너 바탕과 같아 누끼 없이 뒤의 큰 글자가 비친다.
+// 모델컷을 한 명씩 보여준다. 배너 전용 사진은 배경을 지운 사본이라 뒤의 큰 글자가 비친다.
 export default function UniformHero({ copy, rules, products, extraPants }: { copy: UniformCopy; rules: UniformRules; products: UniformProduct[]; extraPants?: UniformProduct }) {
   const models = copy.heroModels.flatMap((id) => {
     const product = products.find((p) => p.id === id);
