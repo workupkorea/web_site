@@ -3,6 +3,7 @@ import { createAdminClient } from "@/lib/supabase-server";
 import { isAdmin } from "@/lib/admin-auth";
 import { logAudit } from "@/lib/audit-server";
 import { sendPushToAllStores } from "@/lib/push";
+import { todayKST } from "@/lib/store-changes";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -21,7 +22,7 @@ export async function GET(_req: Request, { params }: Params) {
   return NextResponse.json(data);
 }
 
-// 잘못 만든 공지 삭제 — 마감된 공지만 삭제 가능(진행 중인 공지를 실수로 지우는 것 방지).
+// 잘못 만든 공지 삭제 — 진행중만 막는다(실수 방지). 대기(예약 포함)는 지점에 노출된 적이 없어 지워도 된다.
 // pass_entries는 ON DELETE CASCADE로 함께 정리된다.
 export async function DELETE(_req: Request, { params }: Params) {
   if (!(await isAdmin())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -33,8 +34,8 @@ export async function DELETE(_req: Request, { params }: Params) {
     .eq("id", id)
     .maybeSingle();
   if (!existing) return NextResponse.json({ error: "공지를 찾을 수 없습니다." }, { status: 404 });
-  if (existing.status !== "마감") {
-    return NextResponse.json({ error: "마감된 공지만 삭제할 수 있습니다." }, { status: 400 });
+  if (existing.status === "진행중") {
+    return NextResponse.json({ error: "진행중인 공지는 마감 후 삭제할 수 있습니다." }, { status: 400 });
   }
   const { error } = await sb.from("notices").delete().eq("id", id);
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
@@ -71,7 +72,7 @@ export async function PATCH(req: Request, { params }: Params) {
       // 대기 등록 후 며칠 지나 오픈하는 경우, 공지일자를 등록일이 아니라 실제 오픈일로 맞춘다.
       const { data: existing } = await sb.from("notices").select("status").eq("id", id).maybeSingle();
       if (existing?.status === "대기") {
-        patch.notice_date = new Date().toISOString().slice(0, 10);
+        patch.notice_date = todayKST();
       }
     }
     if (status === "마감") patch.closed_at = new Date().toISOString();

@@ -4,6 +4,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import Image from "next/image";
 import DOMPurify from "isomorphic-dompurify";
 import DescriptionField from "./DescriptionField";
+import NoticeDateField from "./NoticeDateField";
 import CoverAndDetailImagesField from "./CoverAndDetailImagesField";
 import { noticeCoverAspect } from "@/lib/noticeImage";
 
@@ -27,6 +28,7 @@ export default function NoticeProductPicker({ onCreated }: { onCreated?: (id: st
 
   const [error, setError] = useState("");
   const [info, setInfo] = useState("");
+  const [noticeDate, setNoticeDate] = useState("");
   const showInfo = (text: string) => {
     setInfo(text);
     setTimeout(() => setInfo(""), 4000);
@@ -71,6 +73,7 @@ export default function NoticeProductPicker({ onCreated }: { onCreated?: (id: st
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          notice_date: noticeDate,
           temp_name: entry.temp_name,
           temp_image_url: entry.temp_image_url,
           temp_tagline: entry.temp_tagline,
@@ -111,6 +114,7 @@ export default function NoticeProductPicker({ onCreated }: { onCreated?: (id: st
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          notice_date: noticeDate,
           temp_name: qName.trim(),
           temp_image_url: qCover || null,
           temp_image_portrait: qPortrait,
@@ -189,7 +193,10 @@ export default function NoticeProductPicker({ onCreated }: { onCreated?: (id: st
         </div>
 
         <div className="flex-1 min-w-0 flex flex-col">
-          <h2 className="text-lg font-bold text-gray-800 mb-3 flex-shrink-0">공지 상품에서 선택</h2>
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-3 flex-shrink-0">
+            <h2 className="text-lg font-bold text-gray-800">공지 상품에서 선택</h2>
+            <NoticeDateField value={noticeDate} onChange={setNoticeDate} />
+          </div>
           <div className="flex flex-col bg-white border border-gray-200 rounded-xl shadow-sm overflow-hidden">
             <div className="flex-shrink-0 p-4 border-b border-gray-100">
               <input

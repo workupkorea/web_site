@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase-server";
 import { isAdmin } from "@/lib/admin-auth";
 import { getBulkShipStoreIds } from "@/lib/wjumun-sync";
+import { todayKST } from "@/lib/store-changes";
+import { fetchPassEntries } from "@/lib/pass-entries";
 
 type StoreAgg = { name: string; pass: number; outbound: number };
 type StoreStat = { store_id: number; store_name: string; store_code: string | null; ship_name: string | null; total: number; outbound: number; pass: number };
@@ -24,12 +26,13 @@ export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
   const days = Number(searchParams.get("days") ?? "90");
   const sinceDate = days > 0
-    ? new Date(Date.now() - days * 86400000).toISOString().slice(0, 10)
+    ? todayKST(days)
     : null;
 
   let noticeQ = sb
     .from("notices")
     .select("id, notice_date, product_id, temp_name, products(id, name)")
+    .lte("notice_date", todayKST())
     .order("notice_date", { ascending: false })
     .limit(500);
   if (sinceDate) noticeQ = noticeQ.gte("notice_date", sinceDate);
@@ -63,14 +66,11 @@ export async function GET(req: Request) {
 
   // 조회된 notices 범위의 ID만 필터링
   const noticeIds = (notices ?? []).map((n) => n.id);
-  const { data: entries, error: entryErr } = noticeIds.length > 0
-    ? await sb.from("pass_entries").select("notice_id, store_id, status").in("notice_id", noticeIds)
-    : { data: [], error: null };
-  if (entryErr) return NextResponse.json({ error: entryErr.message }, { status: 500 });
+  const entries = await fetchPassEntries(sb, noticeIds);
 
   // notice_id → Set<store_id> (응답한 지점)
   const respondedByNotice = new Map<string, Map<number, string>>();
-  for (const e of entries ?? []) {
+  for (const e of entries) {
     const m = respondedByNotice.get(e.notice_id) ?? new Map<number, string>();
     m.set(e.store_id, e.status);
     respondedByNotice.set(e.notice_id, m);

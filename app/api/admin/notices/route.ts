@@ -3,6 +3,8 @@ import { createAdminClient } from "@/lib/supabase-server";
 import { isAdmin } from "@/lib/admin-auth";
 import { logAudit } from "@/lib/audit-server";
 import { getBulkShipStoreIds } from "@/lib/wjumun-sync";
+import { todayKST } from "@/lib/store-changes";
+import { fetchPassEntries } from "@/lib/pass-entries";
 
 export async function GET() {
   if (!(await isAdmin())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -19,15 +21,15 @@ export async function GET() {
   const rows = (data ?? []) as unknown as { id: string }[];
   const ids = rows.map((r) => r.id);
   // 일괄출고금지점은 패스율 분모·분자 모두에서 제외한다.
-  const [{ data: activeStores }, { data: passRows }, bulkIds] = await Promise.all([
+  const [{ data: activeStores }, passEntries, bulkIds] = await Promise.all([
     sb.from("stores").select("id").is("closed_at", null),
-    ids.length ? sb.from("pass_entries").select("notice_id, store_id").eq("status", "패스").in("notice_id", ids) : Promise.resolve({ data: [] as { notice_id: string; store_id: number }[] }),
+    fetchPassEntries(sb, ids),
     getBulkShipStoreIds(sb),
   ]);
   const storeTotal = (activeStores ?? []).filter((s) => !bulkIds.has(s.id)).length;
   const passCount = new Map<string, number>();
-  for (const p of passRows ?? []) {
-    if (bulkIds.has(p.store_id)) continue;
+  for (const p of passEntries) {
+    if (p.status !== "패스" || bulkIds.has(p.store_id)) continue;
     passCount.set(p.notice_id, (passCount.get(p.notice_id) ?? 0) + 1);
   }
 
@@ -41,6 +43,11 @@ export async function POST(req: Request) {
   if (!body?.product_id && !body?.temp_name) {
     return NextResponse.json({ error: "product_id 또는 temp_name이 필요합니다." }, { status: 400 });
   }
+  // 오픈일 — 비우면 오늘. 미래 날짜는 예약 등록, 지난 날짜는 열릴 기회가 없으므로 거부한다.
+  const noticeDate: string = body.notice_date || todayKST();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(noticeDate) || noticeDate < todayKST()) {
+    return NextResponse.json({ error: "오픈일은 오늘 이후 날짜여야 합니다." }, { status: 400 });
+  }
   const sb = createAdminClient();
   const { data, error } = await sb
     .from("notices")
@@ -49,7 +56,7 @@ export async function POST(req: Request) {
       temp_name: body.product_id ? null : body.temp_name,
       temp_image_url: body.product_id ? null : body.temp_image_url ?? null,
       temp_tagline: body.product_id ? null : body.temp_tagline ?? null,
-      notice_date: body.notice_date ?? new Date().toISOString().slice(0, 10),
+      notice_date: noticeDate,
       status: "대기",
       description: body.description ?? null,
       extra_images: Array.isArray(body.extra_images) ? body.extra_images : [],

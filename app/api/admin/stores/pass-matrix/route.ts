@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase-server";
 import { isAdmin } from "@/lib/admin-auth";
 import { getBulkShipStoreIds } from "@/lib/wjumun-sync";
+import { todayKST } from "@/lib/store-changes";
+import { fetchPassEntries } from "@/lib/pass-entries";
 
 // GET /api/admin/stores/pass-matrix
 // ?date=YYYY-MM-DD          → 특정 날짜
@@ -35,6 +37,7 @@ export async function GET(req: Request) {
   let noticeQuery = sb
     .from("notices")
     .select("id, notice_date, status, products(name), temp_name")
+    .lte("notice_date", todayKST())
     .order("notice_date", { ascending: false })
     .order("created_at", { ascending: false });
 
@@ -44,7 +47,7 @@ export async function GET(req: Request) {
     noticeQuery = noticeQuery.gte("notice_date", fromParam).lte("notice_date", toParam);
   } else {
     const since = daysParam > 0
-      ? new Date(Date.now() - daysParam * 86400000).toISOString().slice(0, 10)
+      ? todayKST(daysParam)
       : "2000-01-01";
     noticeQuery = noticeQuery.gte("notice_date", since);
   }
@@ -57,14 +60,10 @@ export async function GET(req: Request) {
   }
 
   const noticeIds = notices.map((n) => n.id);
-  const { data: entries, error: entriesErr } = await sb
-    .from("pass_entries")
-    .select("notice_id, store_id, status, updated_at")
-    .in("notice_id", noticeIds);
-  if (entriesErr) return NextResponse.json({ error: entriesErr.message }, { status: 500 });
+  const entries = await fetchPassEntries(sb, noticeIds);
 
   const entryMap = new Map<string, Map<number, { status: string; updated_at: string | null }>>();
-  for (const e of entries ?? []) {
+  for (const e of entries) {
     let m = entryMap.get(e.notice_id);
     if (!m) { m = new Map(); entryMap.set(e.notice_id, m); }
     m.set(e.store_id, { status: e.status, updated_at: e.updated_at });

@@ -11,6 +11,8 @@ import CoverAndDetailImagesField from "./_components/CoverAndDetailImagesField";
 import DescriptionField from "./_components/DescriptionField";
 import { useIsPastClose } from "@/lib/hooks/useIsPastClose";
 import { getShipName } from "@/data/store-ship-names";
+import { todayKST } from "@/lib/store-changes";
+import NoticeDateField from "./_components/NoticeDateField";
 
 const DEFAULT_CLOSE_TIME = "14:00";
 const noticeColumns = "lg:grid-cols-[minmax(0,7fr)_minmax(0,3fr)] lg:gap-5";
@@ -116,7 +118,7 @@ export default function NoticesPreviewPage() {
   const [dlNow, setDlNow] = useState(() => new Date());
 
   const loadDeadline = () => {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = todayKST();
     fetch("/api/admin/notices")
       .then((r) => (r.ok ? r.json() : []))
       .then((data: NoticeRow[]) => {
@@ -263,6 +265,8 @@ export default function NoticesPreviewPage() {
     }
   };
 
+  const [reregDate, setReregDate] = useState("");
+
   const openReregister = (n: NoticeRow) => {
     setReregisterSource(n);
     setReregBadge("재공지");
@@ -293,8 +297,9 @@ export default function NoticesPreviewPage() {
   const [listFilterTo, setListFilterTo] = useState(todayKst);
 
   const displayedNotices = notices.filter((n) => {
-    if (listFilterMode === "month") return n.notice_date.startsWith(currentMonthKst());
-    if (listFilterMode === "today") return n.notice_date === todayKst();
+    // 예약(미래 날짜) 공지는 "오늘"·"이번 달"에서도 보여준다.
+    if (listFilterMode === "month") return n.notice_date.startsWith(currentMonthKst()) || n.notice_date > todayKst();
+    if (listFilterMode === "today") return n.notice_date >= todayKst();
     return n.notice_date >= listFilterFrom && n.notice_date <= listFilterTo;
   });
 
@@ -304,7 +309,7 @@ export default function NoticesPreviewPage() {
   const [excelDownloading, setExcelDownloading] = useState(false);
 
   useEffect(() => {
-    if (!excelDate && uniqueDates.length > 0) setExcelDate(uniqueDates[0]);
+    if (!excelDate && uniqueDates.length > 0) setExcelDate(uniqueDates.find((d) => d <= todayKst()) ?? uniqueDates[0]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [notices]);
 
@@ -554,7 +559,7 @@ export default function NoticesPreviewPage() {
                         <div key={n.id}>
                           {newDate && (
                             <div className="flex items-center justify-between gap-2 px-1 pt-2 pb-1.5">
-                              <span className="text-sm text-gray-500 font-mono">{fmtNoticeDate(n.notice_date)}</span>
+                              <span className="text-sm text-gray-500 font-mono">{fmtNoticeDate(n.notice_date)}{n.notice_date > todayKst() && " 예약"}</span>
                               {displayedNotices.some((x) => x.notice_date === n.notice_date && x.status === "진행중") && (
                                 <button
                                   onClick={() => handleCloseByDate(n.notice_date)}
@@ -619,7 +624,7 @@ export default function NoticesPreviewPage() {
                                 </button>
                                 <button
                                   onClick={() => handleDelete(n.id, noticeName(n))}
-                                  disabled={deletingId === n.id || n.status !== "마감"}
+                                  disabled={deletingId === n.id || n.status === "진행중"}
                                   className="min-h-[44px] text-[13px] font-semibold text-red-500 border border-red-200 rounded-lg active:bg-red-50 disabled:opacity-40"
                                 >
                                   {deletingId === n.id ? "삭제 중..." : "삭제"}
@@ -689,7 +694,7 @@ export default function NoticesPreviewPage() {
                                 onClick={(e) => e.stopPropagation()}
                               >
                                 <div className="flex flex-col gap-2">
-                                  <span className="text-sm text-gray-500 font-mono whitespace-nowrap">{fmtNoticeDate(date)}</span>
+                                  <span className="text-sm text-gray-500 font-mono whitespace-nowrap">{fmtNoticeDate(date)}{date > todayKst() && " 예약"}</span>
                                   {items.some((x) => x.status === "진행중") && (
                                     <button
                                       onClick={() => handleCloseByDate(date)}
@@ -770,8 +775,8 @@ export default function NoticesPreviewPage() {
                                     e.stopPropagation();
                                     handleDelete(n.id, noticeName(n));
                                   }}
-                                  disabled={deletingId === n.id || n.status !== "마감"}
-                                  title={n.status !== "마감" ? "마감된 공지만 삭제할 수 있습니다." : undefined}
+                                  disabled={deletingId === n.id || n.status === "진행중"}
+                                  title={n.status === "진행중" ? "진행중인 공지는 마감 후 삭제할 수 있습니다." : undefined}
                                   className="px-2.5 py-1.5 text-[12px] font-semibold text-red-500 border border-red-200 rounded-lg hover:bg-red-50 disabled:opacity-40 disabled:cursor-not-allowed"
                                 >
                                   {deletingId === n.id ? "삭제 중..." : "삭제"}
@@ -855,6 +860,8 @@ export default function NoticesPreviewPage() {
               {reregInfo && <div className="px-4 py-3 bg-blue-50 border border-blue-200 text-blue-600 text-sm rounded-lg">{reregInfo}</div>}
               {reregError && <div className="px-4 py-3 bg-red-50 border border-red-200 text-red-600 text-sm rounded-lg">{reregError}</div>}
 
+              <NoticeDateField value={reregDate} onChange={setReregDate} />
+
               {/* 뱃지 선택 */}
               <div>
                 <label className="block text-sm font-semibold text-gray-600 mb-2">뱃지 <span className="font-normal text-gray-400">(선택)</span></label>
@@ -929,6 +936,7 @@ export default function NoticesPreviewPage() {
                         method: "POST",
                         headers: { "Content-Type": "application/json" },
                         body: JSON.stringify({
+                          notice_date: reregDate,
                           product_id: reregisterSource.product_id,
                           temp_name: reregisterSource.product_id ? null : reregName.trim(),
                           temp_image_url: reregisterSource.product_id ? null : (reregCover || null),

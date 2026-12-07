@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { todayKST } from "@/lib/store-changes";
 
 type NoticeStatus = "대기" | "진행중" | "마감";
 type NoticeRow = { id: string; status: NoticeStatus; notice_date: string };
@@ -40,7 +41,7 @@ export default function DeadlineManagementPage() {
   const [savingSchedule, setSavingSchedule] = useState(false);
   const [scheduleMsg, setScheduleMsg] = useState("");
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayKST();
 
   const loadNotices = () => {
     setLoading(true);

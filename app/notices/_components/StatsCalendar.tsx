@@ -1,4 +1,5 @@
 "use client";
+import { todayKST } from "@/lib/store-changes";
 
 const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
 
@@ -21,7 +22,7 @@ export default function StatsCalendar({
   const month = viewMonth.getMonth();
   const startOffset = new Date(year, month, 1).getDay();
   const daysInMonth = new Date(year, month + 1, 0).getDate();
-  const todayStr = new Date().toISOString().slice(0, 10);
+  const todayStr = todayKST();
 
   const cells: (string | null)[] = [];
   for (let i = 0; i < startOffset; i++) cells.push(null);

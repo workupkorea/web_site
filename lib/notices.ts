@@ -4,6 +4,7 @@
 import { createAdminClient } from "./supabase-server";
 import { logAudit } from "./audit-server";
 import { sendPushToAllStores } from "./push";
+import { todayKST } from "@/lib/store-changes";
 
 export type NoticeStatus = "대기" | "진행중" | "마감";
 export type PassStatus = "출고" | "패스";
@@ -22,7 +23,7 @@ export async function getNoticeSchedule(): Promise<NoticeSchedule> {
 // 오늘 날짜의 "대기" 공지를 전부 "진행중"으로 전환 — 11:00 크론 또는 관리자의 "지금 전체 오픈하기"에서 호출
 export async function openTodaysNotices(opts?: { manual?: boolean }) {
   const sb = createAdminClient();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayKST();
   const { data, error } = await sb
     .from("notices")
     .update({ status: "진행중", opened_at: new Date().toISOString() })

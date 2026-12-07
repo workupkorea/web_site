@@ -36,8 +36,8 @@ const TRACKED_FIELDS: { key: string; label: string; long?: boolean; bool?: boole
 ];
 
 // 한국 시간 기준 오늘 날짜 (YYYY-MM-DD)
-export function todayKST(): string {
-  return new Date(Date.now() + KST_OFFSET_MS).toISOString().slice(0, 10);
+export function todayKST(daysAgo = 0): string {
+  return new Date(Date.now() + KST_OFFSET_MS - daysAgo * 86_400_000).toISOString().slice(0, 10);
 }
 
 // 오픈 예정일이 오늘 이후면 아직 오픈 전(비공개 대기)이다. 오픈일 당일부터 공개한다.
