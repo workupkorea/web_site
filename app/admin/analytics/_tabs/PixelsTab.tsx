@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState, useCallback, useMemo } from "react";
 import Link from "next/link";
+import ExcludedIpCard from "./ExcludedIpCard";
 
 interface PixelSetting {
   platform: string;
@@ -190,6 +191,8 @@ export default function PixelSettingsPage() {
           <p className="text-[14px] text-amber-700">Supabase에서 SQL을 실행한 후 사용하세요. ID 값은 로컬에서 입력/미리보기할 수 있습니다.</p>
         </div>
       )}
+
+      <ExcludedIpCard />
 
       {/* 회원 요약 카드 */}
       <div className="grid grid-cols-3 gap-3">

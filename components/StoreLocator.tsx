@@ -3,6 +3,7 @@ import { useState, useRef, useEffect } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { type Store, type StoreProduct, isNewStore } from "@/data/stores";
+import { isGoldPromoActive } from "@/lib/gold-promo";
 import KakaoMap from "@/components/KakaoMap";
 import { trackStoreEvent } from "@/lib/track";
 import { DEFAULT_STORE_PAGE, type StorePageConfig } from "@/lib/store-page";
@@ -680,6 +681,7 @@ export default function StoreLocator({
         <div ref={listRef} className="space-y-2 scroll-mt-4">
 
           {/* ── 프로모션 배너: 금캐러 가자 (온라인 스토어 바로 위) ── */}
+          {isGoldPromoActive() && (
           <a
             href="https://www.workupkorea.com/workup_luckup/promo"
             target="_blank"
@@ -704,6 +706,7 @@ export default function StoreLocator({
             </span>
             <span className="promo-cta relative text-xs md:text-[13px] font-bold px-3 md:px-4 min-h-[44px] flex items-center bg-[#E5541B] flex-shrink-0"><span className="md:hidden">확인하기</span><span className="hidden md:inline">지금 확인하기</span></span>
           </a>
+          )}
 
           {/* ── 온라인 스토어 (위치 무관, 항상 최상단 고정) ── */}
           <div className="bg-white overflow-hidden border border-gray-200">

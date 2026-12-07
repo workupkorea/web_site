@@ -24,6 +24,7 @@ import ImageProtection from "@/components/ImageProtection";
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import { siteUrl } from "@/lib/site";
+import { isExcludedIp } from "@/lib/excluded-ip";
 
 // 본문 기본 서체 — display:"optional"은 폰트가 즉시(수십 ms 내) 준비되지 않으면 그 페이지 조회에서는
 // 웹폰트로 교체하지 않고 폴백 폰트를 계속 사용한다. 한글은 폴백/실제 글꼴의 글자 폭이 완전히 같지
@@ -87,7 +88,10 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const pathname = (await headers()).get("x-pathname") ?? "";
+  const requestHeaders = await headers();
+  const pathname = requestHeaders.get("x-pathname") ?? "";
+  // 통계 제외 IP(사무실 등)는 광고 픽셀·Vercel 분석 스크립트를 넣지 않는다.
+  const excludeTracking = await isExcludedIp(requestHeaders);
   const isAdmin = pathname.startsWith("/admin");
   const isMateParticipant = pathname === "/mate/participate";
   // 지점 출고 패스 공개 페이지(/b/[token]), 관리 화면(/notices), 인플루언서 허브 모바일 뷰어(/ih-mobile/[token] —
@@ -131,7 +135,7 @@ export default async function RootLayout({
         <ScrollToTop />
         <ScrollToTopButton />
         <HorizontalOverflowGuard />
-        {!hideChrome && <PixelManager />}
+        {!hideChrome && !excludeTracking && <PixelManager />}
         {!hideChrome && <ImageProtection />}
         <CartProvider>
             {/* BottomNav는 position:fixed 로 화면 최하단 고정. scroll-root는 스크롤 컨테이너 */}
@@ -159,8 +163,8 @@ export default async function RootLayout({
             {!hideChrome && headerNav && <BottomNav navItems={visibleNavItems} studioEnabled={studio?.enabled ?? true} />}
         </CartProvider>
         {/* Vercel 방문/전환 분석 · Core Web Vitals 측정 (대시보드에서 활성화 필요) */}
-        {!isMateParticipant && <Analytics />}
-        {!isMateParticipant && <SpeedInsights />}
+        {!isMateParticipant && !excludeTracking && <Analytics />}
+        {!isMateParticipant && !excludeTracking && <SpeedInsights />}
       </body>
     </html>
   );

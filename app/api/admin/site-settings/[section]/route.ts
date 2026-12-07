@@ -21,7 +21,7 @@ const WJUMUN_PRIVATE_SECTIONS = new Set(["wjumun_credentials", "wjumun_snapshot"
 
 // 유니폼 설정은 비공개 화면의 내용이라 전용 라우트(/api/admin/uniform)로만 다룬다.
 const isPrivateSection = (section: string) =>
-  WJUMUN_PRIVATE_SECTIONS.has(section) || section === "uniform_page" || section.startsWith(PROMOTION_SETTINGS_PREFIX);
+  WJUMUN_PRIVATE_SECTIONS.has(section) || section === "uniform_page" || section === "excluded_ips" || section.startsWith(PROMOTION_SETTINGS_PREFIX);
 
 export async function GET(
   _req: Request,

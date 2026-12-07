@@ -1,6 +1,7 @@
 ﻿"use client";
 import { useEffect, useRef, useState } from "react";
 import { type Store, isNewStore } from "@/data/stores";
+import { isGoldPromoActive } from "@/lib/gold-promo";
 
 declare global {
   // 카카오 맵 SDK는 런타임 스크립트로 로드되어 별도 타입 패키지가 없다.
@@ -64,6 +65,7 @@ const faceStyle: React.CSSProperties = {
 
 // ── 카드 마커 (레벨 ≤ 8) ───────────────────────────────
 function CardMarker({ name, selected, isNew }: { name: string; selected: boolean; isNew?: boolean }) {
+  const promo = isGoldPromoActive();
   return (
     <div style={{ display: "inline-flex", flexDirection: "column", alignItems: "center", transform: "translateX(-50%)", cursor: "pointer", position: "relative" }}>
       {isNew && <NewBadge />}
@@ -74,13 +76,17 @@ function CardMarker({ name, selected, isNew }: { name: string; selected: boolean
         color: "#fff",
         boxShadow: selected ? "0 3px 12px rgba(244,171,28,0.45)" : "0 2px 8px rgba(0,0,0,0.28)",
         transition: "background 0.15s,color 0.15s",
-        display: "flex", alignItems: "center", gap: 6, paddingLeft: 6,
+        ...(promo ? { display: "flex", alignItems: "center", gap: 6, paddingLeft: 6 } : {}),
       }}>
+        {promo && (
+          <>
         {/* 커피 ↔ 금 번갈아 회전하는 아이콘 칸 */}
         <span style={{ position: "relative", width: 20, height: 20, flex: "none", borderRadius: "50%", background: "#fff" }}>
           <span className="mk-flip-a" style={faceStyle}><CoffeeIcon size={15} /></span>
           <span className="mk-flip-b" style={faceStyle}><GoldIcon size={15} /></span>
         </span>
+          </>
+        )}
         {name}
       </div>
       <div style={{
@@ -94,19 +100,20 @@ function CardMarker({ name, selected, isNew }: { name: string; selected: boolean
 
 // ── W 핀 마커 (레벨 9) ──────────────────────────────────
 function PinMarker({ selected, isNew }: { selected: boolean; isNew?: boolean }) {
+  const promo = isGoldPromoActive();
   return (
     <div style={{ display: "inline-flex", flexDirection: "column", alignItems: "center", transform: "translateX(-50%)", cursor: "pointer", position: "relative" }}>
       {isNew && <NewBadge />}
       {/* W → 커피 → 금 순서로 회전하는 핀 (주기 6초) */}
       <div style={{ position: "relative", width: 26, height: 26, boxShadow: "0 3px 10px rgba(0,0,0,0.45)", borderRadius: "50%" }}>
-        <div className="mk-pin-w" style={{
+        <div className={promo ? "mk-pin-w" : undefined} style={{
           ...faceStyle,
           background: selected ? "#303236" : "#E5541B",
           fontSize: 11, fontWeight: 900, fontFamily: "sans-serif", color: "white",
           transition: "background 0.15s",
         }}>W</div>
-        <div className="mk-pin-coffee" style={{ ...faceStyle, background: "#fff", border: "1px solid #E5541B" }}><CoffeeIcon size={18} /></div>
-        <div className="mk-pin-gold" style={{ ...faceStyle, background: "#fff", border: "1px solid #E5541B" }}><GoldIcon size={18} /></div>
+        {promo && <div className="mk-pin-coffee" style={{ ...faceStyle, background: "#fff", border: "1px solid #E5541B" }}><CoffeeIcon size={18} /></div>}
+        {promo && <div className="mk-pin-gold" style={{ ...faceStyle, background: "#fff", border: "1px solid #E5541B" }}><GoldIcon size={18} /></div>}
       </div>
       <div style={{
         width: 0, height: 0, marginTop: "-2px",

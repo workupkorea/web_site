@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase-server";
+import { isExcludedIp } from "@/lib/excluded-ip";
 
 const ALLOWED = new Set([
   "view",
@@ -12,6 +13,8 @@ const ALLOWED = new Set([
 
 // POST /api/track — 매장 이벤트 1건 기록 (공개, 개인정보 없음)
 export async function POST(req: Request) {
+  if (await isExcludedIp(req.headers)) return new NextResponse(null, { status: 204 });
+
   let body: Record<string, unknown>;
   try {
     body = JSON.parse(await req.text());

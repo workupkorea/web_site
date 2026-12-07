@@ -146,13 +146,9 @@ export default function Footer({ config, logo }: { config?: FooterConfig | null;
             </nav>
           </div>
 
-          {/* 열 2: 회사 정보 + 임직원 인증 + 소셜 */}
+          {/* 열 2: 회사 정보 + 소셜 */}
           <div className="flex flex-col">
             <div className="text-[12px] text-gray-500 leading-[1.9]">{bizInfo}</div>
-            <Link href="/admin"
-              className="mt-3 text-[11px] text-gray-400 hover:text-[#303236] transition-colors inline-block">
-              임직원 인증
-            </Link>
             {socials.length > 0 && (
               <div className="flex items-center gap-5 mt-7">
                 {socials.map((s) => (
@@ -175,8 +171,8 @@ export default function Footer({ config, logo }: { config?: FooterConfig | null;
               <p>{c.cs_hours_weekday}</p>
               <p>{c.cs_hours_weekend}</p>
             </div>
-            <Link href="/support" className="mt-4 inline-block text-[12px] font-semibold text-[#E5541B] hover:underline">
-              1:1 문의하기 →
+            <Link href="/support" className="mt-4 inline-flex items-center justify-center min-h-[44px] px-6 border border-[#E5541B] text-[13px] font-semibold text-[#E5541B] hover:bg-[#E5541B] hover:text-white transition-colors">
+              1:1 문의하기
             </Link>
           </div>
 
@@ -222,10 +218,6 @@ export default function Footer({ config, logo }: { config?: FooterConfig | null;
           {bizOpen && (
             <div className="pb-6">
               <div className="text-[12px] text-gray-500 leading-[2] mb-3">{bizInfo}</div>
-              <Link href="/admin"
-                className="block text-[12px] text-gray-400 hover:text-[#303236] transition-colors mb-5">
-                임직원 인증
-              </Link>
 
               {socials.length > 0 && (
                 <div className="flex items-center gap-5 mb-5">
@@ -243,8 +235,8 @@ export default function Footer({ config, logo }: { config?: FooterConfig | null;
                 </p>
                 <p>{c.cs_hours_weekday}</p>
                 <p>{c.cs_hours_weekend}</p>
-                <Link href="/support" className="mt-2 inline-block text-[12px] font-semibold text-[#E5541B]">
-                  1:1 문의하기 →
+                <Link href="/support" className="mt-3 flex items-center justify-center min-h-[44px] border border-[#E5541B] text-[13px] font-semibold text-[#E5541B]">
+                  1:1 문의하기
                 </Link>
               </div>
             </div>
