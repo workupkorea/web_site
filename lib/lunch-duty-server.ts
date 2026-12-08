@@ -20,6 +20,7 @@ function normalizeMonth(raw: unknown): LunchMonthData {
     leaves: Array.isArray(c.leaves) ? c.leaves : [],
     overrides: c.overrides && typeof c.overrides === "object" ? c.overrides : {},
     holidays: c.holidays && typeof c.holidays === "object" ? c.holidays : {},
+    extras: c.extras && typeof c.extras === "object" ? c.extras : {},
     log: Array.isArray(c.log) ? c.log.slice(-MAX_LOG) : [],
   };
 }

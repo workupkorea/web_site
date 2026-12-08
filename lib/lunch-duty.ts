@@ -34,6 +34,7 @@ export type LunchMonthData = {
   leaves: LunchLeave[];
   overrides: Record<string, { s: (string | null)[] }>;
   holidays?: Record<string, boolean>; // 날짜별 휴일 지정(true=휴일, false=근무일). 없으면 기본 공휴일표를 따른다
+  extras?: Record<string, string[]>; // 날짜별 추가 투입 매니저(인원 부족 시 근무 요일 외 등록)
   log: { at: string; by: string; text: string }[];
 };
 
@@ -107,11 +108,14 @@ export function defaultSlots(weekday: number): number {
   return weekday === 1 || weekday === 5 ? 1 : 2;
 }
 
+/** 그 날 출근하는 매장 매니저 — 근무 요일이거나 추가 투입으로 등록된 사람(연차자는 제외). */
+export const presentManagers = (roster: LunchMember[], weekday: number, onLeave: ReadonlySet<string>, extras: readonly string[] = []) =>
+  storeOf(roster).filter((m) => (worksOn(m, weekday) || extras.includes(m.name)) && !onLeave.has(m.name));
+
 /** 그 날의 기본(자동) 지원 인원 — 출근한 매장 매니저 수에 따라 달라진다. */
-export function autoSupportCount(roster: LunchMember[], weekday: number, onLeave: ReadonlySet<string>): number {
-  const stores = storeOf(roster);
-  if (stores.length === 0) return defaultSlots(weekday);
-  const present = stores.filter((m) => worksOn(m, weekday) && !onLeave.has(m.name)).length;
+export function autoSupportCount(roster: LunchMember[], weekday: number, onLeave: ReadonlySet<string>, extras: readonly string[] = []): number {
+  if (storeOf(roster).length === 0) return defaultSlots(weekday);
+  const present = presentManagers(roster, weekday, onLeave, extras).length;
   return Math.max(0, Math.min(MAX_SUPPORT_SLOTS, STORE_HEADCOUNT - present));
 }
 
@@ -171,9 +175,10 @@ export function computeMonth(key: string, roster: LunchMember[], data: LunchMont
       continue;
     }
     const onLeave = leaveByDate.get(date) ?? new Set<string>();
-    const working = storeOf(roster).filter((m) => worksOn(m, weekday) && !onLeave.has(m.name)).map((m) => m.name);
+    const extras = data.extras?.[date] ?? [];
+    const working = presentManagers(roster, weekday, onLeave, extras).map((m) => m.name);
     // 직접 지정한 지원 인원이 4명 기준 필요 인원보다 적으면 자동으로 부족분을 채운다(0 = "매장 4명" 확정일은 그대로).
-    const auto = autoSupportCount(roster, weekday, onLeave);
+    const auto = autoSupportCount(roster, weekday, onLeave, extras);
     const manual = data.slots[date];
     const need = Math.max(0, Math.min(MAX_SUPPORT_SLOTS, manual === undefined ? auto : manual === 0 ? 0 : Math.max(manual, auto)));
     const full = need === 0;

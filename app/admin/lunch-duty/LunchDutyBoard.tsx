@@ -3,11 +3,12 @@
 import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
 import type { LunchDay, LunchLeave, LunchMember } from "@/lib/lunch-duty";
+import ExtraDialog from "./ExtraDialog";
 import LeaveDialog from "./LeaveDialog";
 import SwapDialog from "./SwapDialog";
-import { MAX_SUPPORT_SLOTS, STORE_HEADCOUNT, staffOf, storeOf } from "@/lib/lunch-duty";
+import { MAX_SUPPORT_SLOTS, STORE_HEADCOUNT, staffOf, storeOf, worksOn } from "@/lib/lunch-duty";
 import {
-  addLeaves, bulkLeave, clearOverride, setHoliday, removeLeave, replaceCell, reshuffle, resetAssignments, setSlots, swapCells,
+  addExtras, addLeaves, bulkLeave, clearOverride, setHoliday, removeExtra, removeLeave, replaceCell, reshuffle, resetAssignments, setSlots, swapCells,
   type CellRef, type DutyResult,
 } from "./actions";
 
@@ -16,6 +17,7 @@ type Props = {
   prevMonth: string;
   nextMonth: string;
   roster: LunchMember[];
+  extras: Record<string, string[]>; // 날짜별 추가 투입 매니저
   days: LunchDay[];
   leaves: LunchLeave[];
   counts: Record<string, number>;
@@ -28,7 +30,7 @@ type Props = {
 const WEEKDAY_LABELS = ["일", "월", "화", "수", "목", "금", "토"];
 const SUPPORT_LABELS = ["1차", "2차"];
 
-export default function LunchDutyBoard({ month, prevMonth, nextMonth, roster, days, leaves, counts, today, log, basePath = "/admin/lunch-duty", token }: Props) {
+export default function LunchDutyBoard({ month, prevMonth, nextMonth, roster, extras, days, leaves, counts, today, log, basePath = "/admin/lunch-duty", token }: Props) {
   const [pending, startTransition] = useTransition();
   const isAdminView = basePath === "/admin/lunch-duty"; // 단독(외부) 페이지에서는 관리 기능을 숨긴다
   const [notice, setNotice] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
@@ -40,6 +42,7 @@ export default function LunchDutyBoard({ month, prevMonth, nextMonth, roster, da
   }, [notice]);
   const [menu, setMenu] = useState<CellRef | null>(null); // 팝업이 열린 근무 칸
   const [leaveDraft, setLeaveDraft] = useState<string | null>(null); // 연차 등록 팝업
+  const [extraDraft, setExtraDraft] = useState<string | null>(null); // 인원 추가 팝업
   const [bulkOpen, setBulkOpen] = useState(false);
   const [holidayOpen, setHolidayOpen] = useState(false);
   const [holidayDate, setHolidayDate] = useState(`${month}-01`);
@@ -100,6 +103,17 @@ export default function LunchDutyBoard({ month, prevMonth, nextMonth, roster, da
         })}
       </div>
     </div>
+  );
+
+  const addButton = (date: string, past: boolean) => storeOf(roster).length > 0 && (
+    <button
+      type="button"
+      disabled={pending || past}
+      onClick={() => setExtraDraft(date)}
+      className="relative shrink-0 whitespace-nowrap rounded-full border border-emerald-300 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700 after:absolute after:-inset-y-2 after:inset-x-0 hover:bg-emerald-100 disabled:opacity-40"
+    >
+      인원 추가
+    </button>
   );
 
   return (
@@ -261,7 +275,7 @@ export default function LunchDutyBoard({ month, prevMonth, nextMonth, roster, da
               return (
                 <div key={ci} className={`space-y-1.5 border p-2 md:border-0 ${past ? "border-slate-200 bg-slate-100 text-slate-400" : "border-slate-200 bg-white"} ${filterName ? (involves(day) ? "ring-2 ring-inset ring-violet-500" : "hidden md:block md:opacity-30") : ""}`}>
                   <div className="flex items-center justify-between text-xs">
-                    <span className={`font-semibold ${past ? "text-slate-400" : "text-slate-700"}`}>{mon}/{dateNum} ({WEEKDAY_LABELS[day.weekday]}){date === today ? " · 오늘" : ""}</span>
+                    <span className={`whitespace-nowrap font-semibold ${past ? "text-slate-400" : "text-slate-700"}`}>{mon}/{dateNum} ({WEEKDAY_LABELS[day.weekday]}){date === today ? " · 오늘" : ""}</span>
                     {!day.holiday && <select
                       aria-label={`${mon}월 ${dateNum}일 사무실 지원 인원`}
                       className="min-h-8 rounded border border-slate-200 bg-white px-1 text-xs"
@@ -279,12 +293,13 @@ export default function LunchDutyBoard({ month, prevMonth, nextMonth, roster, da
                       <span>휴일</span>
                     </div>
                   ) : day.full ? (
-                    <div className={`rounded py-3 text-center text-sm font-semibold ${past ? "bg-slate-200 text-slate-400" : "bg-amber-100 text-amber-900"}`}>매장 4명</div>
+                    <div className={`flex items-center justify-center gap-2 rounded py-3 text-sm font-semibold ${past ? "bg-slate-200 text-slate-400" : "bg-amber-100 text-amber-900"}`}><span>매장 4명</span>{addButton(date, past)}</div>
                   ) : (
                     <>
-                      {day.store.length > 0 && (
-                        <div className={`rounded border px-1.5 py-1 text-center text-[12px] ${past ? "border-slate-200 bg-slate-200 text-slate-400" : "border-sky-200 bg-sky-50 text-sky-900"}`}>
-                          <span className="font-semibold">매장 매니저</span> {[...day.store].sort((a, b) => a.localeCompare(b, "ko")).join(", ")}
+                      {storeOf(roster).length > 0 && (
+                        <div className={`flex items-center justify-center gap-2 rounded border px-1.5 py-1 text-[12px] ${past ? "border-slate-200 bg-slate-200 text-slate-400" : "border-sky-200 bg-sky-50 text-sky-900"}`}>
+                          <span><span className="font-semibold">매장 :</span> {[...day.store].sort((a, b) => a.localeCompare(b, "ko")).join(", ") || "-"}</span>
+                          {addButton(date, past)}
                         </div>
                       )}
                       {supportRow(day, past)}
@@ -292,6 +307,13 @@ export default function LunchDutyBoard({ month, prevMonth, nextMonth, roster, da
                   )}
 
                   {day.warnings.length > 0 && <p className="text-xs font-semibold text-red-600">{day.warnings.join(" · ")}</p>}
+
+                  {!day.holiday && (extras[date] ?? []).map((name) => (
+                    <div key={name} className="flex items-center justify-between rounded bg-emerald-50 px-1.5 py-1 text-xs text-emerald-800">
+                      <span>인원 추가 · {label(name)}</span>
+                      <button type="button" disabled={pending || past} onClick={() => exec(() => removeExtra(month, date, name, token))} className="ml-1 min-h-8 px-1 font-semibold underline">취소</button>
+                    </div>
+                  ))}
 
                   {dayLeaves.map((l) => (
                     <div key={l.id} className="flex items-center justify-between rounded bg-red-50 px-1.5 py-1 text-xs text-red-700">
@@ -344,6 +366,24 @@ export default function LunchDutyBoard({ month, prevMonth, nextMonth, roster, da
             pending={pending}
             onClose={() => setLeaveDraft(null)}
             onConfirm={(reason, names) => { const date = leaveDraft; setLeaveDraft(null); exec(() => addLeaves(month, date, names, reason, token)); }}
+          />
+        );
+      })()}
+
+      {extraDraft && (() => {
+        const target = dayByDate.get(extraDraft);
+        const weekday = target?.weekday ?? 0;
+        return (
+          <ExtraDialog
+            dateText={`${Number(extraDraft.slice(5, 7))}/${Number(extraDraft.slice(8))} (${WEEKDAY_LABELS[weekday]})`}
+            managers={storeSorted.map((m) => ({
+              name: m.name,
+              text: label(m.name),
+              status: target?.leaves.includes(m.name) ? "부재" : extras[extraDraft]?.includes(m.name) ? "추가됨" : worksOn(m, weekday) ? "근무" : null,
+            }))}
+            pending={pending}
+            onClose={() => setExtraDraft(null)}
+            onConfirm={(names) => { const date = extraDraft; setExtraDraft(null); exec(() => addExtras(month, date, names, token)); }}
           />
         );
       })()}

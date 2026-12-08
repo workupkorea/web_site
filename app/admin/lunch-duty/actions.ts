@@ -70,16 +70,47 @@ export async function removeLeave(month: string, id: string, token?: string): Pr
   }, "연차 취소", "연차를 취소했습니다. 배정이 원래 순서로 돌아왔습니다.", token);
 }
 
+/** 인원 부족 시 매니저 추가 투입 — 근무 요일이 아닌 매니저를 그 날만 매장에 등록한다(사무실 지원이 그만큼 줄어든다). */
+export async function addExtras(month: string, date: string, names: string[], token?: string): Promise<DutyResult> {
+  if (!inMonth(month, date) || !isWeekday(date)) return { ok: false, error: "평일 날짜를 선택해 주세요." };
+  if (!Array.isArray(names) || names.length === 0 || names.length > 30) return { ok: false, error: "매니저를 한 명 이상 선택해 주세요." };
+  const managers = new Set(storeOf(await getLunchRoster()).map((m) => m.name));
+  if (names.some((n) => !managers.has(n))) return { ok: false, error: "매장 매니저만 추가할 수 있습니다." };
+  return run(month, (d) => {
+    const onLeave = names.find((n) => d.leaves.some((l) => l.date === date && l.name === n));
+    if (onLeave) return `${onLeave}님은 ${date} 부재 등록이 있습니다. 먼저 취소해 주세요.`;
+    d.extras = d.extras ?? {};
+    d.extras[date] = [...new Set([...(d.extras[date] ?? []), ...names])];
+    delete d.slots[date]; // 인원이 바뀌므로 직접 지정한 지원 인원과 교환 칸은 자동 배정으로 되돌린다
+    delete d.overrides[date];
+    return null;
+  }, `인원 추가: ${names.join(", ")} ${date}`, `${names.join(", ")}님을 ${date} 추가 근무로 등록했습니다.`, token);
+}
+
+export async function removeExtra(month: string, date: string, name: string, token?: string): Promise<DutyResult> {
+  if (!inMonth(month, date) || typeof name !== "string" || name.length > 20) return bad;
+  return run(month, (d) => {
+    const list = d.extras?.[date] ?? [];
+    if (!list.includes(name)) return "이미 취소된 추가 근무입니다.";
+    d.extras![date] = list.filter((n) => n !== name);
+    if (d.extras![date].length === 0) delete d.extras![date];
+    delete d.slots[date];
+    delete d.overrides[date];
+    return null;
+  }, `인원 추가 취소: ${name} ${date}`, `${name}님의 추가 근무를 취소했습니다.`, token);
+}
+
 /** 날짜별 사무실 지원 인원(0=매장 4명 확정일). 자동값(매장 매니저 출근 수 기준)과 같으면 설정을 지운다. */
 export async function setSlots(month: string, date: string, count: number, token?: string): Promise<DutyResult> {
   if (!inMonth(month, date) || !isWeekday(date) || !Number.isInteger(count) || count < 0 || count > MAX_SUPPORT_SLOTS) return bad;
   const weekday = new Date(`${date}T00:00:00Z`).getUTCDay();
   const roster = await getLunchRoster();
-  const lowest = autoSupportCount(roster, weekday, new Set((await getLunchMonth(month)).data.leaves.filter((l) => l.date === date).map((l) => l.name)));
+  const { data: saved } = await getLunchMonth(month);
+  const lowest = autoSupportCount(roster, weekday, new Set(saved.leaves.filter((l) => l.date === date).map((l) => l.name)), saved.extras?.[date]);
   if (count > 0 && count < lowest) return { ok: false, error: `${date}은 매장 4명을 맞추려면 사무실 지원이 최소 ${lowest}명 필요합니다.` };
   return run(month, (d) => {
     const onLeave = new Set(d.leaves.filter((l) => l.date === date).map((l) => l.name));
-    if (count === autoSupportCount(roster, weekday, onLeave)) delete d.slots[date]; else d.slots[date] = count;
+    if (count === autoSupportCount(roster, weekday, onLeave, d.extras?.[date])) delete d.slots[date]; else d.slots[date] = count;
     delete d.overrides[date];
     return null;
   }, `지원 인원 변경: ${date} → ${count}명`, count === 0 ? `${date}을 '매장 4명' 확정일로 지정했습니다.` : `${date} 사무실 지원을 ${count}명으로 변경했습니다.`, token);

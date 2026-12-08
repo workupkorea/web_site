@@ -28,6 +28,7 @@ export default async function LunchDutyPage({ searchParams }: { searchParams: Pr
       nextMonth={addMonths(month, 1)}
       roster={roster}
       days={result.days}
+      extras={data.extras ?? {}}
       leaves={data.leaves}
       counts={result.counts}
       log={data.log.slice(-15).reverse()}
