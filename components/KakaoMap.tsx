@@ -410,7 +410,7 @@ export default function KakaoMap({ stores, showNameMarkers = false, featuredStor
                 style={{ position: "absolute", left: x, top: y, pointerEvents: "auto" }}
                 onClick={() => onStoreSelectRef.current?.(store)}
               >
-                <CardMarker name={store.name} selected={selectedStore?.id === store.id} isNew={isNewStore(store)} />
+                <CardMarker name={showNameMarkers ? store.name.replace(/^워크업s*/, "") : store.name} selected={selectedStore?.id === store.id} isNew={isNewStore(store)} />
               </div>
             ))
         )}

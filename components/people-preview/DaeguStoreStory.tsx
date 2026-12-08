@@ -16,7 +16,6 @@ const stories = [
   { spot: "옥천정밀기어", person: "권영옥", pin: 4, image: "gom00593", title: "오래 지켜온 일의 자리", copy: "낡은 기계와 익숙한 손길이 함께 있는 작업장. 북성로의 시간은 이곳에서 오늘도 천천히 흐른다." },
   { spot: "경우기계상사", person: "김욱동", pin: 1, image: "gom00788", title: "북성로에서 이어온 하루", copy: "가게를 채운 기계와 부품 사이에서 자신의 자리를 지켜온 사람. 그 일상의 모습이 북성로를 만든다." },
   { spot: "대량아이앤에스", person: "최우석", pin: 2, image: "gom00528", title: "손끝에 쌓인 시간", copy: "매일 같은 자리에서 도구를 다루고, 오늘의 일을 이어간다. 반복되는 하루 속에 자신만의 기술이 쌓인다." },
-  { spot: "북성로의 일하는 사람", person: "팜반낫", pin: null, image: "gom00939", title: "함께 일하는 거리", copy: "서로 다른 곳에서 온 사람들이 이 거리의 하루를 함께 만든다. 언어와 배경은 달라도, 일하는 순간의 진심은 닮아 있다." },
 ] as const;
 const storyPhotos = [
   ["선일포금", "gom00642", "gom00626", "gom00680"],
@@ -24,7 +23,6 @@ const storyPhotos = [
   ["옥천정밀기어", "gom00593", "gom00534", "gom00579"],
   ["경우기계상사", "gom00788", "gom00781", "gom00831"],
   ["대량아이엔에스", "gom00528", "gom00495", "gom00530"],
-  ["베트남", "gom00939", "gom00872", "gom00960"],
 ];
 const galleryPhotos = storyPhotos.flatMap((photos, storyIndex) => photos.map((photo, photoIndex) => ({ photo, storyIndex, photoIndex })));
 const storeScenes = [
@@ -54,7 +52,7 @@ export default function DaeguStoreStory({ storeRecords }: { storeRecords: Store[
   const sections = useRef(new Map<number, HTMLElement>());
   const currentStory = useRef<number | null>(null);
   const pinnedCity = useRef(false);
-  const center = city ? selectedStore ? { lat: selectedStore.lat, lng: selectedStore.lng, level: 5 } : { lat: 35.82, lng: mobile ? 128.655 : 128.59, level: mobile ? 10 : 9 } : { lat: alley.lat, lng: alley.lng, level: 4 };
+  const center = city ? selectedStore ? { lat: selectedStore.lat, lng: selectedStore.lng, level: 5 } : { lat: mobile ? 35.857 : 35.82, lng: mobile ? 128.584 : 128.59, level: mobile ? 10 : 9 } : { lat: alley.lat, lng: alley.lng, level: 4 };
   const galleryCurrent = galleryPhotos[galleryIndex];
   const selectedStoreScene = selectedStore && storeScenes.find(({ key }) => selectedStore.name.includes(key))?.image;
 
@@ -111,8 +109,8 @@ export default function DaeguStoreStory({ storeRecords }: { storeRecords: Store[
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
   return <div>
-    <div className="[--view-h:calc(100dvh-var(--wu-topbar-h,36px)-var(--wu-header-h,64px))] md:grid md:grid-cols-2 md:items-start" style={{ "--mobile-map-h": city ? "36dvh" : "29dvh" } as CSSProperties}>
-      <div className="relative z-20 h-[var(--mobile-map-h)] overflow-hidden bg-[#efebe2] [container-type:size] md:sticky md:top-[calc(var(--wu-topbar-h,36px)+var(--wu-header-h,64px))] md:col-start-1 md:row-start-1 md:h-[var(--view-h)]">
+    <div className="[--view-h:calc(100dvh-var(--wu-topbar-h,36px)-var(--wu-header-h,64px))] md:grid md:grid-cols-2 md:items-start" style={{ "--mobile-map-h": city ? "40dvh" : "29dvh" } as CSSProperties}>
+      <div className="sticky top-0 z-20 h-[var(--mobile-map-h)] overflow-hidden bg-[#efebe2] [container-type:size] md:sticky md:top-[calc(var(--wu-topbar-h,36px)+var(--wu-header-h,64px))] md:col-start-1 md:row-start-1 md:h-[var(--view-h)]">
         <div className="absolute inset-0"><KakaoMap stores={stores} showNameMarkers featuredStores={[alley]} center={center} selectedStore={selectedStore} onZoomChange={setCityZoom} onStoreSelect={(store) => { if (store.id === alley.id) { pinnedCity.current = false; setCity(false); setSelectedStore(null); window.scrollTo({ top: 0, behavior: "smooth" }); return; } pinnedCity.current = true; setCity(true); setSelectedStore(store); }} onClusterSelect={(group) => { if (group[0]) { pinnedCity.current = true; setCity(true); setSelectedStore(group[0]); } }} /></div>
         {!city && <div className="absolute inset-0 z-10 overflow-hidden bg-[#efebe2]">
           <div className="absolute left-1/2 top-[calc(50%+26px)] h-[max(100cqw,100cqh)] w-[max(100cqw,100cqh)] -translate-x-1/2 -translate-y-1/2 [container-type:size] md:top-1/2">
@@ -132,7 +130,7 @@ export default function DaeguStoreStory({ storeRecords }: { storeRecords: Store[
         {city && selectedStore && cityZoom < 8 && <div className="absolute bottom-2 left-2 z-10 w-[min(230px,calc(100%-1rem))] overflow-hidden border border-[#d2c9b9] bg-[#252823]/95 text-[#f5ead4] shadow-lg md:bottom-4 md:left-4 md:w-[min(340px,calc(100%-2rem))]">
           {selectedStoreScene && <div className="relative aspect-[16/10] w-full bg-[#171b19]"><Image src={`/people-preview/daegu-stores/${selectedStoreScene}`} alt={`${selectedStore.name} 3D 연출 이미지`} fill sizes="(max-width: 767px) 230px, 340px" className="object-cover" /></div>}
           <button type="button" onClick={() => setSelectedStore(null)} aria-label="매장 정보 닫기" className="absolute right-1 top-1 z-10 flex h-8 w-8 items-center justify-center text-[26px] font-light leading-none text-white drop-shadow-[0_1px_3px_#000] hover:opacity-70">×</button>
-          <div className="p-2 md:p-4"><p className="text-[10px] tracking-[0.2em] max-md:hidden text-[#dba275]">WORKUP DAEGU</p><p className="mt-1 text-sm font-bold md:mt-2">{selectedStore.name}</p><p className="mt-0.5 text-[11px] leading-snug md:mt-1 md:text-xs">{selectedStore.address}</p><a className="mt-1 inline-block border-b border-[#dba275] text-xs md:mt-3 md:pb-1" href={`https://map.naver.com/p/search/${encodeURIComponent(selectedStore.name)}`} target="_blank" rel="noopener noreferrer">네이버 지도에서 보기 ↗</a></div>
+          <div className="p-2 md:p-4"><p className="text-[10px] tracking-[0.2em] max-md:hidden text-[#dba275]">WORKUP DAEGU</p><p className="mt-1 text-sm font-bold md:mt-2">{selectedStore.name.replace(/^워크업s*/, "")}</p><p className="mt-0.5 text-[11px] leading-snug md:mt-1 md:text-xs">{selectedStore.address}</p><a className="mt-1 inline-block border-b border-[#dba275] text-xs md:mt-3 md:pb-1" href={`https://map.naver.com/p/search/${encodeURIComponent(selectedStore.name)}`} target="_blank" rel="noopener noreferrer">네이버 지도에서 보기 ↗</a></div>
         </div>}
         <button type="button" onClick={() => { pinnedCity.current = !city; setCity(!city); setSelectedStore(null); }} className="mobile-map-switch absolute left-2 top-2 z-20 min-h-[28px] border border-[#d4c3a3]/70 bg-[#252823]/90 px-2 py-1 text-[8px] font-bold tracking-[0.08em] text-[#f5ead4] transition-colors hover:bg-[#343a32] md:left-auto md:right-2 md:min-h-[32px] md:px-2.5 md:py-1.5 md:text-[9px]">{city ? "STREET PROJECT ↖" : "WORKUP IN DAEGU ↗"}</button>
       </div>
