@@ -3,8 +3,9 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { isAdmin } from "@/lib/admin-auth";
-import { MATE_STATUSES, parseRound, readMateField, type MateActionState } from "@/lib/mate";
-import { changeMateApplication, deleteMateApplications, recordMateLinkIssuance, storeMateRound } from "@/lib/mate-server";
+import { MATE_STATUSES, parseRound, readMateField, seoulDate, type MateActionState } from "@/lib/mate";
+import { changeMateApplication, deleteMateApplications, importSelectedMates, listMateRounds, recordMateLinkIssuance, storeMateRound } from "@/lib/mate-server";
+import { MATE_IMPORT_LIMIT, parseMateImport, type MateImportRow } from "@/lib/mate-import";
 
 const denied = { error: "관리자 로그인이 필요합니다." };
 const failed = { error: "저장하지 못했습니다. 잠시 후 다시 시도해 주세요." };
@@ -62,6 +63,26 @@ export async function updateMateApplication(_: MateActionState, form: FormData):
   revalidatePath("/admin/mate");
   return { success: "심사 상태를 저장했습니다." };
 }
+export async function importMates(round: number, rows: MateImportRow[]): Promise<MateActionState> {
+  if (!(await isAdmin())) return denied;
+  if (!parseRound(String(round)) || !Array.isArray(rows) || !rows.length || rows.length > MATE_IMPORT_LIMIT
+    || rows.some((row) => !row || typeof row !== "object")) {
+    return { error: `한 번에 1~${MATE_IMPORT_LIMIT}명까지 등록할 수 있습니다.` };
+  }
+  const { mates, errors } = parseMateImport(rows);
+  if (errors.length) return { error: errors[0] };
+
+  const cohort = (await listMateRounds(round, false)).data?.[0];
+  if (!cohort?.retain_through || cohort.retain_through < seoulDate()) {
+    return { error: "활동 종료일이 없거나 지난 기수입니다. 모집 설정의 활동 종료일을 확인해 주세요." };
+  }
+  const result = await importSelectedMates(round, cohort.retain_through, mates);
+  if (!result) return failed;
+  revalidatePath("/admin/mate");
+  const unchanged = mates.length - result.added - result.selected;
+  return { success: `신규 ${result.added}명 등록, 기존 지원자 ${result.selected}명 선정 처리, 이미 선정 ${unchanged}명` };
+}
+
 export async function removeMateApplications(round: number, ids: string[]): Promise<MateActionState> {
   if (!(await isAdmin())) return denied;
   if (!parseRound(String(round)) || !Array.isArray(ids) || !ids.length || ids.length > 25

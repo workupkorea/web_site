@@ -11,6 +11,7 @@ declare global {
 
 interface Props {
   stores: Store[];
+  featuredStores?: Store[];
   center: { lat: number; lng: number; level: number };
   selectedStore: Store | null;
   userCoords?: { lat: number; lng: number } | null;
@@ -194,7 +195,7 @@ function clusterByScreen(pts: XYStore[], gridSize: number): Cluster[] {
   return result;
 }
 
-export default function KakaoMap({ stores, center, selectedStore, userCoords, onStoreSelect, onClusterSelect }: Props) {
+export default function KakaoMap({ stores, featuredStores = [], center, selectedStore, userCoords, onStoreSelect, onClusterSelect }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const mapRef = useRef<any>(null);
@@ -208,6 +209,7 @@ export default function KakaoMap({ stores, center, selectedStore, userCoords, on
   useEffect(() => () => { mountedRef.current = false; }, []);
 
   const [positions, setPositions] = useState<XYStore[]>([]);
+  const [featuredPositions, setFeaturedPositions] = useState<XYStore[]>([]);
   const [zoom, setZoom] = useState(center.level);
   const [userScreenPos, setUserScreenPos] = useState<{ x: number; y: number } | null>(null);
 
@@ -223,6 +225,10 @@ export default function KakaoMap({ stores, center, selectedStore, userCoords, on
       return { store, x: pt.x, y: pt.y };
     });
     setPositions(pts);
+    setFeaturedPositions(featuredStores.map(store => {
+      const pt = proj.containerPointFromCoords(new window.kakao.maps.LatLng(store.lat, store.lng));
+      return { store, x: pt.x, y: pt.y };
+    }));
     setZoom(map.getLevel());
     // 현재 위치 마커
     const uc = userCoordsRef.current;
@@ -326,6 +332,20 @@ export default function KakaoMap({ stores, center, selectedStore, userCoords, on
 
       {/* 컬러 마커 레이어 — 흑백 효과 밖에 위치 */}
       <div className="absolute inset-0" style={{ zIndex: 10, pointerEvents: "none" }}>
+        {featuredPositions.filter(p => inBounds(p.x, p.y)).map(({ store, x, y }) => (
+          <div key={store.id} className="absolute" style={{ left: x, top: y }}>
+            <span aria-hidden className="pointer-events-none absolute left-0 top-0 h-24 w-24 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[#177C86]/60 bg-[#177C86]/15" />
+            <button
+              type="button"
+              aria-label={`일하는 사람은 멋있다 프로젝트: ${store.name}`}
+              onClick={() => onStoreSelectRef.current?.(store)}
+              className="absolute left-0 top-0 flex items-center gap-1 whitespace-nowrap rounded-full border-2 border-white bg-[#177C86] px-3 py-2 text-[11px] font-bold text-white shadow-lg"
+              style={{ pointerEvents: "auto", transform: "translate(-50%, calc(-100% - 36px))" }}
+            >
+              <span className="h-2 w-2 rounded-full bg-white" />일하는 사람은 멋있다 · 북성로
+            </button>
+          </div>
+        ))}
 
         {/* 현재 위치 마커 */}
         {userScreenPos && inBounds(userScreenPos.x, userScreenPos.y) && (

@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { createAdminClient } from "./supabase-server";
 import { MATE_REGION_PREFIXES, mateAddressRegion, mateRoundStatus, seoulDate, type MateApplication, type MateApplicationFilters, type MateRound } from "./mate";
 import { readMatePreview, writeMatePreview } from "./mate-preview-store";
+import type { MateImportMate } from "./mate-import";
 
 const ROUND_TABLE = "mate_rounds";
 const APPLICATION_TABLE = "mate_applications";
@@ -111,6 +112,43 @@ export async function storeMateApplication(application: NewApplication, resultCo
     if (consent.error) console.error("mate result consent not recorded", consent.error);
   }
   return data;
+}
+
+/**
+ * 관리자 엑셀 등록: 새 사람은 선정 상태로 추가하고, 같은 기수에 이미 있는 아이디는 정보를 덮어쓰지 않고 선정으로만 바꾼다.
+ * 본인이 직접 동의한 기록이 없으므로 result_consent_at은 남기지 않는다.
+ */
+export async function importSelectedMates(round: number, retainThrough: string, mates: MateImportMate[]) {
+  const records = mates.map((mate) => ({ ...mate, round, status: "selected" as const, retain_through: retainThrough }));
+  if (localMatePreview) {
+    const preview = readMatePreview();
+    let added = 0;
+    let selected = 0;
+    for (const record of records) {
+      const existing = preview.applications.find((item) => item.round === round && item.sns_id === record.sns_id);
+      if (!existing) {
+        preview.applications.push({ ...record, id: randomUUID(), submitted_at: new Date().toISOString(), result_consent_at: null });
+        added += 1;
+      } else if (existing.status !== "selected") {
+        existing.status = "selected";
+        existing.retain_through = retainThrough;
+        selected += 1;
+      }
+    }
+    writeMatePreview(preview);
+    return { added, selected };
+  }
+  const db = createAdminClient();
+  const inserted = await db.from(APPLICATION_TABLE)
+    .upsert(records, { onConflict: "round,sns_id", ignoreDuplicates: true }).select("sns_id");
+  if (inserted.error) return null;
+  const added = new Set(inserted.data.map((item) => item.sns_id));
+  const existing = records.map((record) => record.sns_id).filter((id) => !added.has(id));
+  if (!existing.length) return { added: added.size, selected: 0 };
+  const updated = await db.from(APPLICATION_TABLE).update({ status: "selected" })
+    .eq("round", round).in("sns_id", existing).neq("status", "selected").select("id");
+  if (updated.error) return null;
+  return { added: added.size, selected: updated.data.length };
 }
 
 export async function changeMateApplication(round: number, id: string, status: MateApplication["status"]) {

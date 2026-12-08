@@ -1,5 +1,16 @@
 // /people-preview 전용 샘플 데이터. 실제 반영(2단계) 때 관리자 저장본으로 대체한다.
 
+// 모형 간판 위에 얹는 글자. 위치·크기는 그림 대비 %, skew는 간판 기울기(도)
+export type SceneSign = {
+  text: string;
+  x: number;
+  y: number;
+  size: number;
+  skew: number;
+  color: string;
+  vertical?: boolean;
+};
+
 export type RegionWorker = {
   id: string;
   photo: string;
@@ -8,6 +19,8 @@ export type RegionWorker = {
   spot: string; // 촬영 위치 이름(지도 핀 설명)
   pin: { x: number; y: number }; // 지도 그림 위 위치(%)
   product?: { name: string; href: string };
+  scene?: string; // 가게 근접 모형(글자 없는 정사각). 있으면 지도 자리에 크게 보여준다
+  signs?: SceneSign[];
 };
 
 export type RegionEpisode = {
@@ -18,6 +31,7 @@ export type RegionEpisode = {
   intro: string;
   mapImage: string; // 글자 없는 정사각 일러스트 지도. 가장자리는 잘리므로 핀은 18~82% 안에 둔다
   workers: RegionWorker[];
+  zoom?: number; // 자동 이동 확대 배율
 };
 
 // 인스타 게시물·릴스 주소 → 공식 임베드 주소. 형식이 아니면 null.
@@ -63,18 +77,18 @@ const sample = (n: number, job: string, quote: string, spot: string, x: number, 
 
 export const REGION_EPISODES: RegionEpisode[] = [
   {
-    slug: "seongsu",
+    slug: "bukseongno",
     vol: 1,
-    area: "성수동",
-    title: "성수동에서 일하는 사람들",
-    intro: "공장과 공방, 새 가게가 한 골목에 있는 동네. 오늘도 손을 움직이는 사람들을 만났습니다.",
-    mapImage: "/people-preview/map-seongsu.svg",
+    area: "대구 북성로",
+    title: "북성로 공구골목에서 일하는 사람들",
+    intro: "오래된 목조 상가에 공구가 빼곡한 골목. 오늘도 손을 움직이는 사람들을 만났습니다.",
+    mapImage: "/people-preview/map-bukseongno-v2.webp",
     workers: [
-      sample(1, "수제화 장인", "발에 맞는 신발처럼, 몸에 맞는 옷이 오래갑니다.", "수제화 골목", 21, 34),
-      sample(2, "목공방 대표", "주머니 위치 하나가 하루의 동선을 바꿔요.", "공방 거리", 46, 52),
-      sample(3, "자동차 정비사", "무릎을 많이 꿇으니 신축성부터 봅니다.", "정비소 길", 78, 30),
-      sample(4, "인테리어 시공", "먼지 많은 현장일수록 잘 털리는 옷이 좋아요.", "연무장길", 67, 68),
-      sample(5, "카페 로스터", "앞치마 안쪽 옷도 편해야 오래 서 있죠.", "서울숲 입구", 18, 72),
+      sample(1, "공구상 대표", "주머니 위치 하나가 하루의 동선을 바꿔요.", "공구 상가", 24, 63),
+      sample(2, "철공 기술자", "불티가 튀는 자리라 원단부터 확인합니다.", "철공 작업장", 45, 50),
+      sample(3, "철물점 사장", "하루 종일 앉았다 일어나니 신축성부터 봅니다.", "철물 골목", 73, 30),
+      sample(4, "배관 자재상", "먼지 많은 일일수록 잘 털리는 옷이 좋아요.", "자재 골목", 33, 30),
+      sample(5, "배달 기사", "짐을 싣고 내리려면 어깨가 편해야 해요.", "큰길", 74, 71),
     ],
   },
   // 편 이동 확인용 샘플
@@ -92,6 +106,47 @@ export const REGION_EPISODES: RegionEpisode[] = [
     ],
   },
 ];
+
+// 아래 순서 = BUKSEONGNO_REAL.workers 순서
+const BUKSEONGNO_SCENES: { file: string; signs: SceneSign[] }[] = [
+  { file: "gyeongmun", signs: [{ text: "경문보링", x: 63.1, y: 40.6, size: 2.6, skew: -28, color: "#fff" }] },
+  { file: "gyeongwoo", signs: [{ text: "경우기계상사", x: 59.1, y: 22.9, size: 5.7, skew: 19.9, color: "#26262b" }] },
+  {
+    file: "daeryang-v2",
+    signs: [
+      { text: "대량아이앤에스", x: 44.1, y: 21.1, size: 7, skew: -14.8, color: "#d8574a" },
+      { text: "대량아이앤에스", x: 15.1, y: 66, size: 3.1, skew: -27, color: "#d8574a", vertical: true },
+      { text: "대량아이앤에스", x: 79.9, y: 49, size: 2.9, skew: 6, color: "#d8574a", vertical: true },
+    ],
+  },
+  {
+    file: "seonil-v2",
+    signs: [
+      { text: "선일포금", x: 65.6, y: 44.6, size: 5, skew: -9.1, color: "#1f2a5c" },
+      { text: "선일포금", x: 92.8, y: 45, size: 2.4, skew: 10, color: "#1f2a5c", vertical: true },
+    ],
+  },
+  { file: "okcheon", signs: [{ text: "옥천정밀기어", x: 50.7, y: 23.2, size: 5, skew: -21, color: "#1d63a8" }] },
+];
+
+// 북성로 실제 촬영지 시안(?v=real). 핀은 실제 좌표 기준이며 직업·멘트는 확정 전 임시값.
+// 성함·연락처는 공개 동의 전이라 넣지 않는다.
+export const BUKSEONGNO_REAL: RegionEpisode = {
+  ...REGION_EPISODES[0],
+  mapImage: "/people-preview/map-bukseongno-realistic.webp",
+  zoom: 2.4,
+  workers: [
+    sample(1, "보링 가공", "불티가 튀는 자리라 원단부터 확인합니다.", "경문보링", 16, 61),
+    sample(2, "기계 상사", "주머니 위치 하나가 하루의 동선을 바꿔요.", "경우기계상사", 36, 50),
+    sample(3, "산업 자재", "먼지 많은 일일수록 잘 털리는 옷이 좋아요.", "대량아이앤에스", 69, 40),
+    sample(4, "포금 소재", "하루 종일 앉았다 일어나니 신축성부터 봅니다.", "선일포금", 66, 32),
+    sample(5, "기어 제작", "팔을 들어도 당기지 않아야 해요.", "옥천정밀기어", 79, 37),
+  ].map((w, i) => ({
+    ...w,
+    scene: `/people-preview/shop-${BUKSEONGNO_SCENES[i].file}.webp`,
+    signs: BUKSEONGNO_SCENES[i].signs,
+  })),
+};
 
 // 최신 편이 앞에 오지 않아도 vol 기준으로 정렬해 쓴다.
 export const EPISODES_BY_VOL = [...REGION_EPISODES].sort((a, b) => a.vol - b.vol);
