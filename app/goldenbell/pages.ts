@@ -299,7 +299,7 @@ const renderDrawPanels = (event: string) => `
         <button type="button" data-tab="gold" aria-pressed="false">전체 대상 당첨기</button>
       </div>
       <p class="draw-message" data-role="message" role="status"></p>
-      <div class="draw-machines">${drawCard("coffee", "중복제외 주간 당첨기", "주차별 승인 응모 · 번호당 1표 · 이전 주 당첨 번호 제외")}${drawCard("gold", "전체 대상 당첨기", "전체 승인 응모 · 번호당 1표 · 번호당 1회 당첨")}
+      <div class="draw-machines">${drawCard("coffee", "중복제외 주간 당첨기", "주차별 응모(반려 제외) · 번호당 1표 · 이전 주 당첨 번호 제외")}${drawCard("gold", "전체 대상 당첨기", "전체 응모(반려 제외) · 번호당 1표 · 번호당 1회 당첨")}
       </div>
     </section>${drawDialog("excluded", "추첨 제외번호", `
       <form class="draw-exclude" data-role="exclude-form">

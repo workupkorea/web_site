@@ -106,6 +106,19 @@ function mountDraw(root) {
   function notice(card, text) {
     Object.assign(part('notice', card), {textContent: text, hidden: !text});
   }
+  const reviewLabels = {pending: '검수하기', approved: '승인', rejected: '반려'};
+  // 검수 화면(admin.js)으로 돌아가 당첨자 번호로 검색한다.
+  function openReview(phone) {
+    const search = document.querySelector('#search');
+    for (const id of ['#filter', '#store-filter', '#from', '#to']) {
+      const field = document.querySelector(id);
+      if (field) field.value = '';
+    }
+    showDraw(false);
+    search.value = phone;
+    search.dispatchEvent(new Event('input', {bubbles: true}));
+    search.focus();
+  }
   function renderCard(card) {
     const round = selectedRound(card);
     if (!round) {
@@ -121,7 +134,7 @@ function mountDraw(root) {
     );
     notice(card, [
       !round.open && '응모 기간이 끝난 다음 날부터 추첨할 수 있어요.',
-      round.pending && '검수 대기 건은 추첨에서 빠져요.',
+      round.pending && '검수 대기 건도 추첨해요. 당첨자를 검수해 주세요. 반려한 당첨자는 [취소]하면 다시 뽑아요. 엑셀에는 승인한 당첨자만 담겨요.',
     ].filter(Boolean).join(' '));
     const quota = part('quota', card);
     if (document.activeElement !== quota) quota.value = round.quota;
@@ -132,9 +145,10 @@ function mountDraw(root) {
     // 새로 뽑힌 사람(대체 당첨 포함)이 위에, 취소한 내역은 아래에 보인다.
     const winners = data.winners.filter(row => row.prize === round.prize && row.round === round.round)
       .reverse().sort((a, b) => Number(Boolean(a.canceled_at)) - Number(Boolean(b.canceled_at)));
-    part('winners', card).replaceChildren(table(['이름', '휴대폰 번호', '방문 매장', '관리'], winners.map(row => ({
+    part('winners', card).replaceChildren(table(['이름', '휴대폰 번호', '방문 매장', '검수', '관리'], winners.map(row => ({
       className: row.canceled_at ? 'canceled' : row.excluded ? 'flagged' : '',
       cells: [row.excluded ? row.name + ' (제외번호)' : row.name, phoneLabel(row.phone), row.store,
+        row.canceled_at ? '—' : button(reviewLabels[row.review], () => openReview(row.phone)),
         row.canceled_at ? '취소됨' : button('취소', () => {
           if (!confirm(`${row.name} ${phoneLabel(row.phone)} 당첨을 취소할까요?\n바로 다른 당첨자 1명을 다시 뽑아요. 취소한 번호는 같은 당첨기에서 다시 뽑지 않아요.`)) return;
           act(() => request('/cancel', {id: row.id}), ({replacement}) => replacement
@@ -189,7 +203,7 @@ function mountDraw(root) {
     part('run', card).addEventListener('click', () => {
       const round = selectedRound(card);
       const title = card.querySelector('h3').textContent;
-      const pending = round.pending ? `\n검수 대기 ${count(round.pending)}건은 빠집니다.` : '';
+      const pending = round.pending ? `\n검수 대기 ${count(round.pending)}건도 포함해요. 추첨 후 당첨자를 검수해 주세요.` : '';
       if (!confirm(`${title} ${round.label}: 최대 ${count(Math.min(round.remaining, round.candidates))}명을 추첨할까요?${pending}`)) return;
       act(() => request('', {prize: round.prize, round: round.round}),
         result => `${count(result.drawn)}명을 추첨했어요.` + (result.shortage ? ` 후보가 부족해 ${count(result.shortage)}명이 남았어요.` : ''));

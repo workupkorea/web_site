@@ -13,7 +13,7 @@ const KOREA_DAY = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Seoul" });
 const MISSING_SCHEMA = new Set(["42703", "42P01", "PGRST202", "PGRST204", "PGRST205"]);
 
 type Entry = { id: string; phone: string; name: string; store: string; status: string; created_at: string };
-export type Winner = { id: string; prize: string; round: number; phone: string; name: string; store: string; drawn_at: string; canceled_at: string | null };
+export type Winner = { entry_id: string; id: string; prize: string; round: number; phone: string; name: string; store: string; drawn_at: string; canceled_at: string | null };
 type Excluded = { phone: string; memo: string; created_at: string };
 
 /** 화면에 그대로 보여줄 수 있는 오류 */
@@ -45,7 +45,7 @@ async function loadState(eventId: string) {
   const sb = createAdminClient();
   // 당첨기 테이블을 먼저 읽어, SQL 실행 전이면 바로 안내한다.
   const winners = await fetchAll<Winner>((a, b) => sb.from(WINNERS)
-    .select("id,prize,round,phone,name,store,drawn_at,canceled_at").eq("event_id", eventId).order("drawn_at").order("id").range(a, b));
+    .select("id,entry_id,prize,round,phone,name,store,drawn_at,canceled_at").eq("event_id", eventId).order("drawn_at").order("id").range(a, b));
   const excluded = await fetchAll<Excluded>((a, b) => sb.from(EXCLUDED)
     .select("phone,memo,created_at").eq("event_id", eventId).order("created_at", { ascending: false }).order("phone").range(a, b));
   const entries = await fetchAll<Entry>((a, b) => sb.from(ENTRIES)
@@ -61,13 +61,14 @@ function roundStatus(round: DrawRound, { winners, excluded, entries }: State, no
     const day = KOREA_DAY.format(new Date(entry.created_at));
     return day >= round.from && day <= round.to;
   });
-  const approved = inRound.filter((entry) => entry.status === "approved");
+  // 추첨 후 당첨자만 검수하므로 검수 대기도 후보다. 반려는 loadState 에서 이미 빠진다.
+  const eligible = inRound;
   const blocked = blockedPhones(round.prize, winners, excluded);
   const drawn = winners.filter((row) => row.prize === round.prize && row.round === round.round && !row.canceled_at).length;
   return {
-    approved, blocked, drawn,
+    eligible, blocked, drawn,
     remaining: Math.max(0, round.quota - drawn),
-    candidates: new Set(approved.filter((entry) => !blocked.has(entry.phone)).map((entry) => entry.phone)).size,
+    candidates: new Set(eligible.filter((entry) => !blocked.has(entry.phone)).map((entry) => entry.phone)).size,
     pending: inRound.filter((entry) => entry.status === "pending").length,
     open: test || KOREA_DAY.format(now) > round.to, // 응모 기간이 끝난 다음 날부터 추첨
   };
@@ -76,12 +77,14 @@ function roundStatus(round: DrawRound, { winners, excluded, entries }: State, no
 export async function drawOverview(event: PromotionEvent, now = new Date()) {
   const state = await loadState(event.id);
   const excluded = new Set(state.excluded.map((row) => row.phone));
+  // 반려 응모는 state.entries 에 없으므로, 찾지 못하면 반려(또는 삭제)다.
+  const reviews = new Map(state.entries.map((entry) => [entry.id, entry.status]));
   return {
     rounds: eventRounds(event).map((round) => {
       const { drawn, remaining, candidates, pending, open } = roundStatus(round, state, now, event.test);
       return { ...round, drawn, remaining, candidates, pending, open };
     }),
-    winners: state.winners.map((row) => ({ ...row, excluded: !row.canceled_at && excluded.has(row.phone) })),
+    winners: state.winners.map((row) => ({ ...row, review: reviews.get(row.entry_id) ?? "rejected", excluded: !row.canceled_at && excluded.has(row.phone) })),
     excluded: state.excluded,
   };
 }
@@ -101,7 +104,7 @@ export async function setQuota(event: PromotionEvent, prize: DrawRound["prize"],
 
 /** 회차의 빈자리 중 최대 count 명을 뽑아 저장한다. 후보가 없으면 빈 배열. */
 async function drawInto(event: PromotionEvent, round: DrawRound, status: ReturnType<typeof roundStatus>, count: number) {
-  const picked = pickWinners(status.approved, { count, blocked: status.blocked, weighted: round.prize === "gold" });
+  const picked = pickWinners(status.eligible, { count, blocked: status.blocked, weighted: round.prize === "gold" });
   if (!picked.length) return picked;
   const { error } = await createAdminClient().rpc("goldenbell_save_winners", {
     p_event: event.id, p_prize: round.prize, p_round: round.round, p_quota: round.quota,
@@ -116,7 +119,7 @@ export async function runDraw(event: PromotionEvent, round: DrawRound, now = new
   if (!status.open) throw new DrawError("응모 기간이 끝난 다음 날부터 추첨할 수 있어요.");
   if (!status.remaining) throw new DrawError("이미 정원을 모두 추첨했어요.");
   const picked = await drawInto(event, round, status, status.remaining);
-  if (!picked.length) throw new DrawError("추첨할 수 있는 승인 응모가 없어요.");
+  if (!picked.length) throw new DrawError("추첨할 수 있는 응모가 없어요.");
   return { drawn: picked.length, shortage: status.remaining - picked.length };
 }
 
@@ -163,12 +166,12 @@ export async function removeExcluded(eventId: string, phone: string) {
   check(error);
 }
 
-/** 엑셀용: 취소하지 않은 당첨자 */
+/** 엑셀용: 취소하지 않았고 검수에서 승인한 당첨자 */
 export async function winnerSheetRows(event: PromotionEvent, round: DrawRound) {
   const { winners } = await drawOverview(event);
   return [
     ["이름", "휴대폰번호", "방문 매장", "추첨일시", "제외번호 여부"],
-    ...winners.filter((row) => row.prize === round.prize && row.round === round.round && !row.canceled_at).map((row) => [
+    ...winners.filter((row) => row.prize === round.prize && row.round === round.round && !row.canceled_at && row.review === "approved").map((row) => [
       row.name, row.phone, row.store,
       new Date(row.drawn_at).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", hour12: false }),
       row.excluded ? "제외번호 등록됨" : "",
@@ -180,7 +183,7 @@ export async function winnerSheetRows(event: PromotionEvent, round: DrawRound) {
 export async function eventResults(event: PromotionEvent) {
   const sb = createAdminClient();
   const winners = await fetchAll<Winner>((a, b) => sb.from(WINNERS)
-    .select("id,prize,round,phone,name,store,drawn_at,canceled_at").eq("event_id", event.id).is("canceled_at", null)
+    .select("id,entry_id,prize,round,phone,name,store,drawn_at,canceled_at").eq("event_id", event.id).is("canceled_at", null)
     .order("prize").order("round").order("id").range(a, b));
   const entries = await fetchAll<Entry>((a, b) => sb.from(ENTRIES)
     .select("id,phone,name,store,status,created_at").eq("event_id", event.id).order("id").range(a, b));
