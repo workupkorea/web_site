@@ -134,7 +134,6 @@ function mountDraw(root) {
     );
     notice(card, [
       !round.open && '응모 기간이 끝난 다음 날부터 추첨할 수 있어요.',
-      round.pending && '검수 대기 건도 추첨해요. 당첨자를 검수해 주세요. 반려한 당첨자는 [취소]하면 다시 뽑아요. 엑셀에는 승인한 당첨자만 담겨요.',
     ].filter(Boolean).join(' '));
     const quota = part('quota', card);
     if (document.activeElement !== quota) quota.value = round.quota;

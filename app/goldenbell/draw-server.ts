@@ -166,14 +166,16 @@ export async function removeExcluded(eventId: string, phone: string) {
   check(error);
 }
 
-/** 엑셀용: 취소하지 않았고 검수에서 승인한 당첨자 */
+/** 엑셀용: 취소하지 않은 당첨자. 발송 전에 가려낼 수 있게 검수 상태를 함께 담는다. */
+const REVIEW_LABELS: Record<string, string> = { pending: "검수 대기", approved: "승인", rejected: "반려" };
 export async function winnerSheetRows(event: PromotionEvent, round: DrawRound) {
   const { winners } = await drawOverview(event);
   return [
-    ["이름", "휴대폰번호", "방문 매장", "추첨일시", "제외번호 여부"],
-    ...winners.filter((row) => row.prize === round.prize && row.round === round.round && !row.canceled_at && row.review === "approved").map((row) => [
+    ["이름", "휴대폰번호", "방문 매장", "추첨일시", "검수 상태", "제외번호 여부"],
+    ...winners.filter((row) => row.prize === round.prize && row.round === round.round && !row.canceled_at).map((row) => [
       row.name, row.phone, row.store,
       new Date(row.drawn_at).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", hour12: false }),
+      REVIEW_LABELS[row.review],
       row.excluded ? "제외번호 등록됨" : "",
     ]),
   ];
