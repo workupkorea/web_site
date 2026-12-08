@@ -11,12 +11,14 @@ declare global {
 
 interface Props {
   stores: Store[];
+  showNameMarkers?: boolean;
   featuredStores?: Store[];
   center: { lat: number; lng: number; level: number };
   selectedStore: Store | null;
   userCoords?: { lat: number; lng: number } | null;
   onStoreSelect?: (store: Store) => void;
   onClusterSelect?: (stores: Store[]) => void;
+  onZoomChange?: (level: number) => void;
 }
 
 // ── 신규오픈 뱃지 (등록 후 2개월, 기준은 isNewStore) ─────────────────────────
@@ -195,8 +197,10 @@ function clusterByScreen(pts: XYStore[], gridSize: number): Cluster[] {
   return result;
 }
 
-export default function KakaoMap({ stores, featuredStores = [], center, selectedStore, userCoords, onStoreSelect, onClusterSelect }: Props) {
+export default function KakaoMap({ stores, showNameMarkers = false, featuredStores = [], center, selectedStore, userCoords, onStoreSelect, onClusterSelect, onZoomChange }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const centerRef = useRef(center);
+  centerRef.current = center;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const mapRef = useRef<any>(null);
   const initializedRef = useRef(false);
@@ -206,7 +210,12 @@ export default function KakaoMap({ stores, featuredStores = [], center, selected
   useEffect(() => { onStoreSelectRef.current = onStoreSelect; }, [onStoreSelect]);
   const onClusterSelectRef = useRef(onClusterSelect);
   useEffect(() => { onClusterSelectRef.current = onClusterSelect; }, [onClusterSelect]);
-  useEffect(() => () => { mountedRef.current = false; }, []);
+  const onZoomChangeRef = useRef(onZoomChange);
+  useEffect(() => { onZoomChangeRef.current = onZoomChange; }, [onZoomChange]);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
 
   const [positions, setPositions] = useState<XYStore[]>([]);
   const [featuredPositions, setFeaturedPositions] = useState<XYStore[]>([]);
@@ -229,7 +238,9 @@ export default function KakaoMap({ stores, featuredStores = [], center, selected
       const pt = proj.containerPointFromCoords(new window.kakao.maps.LatLng(store.lat, store.lng));
       return { store, x: pt.x, y: pt.y };
     }));
-    setZoom(map.getLevel());
+    const level = map.getLevel();
+    setZoom(level);
+    onZoomChangeRef.current?.(level);
     // 현재 위치 마커
     const uc = userCoordsRef.current;
     if (uc) {
@@ -252,11 +263,12 @@ export default function KakaoMap({ stores, featuredStores = [], center, selected
 
     let resizeObs: ResizeObserver | null = null;
     const init = () => {
-      if (!containerRef.current) return;
+      if (!mountedRef.current || initializedRef.current || !containerRef.current) return;
       window.kakao.maps.load(() => {
+        if (!mountedRef.current || initializedRef.current || !containerRef.current) return;
         const map = new window.kakao.maps.Map(containerRef.current!, {
-          center: new window.kakao.maps.LatLng(center.lat, center.lng),
-          level: center.level,
+          center: new window.kakao.maps.LatLng(centerRef.current.lat, centerRef.current.lng),
+          level: centerRef.current.level,
         });
         mapRef.current = map;
         initializedRef.current = true;
@@ -314,7 +326,7 @@ export default function KakaoMap({ stores, featuredStores = [], center, selected
     x > -pad && x < w + pad && y > -pad && y < h + pad;
 
   // 줌 레벨별 마커 계산
-  const clusters = zoom >= 10 ? clusterByScreen(positions, 65) : null;
+  const clusters = !showNameMarkers && zoom >= 10 ? clusterByScreen(positions, 65) : null;
 
   return (
     // isolation: isolate → mix-blend-mode가 이 영역 안에서만 적용됨
@@ -334,16 +346,13 @@ export default function KakaoMap({ stores, featuredStores = [], center, selected
       <div className="absolute inset-0" style={{ zIndex: 10, pointerEvents: "none" }}>
         {featuredPositions.filter(p => inBounds(p.x, p.y)).map(({ store, x, y }) => (
           <div key={store.id} className="absolute" style={{ left: x, top: y }}>
-            <span aria-hidden className="pointer-events-none absolute left-0 top-0 h-24 w-24 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[#177C86]/60 bg-[#177C86]/15" />
             <button
               type="button"
-              aria-label={`일하는 사람은 멋있다 프로젝트: ${store.name}`}
+              aria-label={`${store.name} 전체 영역 보기`}
               onClick={() => onStoreSelectRef.current?.(store)}
-              className="absolute left-0 top-0 flex items-center gap-1 whitespace-nowrap rounded-full border-2 border-white bg-[#177C86] px-3 py-2 text-[11px] font-bold text-white shadow-lg"
-              style={{ pointerEvents: "auto", transform: "translate(-50%, calc(-100% - 36px))" }}
-            >
-              <span className="h-2 w-2 rounded-full bg-white" />일하는 사람은 멋있다 · 북성로
-            </button>
+              className="absolute left-0 top-0 h-[112px] w-[176px] -translate-x-1/2 -translate-y-1/2 rounded-[50%] border-2 border-[#177C86]/70 bg-[#177C86]/15 shadow-[0_0_0_1px_#fff9,inset_0_0_28px_#177C8633] transition-colors hover:bg-[#177C86]/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#177C86]"
+              style={{ pointerEvents: "auto" }}
+            />
           </div>
         ))}
 
@@ -378,7 +387,7 @@ export default function KakaoMap({ stores, featuredStores = [], center, selected
                 <ClusterMarker count={c.stores.length} />
               </div>
             ))
-        ) : zoom === 9 ? (
+        ) : zoom === 9 && !showNameMarkers ? (
           // W 핀 마커
           positions
             .filter(p => inBounds(p.x, p.y))

@@ -4,7 +4,6 @@ import HomeBrandLogos from "@/components/HomeBrandLogos";
 import HomeNewArrivals from "@/components/HomeNewArrivals";
 import HomeCategoryGrid from "@/components/HomeCategoryGrid";
 import HomeEditorial from "@/components/HomeEditorial";
-import HomePeopleTeaser from "@/components/HomePeopleTeaser";
 import HomeInstagramFeed from "@/components/HomeInstagramFeed";
 import HomeYoutubeLongform from "@/components/HomeYoutubeLongform";
 import StoreSearchBar from "@/components/StoreSearchBar";
@@ -27,7 +26,7 @@ const SECTION_RENDERERS: Record<HomeSectionKey, (ctx: RenderCtx) => ReactNode> =
   newArrivals: () => <HomeNewArrivals />,
   category: () => <HomeCategoryGrid />,
   editorial: ({ editorialFilter }) => <HomeEditorial editorialFilter={editorialFilter} />,
-  people: () => <HomePeopleTeaser />,
+  people: () => null, // 메이트 인터뷰 숨김(티저 컴포넌트는 HomePeopleTeaser)
   youtube: () => <HomeYoutubeLongform />,
   instagram: () => <HomeInstagramFeed />,
 };

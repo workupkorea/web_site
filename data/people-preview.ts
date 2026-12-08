@@ -130,10 +130,10 @@ const BUKSEONGNO_SCENES: { file: string; signs: SceneSign[] }[] = [
 ];
 
 // 북성로 실제 촬영지 시안(?v=real). 핀은 실제 좌표 기준이며 직업·멘트는 확정 전 임시값.
-// 성함·연락처는 공개 동의 전이라 넣지 않는다.
+// 연락처는 넣지 않는다.
 export const BUKSEONGNO_REAL: RegionEpisode = {
   ...REGION_EPISODES[0],
-  mapImage: "/people-preview/map-bukseongno-realistic.webp",
+  mapImage: "/people-preview/map-bukseongno-aerial-v2.webp",
   zoom: 2.4,
   workers: [
     sample(1, "보링 가공", "불티가 튀는 자리라 원단부터 확인합니다.", "경문보링", 16, 61),
