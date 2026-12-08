@@ -212,7 +212,7 @@ export type WjumunItem = {
   imageUrl: string;
   adminUrl: string; // wjumun 관리자 수정 화면
 };
-export type WjumunItemResult = { items: WjumunItem[]; searchUrl: string };
+export type WjumunItemResult = { items: WjumunItem[]; searchUrl: string; maker?: string };
 
 const decodeAttr = (s: string) => decodeEntities(s).trim();
 const num = (s: string | undefined) => Number((s ?? "").replace(/[^0-9.-]/g, "")) || 0;
@@ -245,7 +245,7 @@ export function parseWjumunItems(html: string): WjumunItem[] {
   return items;
 }
 
-export async function searchWjumunItems(sb: SupabaseClient, code: string, field: "it_tag_code" | "it_name" = "it_tag_code"): Promise<WjumunItemResult> {
+export async function searchWjumunItems(sb: SupabaseClient, code: string, field: "it_tag_code" | "it_name" = "it_tag_code", withMaker = false): Promise<WjumunItemResult> {
   const query = `ius=&fmDt=&toDt=&search_field1=${field}&search_word1=${encodeURIComponent(code)}`;
   const searchUrl = `${BASE_URL}/admin/shop/item_list.php?${query}`;
   const cookie = await loginCookie(sb);
@@ -255,7 +255,15 @@ export async function searchWjumunItems(sb: SupabaseClient, code: string, field:
   if (!/item_list\.php/.test(html) || /name=["']?a_passwd/.test(html)) {
     throw new Error("wjumun 로그인에 실패했습니다. 저장된 아이디/비밀번호를 확인해 주세요.");
   }
-  return { items: parseWjumunItems(html), searchUrl };
+  const items = parseWjumunItems(html);
+  // 제조사명([사입] 표시 여부)은 목록에 없어, 요청할 때만 첫 상품의 수정 화면을 한 번 더 읽는다.
+  let maker: string | undefined;
+  if (withMaker && items[0]?.adminUrl) {
+    const form = await timedFetch(items[0].adminUrl, { method: "GET", headers: { Cookie: cookie } }).then((r) => r.text()).catch(() => "");
+    const label = form.match(/name="it_manufacturer"[^>]*>\s*<span>\(([\s\S]*?)\)<\/span>/)?.[1];
+    maker = label ? decodeEntities(label).trim() : undefined;
+  }
+  return { items, searchUrl, maker };
 }
 
 export async function fetchWjumunRows(sb: SupabaseClient): Promise<WjumunRow[]> {

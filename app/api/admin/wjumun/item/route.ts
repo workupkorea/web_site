@@ -19,7 +19,7 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: "품번 형식이 올바르지 않습니다." }, { status: 400 });
   }
   try {
-    return NextResponse.json(await searchWjumunItems(createAdminClient(), name || code, name ? "it_name" : "it_tag_code"));
+    return NextResponse.json(await searchWjumunItems(createAdminClient(), name || code, name ? "it_name" : "it_tag_code", params.get("maker") === "1"));
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : "조회에 실패했습니다." }, { status: 500 });
   }

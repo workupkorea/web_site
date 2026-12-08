@@ -13,6 +13,7 @@ import { useIsPastClose } from "@/lib/hooks/useIsPastClose";
 import { getShipName } from "@/data/store-ship-names";
 import { todayKST } from "@/lib/store-changes";
 import NoticeDateField from "./_components/NoticeDateField";
+import ShareExcelModal from "./_components/ShareExcelModal";
 
 const DEFAULT_CLOSE_TIME = "14:00";
 const noticeColumns = "lg:grid-cols-[minmax(0,7fr)_minmax(0,3fr)] lg:gap-5";
@@ -305,13 +306,11 @@ export default function NoticesPreviewPage() {
 
   // 마감 패스 현황 — 일자 선택 후 그날 공지 전체(여러 상품 포함)의 패스 현황을 엑셀로 한 번에 다운로드
   const uniqueDates = [...new Set(displayedNotices.map((n) => n.notice_date))].sort().reverse();
-  const [excelDate, setExcelDate] = useState("");
+  const [pickedDate, setExcelDate] = useState("");
   const [excelDownloading, setExcelDownloading] = useState(false);
-
-  useEffect(() => {
-    if (!excelDate && uniqueDates.length > 0) setExcelDate(uniqueDates.find((d) => d <= todayKst()) ?? uniqueDates[0]);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [notices]);
+  const [shareOpen, setShareOpen] = useState(false);
+  // 고른 날짜가 지금 조회 기간에 없으면, 조회 결과 중 가장 최근 날짜를 쓴다.
+  const excelDate = uniqueDates.includes(pickedDate) ? pickedDate : uniqueDates.find((d) => d <= todayKst()) ?? uniqueDates[0] ?? "";
 
   const downloadDateExcel = async () => {
     if (!excelDate) return;
@@ -541,6 +540,24 @@ export default function NoticesPreviewPage() {
                       >
                         {excelDownloading ? "다운로드 중..." : "선택 일자 엑셀 다운"}
                       </button>
+                      <button
+                        type="button"
+                        onClick={() => setShareOpen(true)}
+                        disabled={!excelDate || uniqueDates.length === 0}
+                        className="col-span-2 h-11 border border-[var(--admin-line)] bg-white text-[13px] font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50 lg:h-9"
+                      >
+                        공유용 엑셀 만들기
+                      </button>
+                      {shareOpen && (
+                        <ShareExcelModal
+                          date={excelDate}
+                          notices={notices
+                            .filter((n) => n.notice_date === excelDate)
+                            .reverse()
+                            .map((n) => ({ id: n.id, name: noticeName(n), storeCount: Math.max(0, (n.store_total ?? 0) - (n.pass_count ?? 0)) }))}
+                          onClose={() => setShareOpen(false)}
+                        />
+                      )}
                     </div>
                   </div>
                   {displayedNotices.length === 0 && (
