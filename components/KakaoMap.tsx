@@ -12,6 +12,8 @@ declare global {
 interface Props {
   stores: Store[];
   showNameMarkers?: boolean;
+  /** 좁은 지도용: 매장명에 key가 포함되면 좌표에서 (x, y)px 떨어진 짧은 라벨을 선으로 잇는다. */
+  callouts?: { key: string; label: string; x: number; y: number }[];
   featuredStores?: Store[];
   center: { lat: number; lng: number; level: number };
   selectedStore: Store | null;
@@ -197,7 +199,7 @@ function clusterByScreen(pts: XYStore[], gridSize: number): Cluster[] {
   return result;
 }
 
-export default function KakaoMap({ stores, showNameMarkers = false, featuredStores = [], center, selectedStore, userCoords, onStoreSelect, onClusterSelect, onZoomChange }: Props) {
+export default function KakaoMap({ stores, showNameMarkers = false, callouts, featuredStores = [], center, selectedStore, userCoords, onStoreSelect, onClusterSelect, onZoomChange }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const centerRef = useRef(center);
   centerRef.current = center;
@@ -404,7 +406,28 @@ export default function KakaoMap({ stores, showNameMarkers = false, featuredStor
           // 매장명 카드 마커
           positions
             .filter(p => inBounds(p.x, p.y))
-            .map(({ store, x, y }) => (
+            .map(({ store, x, y }) => {
+              const found = callouts?.find((c) => store.name.includes(c.key));
+              const selected = selectedStore?.id === store.id;
+              // 선택된 지점은 확대 화면이므로 좌표 바로 위에 붙인다.
+              const callout = found && selected ? { ...found, x: 0, y: -10 } : found;
+              if (callout) return (
+                <div key={store.id} style={{ position: "absolute", left: x, top: y }}>
+                  <svg aria-hidden className="absolute left-0 top-0 overflow-visible" width="1" height="1">
+                    <path d={`M 0 0 L ${callout.x} ${callout.y - 9}`} stroke="#252823" strokeWidth="1.5" />
+                    <circle r="3.5" fill="#E5541B" stroke="#fff" strokeWidth="1.5" />
+                  </svg>
+                  <button
+                    type="button"
+                    onClick={() => onStoreSelectRef.current?.(store)}
+                    className={`absolute whitespace-nowrap ${selected ? "bg-[#E5541B]" : "bg-[#252823]"} px-1.5 py-1 text-[9px] font-bold leading-none text-white shadow-md before:absolute before:-inset-x-1 before:-inset-y-2`}
+                    style={{ left: callout.x, top: callout.y, transform: "translate(-50%, -100%)", pointerEvents: "auto" }}
+                  >
+                    {callout.label}
+                  </button>
+                </div>
+              );
+              return (
               <div
                 key={store.id}
                 style={{ position: "absolute", left: x, top: y, pointerEvents: "auto" }}
@@ -412,7 +435,8 @@ export default function KakaoMap({ stores, showNameMarkers = false, featuredStor
               >
                 <CardMarker name={showNameMarkers ? store.name.replace(/^워크업s*/, "") : store.name} selected={selectedStore?.id === store.id} isNew={isNewStore(store)} />
               </div>
-            ))
+              );
+            })
         )}
       </div>
     </div>
