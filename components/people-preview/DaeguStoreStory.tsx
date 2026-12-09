@@ -28,12 +28,12 @@ const allStoryPhotos = [
 const landscapePhotos = new Set(["gom00642", "gom00593", "gom00788", "gom00528"]);
 // 모바일 대구 지도: 지점이 몰려 있어 라벨을 좌표에서 떨어뜨려 배치한다.
 const mobileStoreCallouts = [
-  { key: "세븐밸리", label: "세븐밸리점", x: -35, y: -14 },
-  { key: "팔공산", label: "팔공산점", x: 45, y: -18 },
-  { key: "금호강", label: "금호강점", x: -65, y: 2 },
-  { key: "반야월", label: "반야월점", x: 50, y: 4 },
-  { key: "모다아울렛 대구", label: "모다아울렛점", x: -70, y: 16 },
-  { key: "현풍", label: "현풍점", x: 52, y: 8 },
+  { key: "세븐밸리", label: "대구세븐밸리점", x: -35, y: -14 },
+  { key: "팔공산", label: "대구팔공산점", x: 45, y: -18 },
+  { key: "금호강", label: "대구금호강점", x: -65, y: 2 },
+  { key: "반야월", label: "대구반야월점", x: 50, y: 4 },
+  { key: "모다아울렛 대구", label: "모다아울렛 대구점", x: -70, y: 16 },
+  { key: "현풍", label: "대구현풍점", x: 52, y: 8 },
 ];
 const storeScenes = [
   { key: "세븐밸리", image: "scene-seven-valley-v4.webp" },
