@@ -19,19 +19,29 @@ export type LunchRole = "staff" | "store";
 
 // 저장된 옛 값("manager"/"office")은 모두 사무실 직원으로 취급한다.
 export type LunchAbsence = { id: string; from: string; to: string; reason?: string }; // 배정 제외 기간(양 끝 날짜 포함)
-export type LunchMember = { name: string; title?: string; role?: LunchRole | "manager" | "office"; junior?: boolean; workdays?: number[]; absences?: LunchAbsence[] }; // junior = 1년 미만, workdays = 매장 매니저 근무 요일(1=월~5=금, 없으면 매일)
+export type LunchMember = { name: string; title?: string; role?: LunchRole | "manager" | "office"; junior?: boolean; joinedAt?: string; workdays?: number[]; absences?: LunchAbsence[] }; // junior = 1년 미만, workdays = 매장 매니저 근무 요일(1=월~5=금, 없으면 매일)
 
 export const isStoreManager = (m: LunchMember) => m.role === "store";
 /** 매장 매니저가 그 요일에 근무하는지(근무 요일 미설정이면 평일 매일). */
 export const worksOn = (m: LunchMember, weekday: number) => !m.workdays || m.workdays.includes(weekday);
 /** 사무실 직원이 그 날짜에 배정 제외 기간인지. */
 export const isExcluded = (m: LunchMember | undefined, date: string) => !!m?.absences?.some((a) => a.from <= date && date <= a.to);
+/** 이 달 배정 대상 직원 — 명단 추가 뒤 배정 버튼을 누르기 전에는 새 직원을 넣지 않는다(기존 배정 유지). */
+export const poolOf = (roster: LunchMember[], data: LunchMonthData) =>
+  roster.filter((m) => !isStoreManager(m) && (!m.joinedAt || (!!data.assignedAt && data.assignedAt >= m.joinedAt)));
+/** 명단에 추가됐지만 이 달 배정에 아직 반영되지 않은 사무실 직원(today를 주면 배제 기간이 남아 있는 직원은 뺀다). */
+export const pendingNewMembers = (roster: LunchMember[], data: LunchMonthData, today?: string) => {
+  const inPool = new Set(poolOf(roster, data).map((m) => m.name));
+  return roster.filter((m) => !isStoreManager(m) && !inPool.has(m.name) && !data.included?.includes(m.name) && !(today && m.absences?.some((a) => a.to >= today))).map((m) => m.name);
+};
 export const storeOf = (roster: LunchMember[]) => roster.filter(isStoreManager);
 export const staffOf = (roster: LunchMember[]) => roster.filter((m) => !isStoreManager(m));
 
 export type LunchLeave = { id: string; date: string; name: string; reason?: string };
 
 export type LunchMonthData = {
+  included?: string[]; // '새 인원 배정'으로 기존 배정에 끼워 넣은 직원(교환 기록으로 반영)
+  assignedAt?: string; // 마지막으로 '랜덤 배정'/'배정 초기화'를 누른 시각(ISO) — 이 시각 이후 추가된 직원은 다시 배정하기 전까지 제외
   seed?: number; // 랜덤 배정 시드(없으면 월 기준 고정값)
   slots: Record<string, number>; // 날짜별 지원 인원(기본값 덮어쓰기)
   leaves: LunchLeave[];
@@ -156,10 +166,11 @@ function seededRandom(seed: number): () => number {
  * 각 지원 칸마다 "이 달 근무 횟수가 가장 적은 사람"을 고르고, 동률이면 어제 근무하지 않은 사람 → 랜덤 순으로 뽑는다.
  */
 function computeBase(key: string, roster: LunchMember[], data: LunchMonthData): LunchMonthResult {
-  const staffNames = staffOf(roster).map((r) => r.name);
+  const pool = poolOf(roster, data);
+  const staffNames = pool.map((r) => r.name);
   const counts: Record<string, number> = Object.fromEntries(staffNames.map((n) => [n, 0]));
   if (staffNames.length === 0) return { days: [], counts };
-  const weightOf = new Map(staffOf(roster).map((r) => [r.name, r.junior ? JUNIOR_WEIGHT : 1]));
+  const weightOf = new Map(pool.map((r) => [r.name, r.junior ? JUNIOR_WEIGHT : 1]));
   const storeNames = storeOf(roster).map((r) => r.name);
   const rand = seededRandom((data.seed ?? 0) ^ hashString(key));
 
@@ -233,11 +244,14 @@ function computeBase(key: string, roster: LunchMember[], data: LunchMonthData): 
  */
 export function computeMonth(key: string, roster: LunchMember[], data: LunchMonthData): LunchMonthResult {
   const result = computeBase(key, roster, data);
-  const staff = staffOf(roster);
-  if (!staff.some((m) => m.absences?.length)) return result;
-  const byName = new Map(staff.map((m) => [m.name, m]));
-  const weightOf = (n: string) => (byName.get(n)?.junior ? JUNIOR_WEIGHT : 1);
+  const all = staffOf(roster);
+  if (!all.some((m) => m.absences?.length)) return result;
   const { counts } = result;
+  const pool = new Set(poolOf(roster, data).map((m) => m.name));
+  const staff = all.filter((m) => pool.has(m.name) || data.included?.includes(m.name));
+  for (const m of staff) counts[m.name] ??= 0;
+  const byName = new Map(all.map((m) => [m.name, m]));
+  const weightOf = (n: string) => (byName.get(n)?.junior ? JUNIOR_WEIGHT : 1);
   let prev = new Set<string>();
   for (const day of result.days) {
     if (!day.holiday && !day.full) {

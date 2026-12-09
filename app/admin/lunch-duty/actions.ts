@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { getAdminMember } from "@/lib/admin-auth";
 import { getLunchMonth, getLunchRoster, isValidShareToken, mutateLunchMonth, saveLunchRoster } from "@/lib/lunch-duty-server";
 import {
-  MAX_SUPPORT_SLOTS, autoSupportCount, isDateKey, isExcluded, isMonthKey, staffOf, storeOf, type LunchMember, type LunchRole,
+  JUNIOR_WEIGHT, MAX_SUPPORT_SLOTS, autoSupportCount, pendingNewMembers, isDateKey, isExcluded, isMonthKey, staffOf, storeOf, type LunchMember, type LunchRole,
 } from "@/lib/lunch-duty";
 
 export type DutyResult = { ok: true; message?: string } | { ok: false; error: string };
@@ -191,6 +191,8 @@ export async function resetAssignments(month: string): Promise<DutyResult> {
     d.overrides = {};
     d.slots = {};
     delete d.seed;
+    d.assignedAt = new Date().toISOString();
+    delete d.included;
     return null;
   }, "배정 초기화", "교환·대체와 직접 지정한 인원을 지우고 기본 배정으로 되돌렸습니다. 연차 기록은 그대로입니다.");
 }
@@ -199,9 +201,63 @@ export async function resetAssignments(month: string): Promise<DutyResult> {
 export async function reshuffle(month: string): Promise<DutyResult> {
   return run(month, (d) => {
     d.seed = Math.floor(Math.random() * 2_000_000_000) + 1;
+    d.assignedAt = new Date().toISOString();
+    delete d.included;
     d.overrides = {};
     return null;
   }, "랜덤 배정", "인원별 근무 횟수가 비슷하도록 새로 배정했습니다.");
+}
+
+/** 새 인원 배정 — 기존 배정은 두고, 오늘 이후 칸 중 일부를 새 직원에게 넘겨 근무 횟수를 맞춘다. */
+export async function assignNewMembers(month: string): Promise<DutyResult> {
+  const admin = await getAdminMember();
+  if (!admin) return denied;
+  if (!isMonthKey(month)) return bad;
+  const { data, result, roster } = await getLunchMonth(month);
+  const today = new Date(Date.now() + 9 * 3_600_000).toISOString().slice(0, 10);
+  const names = pendingNewMembers(roster, data, today); // 배제 기간이 남아 있는 직원은 제외
+  if (names.length === 0) return { ok: false, error: "새 인원 배정 대상이 없습니다. (배제 기간이 설정된 직원은 제외됩니다)" };
+  const staff = staffOf(roster);
+  const weight = (n: string) => (staff.find((m) => m.name === n)?.junior ? JUNIOR_WEIGHT : 1);
+  const absent = (n: string, date: string) => isExcluded(staff.find((m) => m.name === n), date);
+  const supports = new Map(result.days.filter((d) => !d.holiday && !d.full).map((d) => [d.date, [...d.support]]));
+  const counts = { ...result.counts };
+  const changedDates = new Set<string>();
+  const given: string[] = [];
+
+  for (const name of names) {
+    counts[name] ??= 0;
+    let moved = 0;
+    for (;;) {
+      const best = { ratio: -1, date: "", idx: -1 };
+      for (const day of result.days) {
+        const s = supports.get(day.date);
+        if (!s || day.date < today || s.includes(name) || day.leaves.includes(name) || absent(name, day.date)) continue;
+        s.forEach((holder, idx) => {
+          if (!holder) return;
+          const ratio = counts[holder] / weight(holder);
+          if (ratio > best.ratio) { best.ratio = ratio; best.date = day.date; best.idx = idx; }
+        });
+      }
+      // 가장 많이 근무한 사람과 새 직원의 차이가 1회 미만이 되면 멈춘다
+      if (best.idx < 0 || best.ratio - counts[name] / weight(name) < 1) break;
+      const s = supports.get(best.date)!;
+      counts[s[best.idx]!]--;
+      s[best.idx] = name;
+      counts[name]++;
+      changedDates.add(best.date);
+      moved++;
+    }
+    if (moved > 0) given.push(name);
+  }
+  if (changedDates.size === 0) return { ok: false, error: "넘겨줄 수 있는 남은 날짜가 없습니다. (오늘 이후 칸만 바뀝니다)" };
+  const res = await run(month, (d) => {
+    for (const date of changedDates) d.overrides[date] = { s: supports.get(date)! };
+    d.included = [...new Set([...(d.included ?? []), ...names])];
+    return null;
+  }, `새 인원 배정: ${names.join(", ")} (${changedDates.size}일 변경)`, "");
+  if (!res.ok) return res;
+  return { ok: true, message: `${names.join(", ")}님을 배정했습니다. ${changedDates.size}일이 바뀌었고 나머지는 그대로입니다.` };
 }
 
 // ── 명단 관리 (이름은 연차·교환 기록의 키이므로 수정 불가 — 바꾸려면 삭제 후 다시 추가) ──
@@ -234,9 +290,9 @@ export async function addMember(name: string, title: string, role: string, junio
     if (list.some((m) => m.name === n)) return "이미 등록된 이름입니다.";
     if (list.length >= 60) return "최대 60명까지 등록할 수 있습니다.";
     const t = cleanTitle(title);
-    list.push({ name: n, ...(t ? { title: t } : {}), role, ...(junior && role === "staff" ? { junior: true } : {}), ...(role === "store" && cleanDays(workdays) ? { workdays: cleanDays(workdays)! } : {}) });
+    list.push({ name: n, ...(t ? { title: t } : {}), role, ...(junior && role === "staff" ? { junior: true } : {}), ...(role === "store" && cleanDays(workdays) ? { workdays: cleanDays(workdays)! } : {}), ...(role === "staff" ? { joinedAt: new Date().toISOString() } : {}) });
     return null;
-  }, `${n}님을 추가했습니다.`);
+  }, role === "staff" ? `${n}님을 추가했습니다. 스케쥴 화면에서 '랜덤 배정'을 누르면 배정에 포함됩니다(기존 배정은 그대로).` : `${n}님을 추가했습니다.`);
 }
 
 export async function updateMember(name: string, title: string, role: string, junior = false, workdays: number[] = []): Promise<DutyResult> {
@@ -247,6 +303,7 @@ export async function updateMember(name: string, title: string, role: string, ju
     if (role === "store" && m.role !== "store" && staffOf(list).length <= MIN_STAFF) return `사무실 직원은 최소 ${MIN_STAFF}명이 필요합니다.`;
     const t = cleanTitle(title);
     if (t) m.title = t; else delete m.title;
+    if (role === "staff" && m.role === "store") m.joinedAt = new Date().toISOString(); // 사무실 직원으로 이동 — 배정 버튼 전까지 기존 배정 유지
     m.role = role;
     if (junior && role === "staff") m.junior = true; else delete m.junior;
     const days = role === "store" ? cleanDays(workdays) : undefined;

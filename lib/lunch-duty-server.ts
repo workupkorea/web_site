@@ -15,6 +15,8 @@ const MAX_LOG = 100;
 function normalizeMonth(raw: unknown): LunchMonthData {
   const c = (raw && typeof raw === "object" ? raw : {}) as Partial<LunchMonthData>;
   return {
+    included: Array.isArray(c.included) ? c.included.filter((v) => typeof v === "string") : undefined,
+    assignedAt: typeof c.assignedAt === "string" ? c.assignedAt : undefined,
     seed: typeof c.seed === "number" ? c.seed : undefined,
     slots: c.slots && typeof c.slots === "object" ? c.slots : {},
     leaves: Array.isArray(c.leaves) ? c.leaves : [],

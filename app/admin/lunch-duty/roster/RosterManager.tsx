@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
 import type { LunchMember, LunchRole } from "@/lib/lunch-duty";
 import { isStoreManager } from "@/lib/lunch-duty";
-import { addMember, moveMember, removeMember, updateMember } from "../actions";
+import { addAbsence, addMember, moveMember, removeAbsence, removeMember, updateMember } from "../actions";
 import type { DutyResult } from "../actions";
 
 const ALL_DAYS = [1, 2, 3, 4, 5];
@@ -51,6 +51,8 @@ export default function RosterManager({ roster }: { roster: LunchMember[] }) {
   const [editing, setEditing] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState("");
   const [editJunior, setEditJunior] = useState(false);
+  const [absenceFor, setAbsenceFor] = useState<string | null>(null); // 배제 기간 입력 중인 직원
+  const [absence, setAbsence] = useState({ from: "", to: "", reason: "" });
   const [editDays, setEditDays] = useState<number[]>(ALL_DAYS);
   const [forms, setForms] = useState<Record<LunchRole, { name: string; title: string; junior: boolean; days: number[] }>>({
     store: { name: "", title: "", junior: false, days: ALL_DAYS },
@@ -173,6 +175,32 @@ export default function RosterManager({ roster }: { roster: LunchMember[] }) {
                             삭제
                           </button>
                         </div>
+                        {g.role === "staff" && (
+                          <div className="mt-2 space-y-1.5 border-t border-slate-200 pt-2">
+                            {(m.absences ?? []).map((a) => (
+                              <div key={a.id} className="flex items-center justify-between gap-1 rounded bg-violet-50 px-1.5 py-1 text-xs text-violet-900">
+                                <span>배제 {a.from.slice(2)} ~ {a.to.slice(2)}{a.reason ? ` · ${a.reason}` : ""}</span>
+                                <button type="button" disabled={pending} className="min-h-9 px-1 font-semibold underline" onClick={() => { if (window.confirm(`${m.name}님의 배제 기간을 해제할까요?`)) exec(() => removeAbsence(m.name, a.id)); }}>해제</button>
+                              </div>
+                            ))}
+                            {absenceFor === m.name ? (
+                              <div className="space-y-1.5">
+                                <div className="flex gap-1.5">
+                                  <input type="date" aria-label="배제 시작일" value={absence.from} onChange={(e) => setAbsence({ ...absence, from: e.target.value, to: absence.to || e.target.value })} className="min-h-11 min-w-0 flex-1 rounded border border-slate-300 bg-white px-1 text-sm" />
+                                  <input type="date" aria-label="배제 종료일" value={absence.to} min={absence.from} onChange={(e) => setAbsence({ ...absence, to: e.target.value })} className="min-h-11 min-w-0 flex-1 rounded border border-slate-300 bg-white px-1 text-sm" />
+                                </div>
+                                <input value={absence.reason} maxLength={30} placeholder="사유 (예: 휴직)" onChange={(e) => setAbsence({ ...absence, reason: e.target.value })} className="min-h-11 w-full rounded border border-slate-300 bg-white px-2 text-sm" />
+                                <div className="flex gap-1.5">
+                                  <button type="button" disabled={pending || !absence.from || !absence.to} className={`${btn} flex-1`} onClick={() => exec(() => addAbsence(m.name, absence.from, absence.to, absence.reason), () => { setAbsenceFor(null); setAbsence({ from: "", to: "", reason: "" }); })}>등록</button>
+                                  <button type="button" className={`${btn} flex-1`} onClick={() => setAbsenceFor(null)}>취소</button>
+                                </div>
+                                <p className="text-[11px] text-slate-500">이 기간에는 배정에서 빠지고, 빠진 칸만 다른 직원으로 채워집니다.</p>
+                              </div>
+                            ) : (
+                              <button type="button" disabled={pending} className={`${small} w-full`} onClick={() => { setAbsenceFor(m.name); setAbsence({ from: "", to: "", reason: "" }); }}>배제 기간 추가</button>
+                            )}
+                          </div>
+                        )}
                       </>
                     )}
                   </li>

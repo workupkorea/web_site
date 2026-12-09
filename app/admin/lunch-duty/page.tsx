@@ -1,5 +1,5 @@
 import { getLunchMonth } from "@/lib/lunch-duty-server";
-import { addMonths, isMonthKey, monthKey } from "@/lib/lunch-duty";
+import { addMonths, isMonthKey, monthKey, pendingNewMembers } from "@/lib/lunch-duty";
 import LunchDutyBoard from "./LunchDutyBoard";
 
 export const metadata = { title: "매장 근무 스케쥴" };
@@ -31,6 +31,7 @@ export default async function LunchDutyPage({ searchParams }: { searchParams: Pr
       extras={data.extras ?? {}}
       leaves={data.leaves}
       counts={result.counts}
+      newMembers={pendingNewMembers(roster, data, todayKey())}
       log={data.log.slice(-15).reverse()}
     />
   );

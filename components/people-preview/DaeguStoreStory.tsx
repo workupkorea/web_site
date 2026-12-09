@@ -4,6 +4,7 @@ import { type CSSProperties, useEffect, useRef, useState } from "react";
 import KakaoMap from "@/components/KakaoMap";
 import { type Store } from "@/data/stores";
 import { BUKSEONGNO_REAL } from "@/data/people-preview";
+import PeopleMosaicHero from "./PeopleMosaicHero";
 
 const alley: Store = { id: -1, name: "북성로 공구골목", address: "대구광역시 중구 북성로 일대", lat: 35.874, lng: 128.590, hours: "", phone: "" };
 const labelOffsets = [{ x: 18, y: -28 }, { x: -18, y: -28 }, { x: 25, y: -24 }, { x: -25, y: -35 }, { x: -20, y: -60 }];
@@ -150,10 +151,7 @@ export default function DaeguStoreStory({ storeRecords }: { storeRecords: Store[
       </div>
       <ol className="relative md:col-start-2 md:row-start-1" onTouchStart={(event) => { pageDragX.current = event.touches[0]?.clientX ?? null; }} onTouchEnd={(event) => { if (!mobile || pageDragX.current === null) return; const distance = event.changedTouches[0]?.clientX - pageDragX.current; pageDragX.current = null; if (Math.abs(distance) > 55) turnMobilePage(mobilePage + (distance < 0 ? 1 : -1)); }}>
         <li ref={(node) => { if (node) sections.current.set(-1, node); }} className={`mobile-story-page relative h-[min(133.34vw,calc(100dvh-var(--wu-header-h,64px)-44px-var(--wu-bottom-nav-h,64px)))] overflow-hidden md:h-[var(--view-h)] ${mobilePage !== -1 ? "hidden md:block" : ""}`}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <picture><source media="(max-width: 767px)" srcSet="/people-preview/bukseongno-stories/경우기계상사.webp" /><img src="/people-preview/bukseongno-stories/gom00788.webp" alt="경우기계상사 김욱동님과 작업장" loading="eager" className="absolute inset-0 h-full w-full object-cover object-[50%_30%] md:scale-[1.6] md:object-[52%_100%]" /></picture>
-          <div className="pointer-events-none absolute inset-0 bg-[#d9ddd3]/[0.09] mix-blend-screen" />
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/40 to-transparent px-5 pb-6 pt-32 text-white md:px-9 md:pb-10"><span className="mb-4 block h-px w-10 bg-[#dba275]" /><p className="text-[8px] font-bold tracking-[0.18em] text-[#e1c9a7] md:text-[10px] md:tracking-[0.22em]">STREET PROJECT 01. 대구 북성로</p><h2 className="mt-2 font-['KoPubWorld_Batang'] text-[22px] leading-tight tracking-[-0.06em] md:text-[38px]">일하는 사람은 멋있다.</h2><p className="mt-2 max-w-md font-['KoPubWorld_Batang'] text-[10px] font-light md:mt-3 md:text-[12px] leading-[1.6] tracking-[-0.02em]">대구 북성로에서 자신의 자리를 지켜온 사람들.<br />그들의 일과 일터를 기록합니다.</p></div>
+          <PeopleMosaicHero />
           <button type="button" onClick={() => { setGalleryIndex(0); setShowStoryList(true); }} className="absolute right-2 top-2 hidden min-h-[32px] border border-[#d4c3a3]/70 bg-[#252823]/90 px-2.5 py-1.5 text-[9px] font-bold tracking-[0.08em] text-[#f5ead4] shadow transition-colors hover:bg-[#343a32] md:block">STREET PROJECT PHOTO ↗</button>
           <button type="button" onClick={() => selectStory(0)} aria-label="다음 이야기로 스크롤" className="absolute bottom-6 right-7 hidden h-16 w-11 items-center justify-center text-white/90 transition-colors hover:text-white md:flex"><svg aria-hidden="true" width="34" height="58" viewBox="0 0 48 80" fill="none"><rect x="10" y="4" width="28" height="47" rx="14" stroke="currentColor" strokeWidth="1.8" /><path className="scroll-wheel" d="M24 14v7" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" /><path d="m13 63 11 10 11-10" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg></button>
         </li>

@@ -8,7 +8,7 @@ import LeaveDialog from "./LeaveDialog";
 import SwapDialog from "./SwapDialog";
 import { MAX_SUPPORT_SLOTS, STORE_HEADCOUNT, staffOf, storeOf, worksOn } from "@/lib/lunch-duty";
 import {
-  addAbsence, addExtras, addLeaves, bulkLeave, removeAbsence, clearOverride, setHoliday, removeExtra, removeLeave, replaceCell, reshuffle, resetAssignments, setSlots, swapCells,
+  addExtras, addLeaves, assignNewMembers, bulkLeave, clearOverride, setHoliday, removeExtra, removeLeave, replaceCell, reshuffle, resetAssignments, setSlots, swapCells,
   type CellRef, type DutyResult,
 } from "./actions";
 
@@ -21,6 +21,7 @@ type Props = {
   days: LunchDay[];
   leaves: LunchLeave[];
   counts: Record<string, number>;
+  newMembers?: string[]; // 명단에 추가됐지만 이 달 배정에 아직 반영되지 않은 직원
   today: string;
   token?: string; // 단독 페이지 공유 토큰(관리자 화면에서는 단독 페이지 링크용)
   basePath?: string; // 이 화면의 경로(기본: 관리자 화면, 단독 페이지는 /lunch-duty)
@@ -30,7 +31,7 @@ type Props = {
 const WEEKDAY_LABELS = ["일", "월", "화", "수", "목", "금", "토"];
 const SUPPORT_LABELS = ["1차", "2차"];
 
-export default function LunchDutyBoard({ month, prevMonth, nextMonth, roster, extras, days, leaves, counts, today, log, basePath = "/admin/lunch-duty", token }: Props) {
+export default function LunchDutyBoard({ month, prevMonth, nextMonth, roster, extras, days, leaves, counts, newMembers = [], today, log, basePath = "/admin/lunch-duty", token }: Props) {
   const [pending, startTransition] = useTransition();
   const isAdminView = basePath === "/admin/lunch-duty"; // 단독(외부) 페이지에서는 관리 기능을 숨긴다
   const [notice, setNotice] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
@@ -45,8 +46,6 @@ export default function LunchDutyBoard({ month, prevMonth, nextMonth, roster, ex
   const [extraDraft, setExtraDraft] = useState<string | null>(null); // 인원 추가 팝업
   const [bulkOpen, setBulkOpen] = useState(false);
   const [holidayOpen, setHolidayOpen] = useState(false);
-  const [absenceOpen, setAbsenceOpen] = useState(false);
-  const [absence, setAbsence] = useState({ name: "", from: "", to: "", reason: "" }); // 사무실 직원 배제 기간
   const [holidayDate, setHolidayDate] = useState(`${month}-01`);
   const [filterName, setFilterName] = useState(""); // 직원별 보기(해당 직원이 없는 날은 흐리게)
   // 이름 목록은 가나다순으로 표시한다
@@ -170,6 +169,17 @@ export default function LunchDutyBoard({ month, prevMonth, nextMonth, roster, ex
         >
           랜덤 배정
         </button>
+        {newMembers.length > 0 && (
+          <button
+            type="button"
+            disabled={pending}
+            title="기존 배정은 두고 새 직원만 끼워 넣습니다"
+            onClick={() => { if (window.confirm(`${newMembers.join(", ")}님을 기존 배정은 유지한 채 오늘 이후 일부 칸에 넣을까요?`)) exec(() => assignNewMembers(month)); }}
+            className="min-h-11 rounded border border-emerald-400 bg-emerald-50 px-3 text-sm font-semibold text-emerald-800 disabled:opacity-40"
+          >
+            새 인원 배정 ({newMembers.length})
+          </button>
+        )}
         <button
           type="button"
           disabled={pending}
@@ -183,9 +193,6 @@ export default function LunchDutyBoard({ month, prevMonth, nextMonth, roster, ex
         </button>
         <button type="button" aria-expanded={holidayOpen} onClick={() => setHolidayOpen((v) => !v)} className="min-h-11 rounded border border-slate-300 bg-white px-3 text-sm font-semibold">
           휴일 지정 {holidayOpen ? "닫기" : "열기"}
-        </button>
-        <button type="button" aria-expanded={absenceOpen} onClick={() => setAbsenceOpen((v) => !v)} className="min-h-11 rounded border border-slate-300 bg-white px-3 text-sm font-semibold">
-          배제 기간 {absenceOpen ? "닫기" : "열기"}
         </button>
         <Link href="/admin/lunch-duty/roster" className="inline-flex min-h-11 items-center rounded border border-slate-300 bg-white px-3 text-sm font-semibold">명단 관리</Link>
           </>
@@ -206,51 +213,6 @@ export default function LunchDutyBoard({ month, prevMonth, nextMonth, roster, ex
           <p className="text-xs text-slate-600">
             이 달 휴일: {days.filter((d) => d.holiday).length === 0 ? "없음" : days.filter((d) => d.holiday).map((d) => `${Number(d.date.slice(5, 7))}/${Number(d.date.slice(8))}(${WEEKDAY_LABELS[d.weekday]})`).join(", ")}
           </p>
-        </div>
-      )}
-
-      {isAdminView && absenceOpen && (
-        <div className="space-y-3 rounded border border-violet-200 bg-violet-50 p-3">
-          <div className="flex flex-wrap items-end gap-3">
-            <label className="text-sm">
-              <span className="mb-1 block font-semibold">직원</span>
-              <select value={absence.name} onChange={(e) => setAbsence({ ...absence, name: e.target.value })} className="min-h-11 rounded border border-slate-300 bg-white px-2">
-                <option value="">선택</option>
-                {staffSorted.map((m) => <option key={m.name} value={m.name}>{label(m.name)}</option>)}
-              </select>
-            </label>
-            <label className="text-sm">
-              <span className="mb-1 block font-semibold">시작일</span>
-              <input type="date" value={absence.from} onChange={(e) => setAbsence({ ...absence, from: e.target.value, to: absence.to || e.target.value })} className="min-h-11 rounded border border-slate-300 bg-white px-2" />
-            </label>
-            <label className="text-sm">
-              <span className="mb-1 block font-semibold">종료일</span>
-              <input type="date" value={absence.to} min={absence.from} onChange={(e) => setAbsence({ ...absence, to: e.target.value })} className="min-h-11 rounded border border-slate-300 bg-white px-2" />
-            </label>
-            <label className="text-sm">
-              <span className="mb-1 block font-semibold">사유</span>
-              <input value={absence.reason} maxLength={30} placeholder="예: 휴직" onChange={(e) => setAbsence({ ...absence, reason: e.target.value })} className="min-h-11 w-32 rounded border border-slate-300 bg-white px-2" />
-            </label>
-            <button
-              type="button"
-              disabled={pending || !absence.name || !absence.from || !absence.to}
-              onClick={() => exec(async () => { const res = await addAbsence(absence.name, absence.from, absence.to, absence.reason); if (res.ok) setAbsence({ name: "", from: "", to: "", reason: "" }); return res; })}
-              className="min-h-11 rounded bg-[var(--admin-accent)] px-4 text-sm font-semibold text-white disabled:opacity-40"
-            >
-              기간 등록
-            </button>
-          </div>
-          <p className="text-xs text-slate-600">등록한 기간에는 그 직원을 배정하지 않고, 빠진 칸만 근무 횟수가 적은 다른 직원으로 채웁니다. 다른 날 배정은 그대로입니다.</p>
-          {staffSorted.some((m) => m.absences?.length) && (
-            <ul className="space-y-1 text-sm">
-              {staffSorted.flatMap((m) => (m.absences ?? []).map((a) => (
-                <li key={a.id} className="flex items-center justify-between gap-2 rounded bg-white px-2 py-1">
-                  <span>{m.name} · {a.from} ~ {a.to}{a.reason ? ` · ${a.reason}` : ""}</span>
-                  <button type="button" disabled={pending} onClick={() => { if (window.confirm(`${m.name}님의 배제 기간을 해제할까요?`)) exec(() => removeAbsence(m.name, a.id)); }} className="min-h-9 px-2 text-xs font-semibold underline">해제</button>
-                </li>
-              )))}
-            </ul>
-          )}
         </div>
       )}
 
