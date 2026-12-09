@@ -14,7 +14,6 @@ interface Props {
   showNameMarkers?: boolean;
   /** 좁은 지도용: 매장명에 key가 포함되면 좌표에서 (x, y)px 떨어진 짧은 라벨을 선으로 잇는다. */
   callouts?: { key: string; label: string; x: number; y: number }[];
-  featuredStores?: Store[];
   center: { lat: number; lng: number; level: number };
   selectedStore: Store | null;
   userCoords?: { lat: number; lng: number } | null;
@@ -199,7 +198,7 @@ function clusterByScreen(pts: XYStore[], gridSize: number): Cluster[] {
   return result;
 }
 
-export default function KakaoMap({ stores, showNameMarkers = false, callouts, featuredStores = [], center, selectedStore, userCoords, onStoreSelect, onClusterSelect, onZoomChange }: Props) {
+export default function KakaoMap({ stores, showNameMarkers = false, callouts, center, selectedStore, userCoords, onStoreSelect, onClusterSelect, onZoomChange }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const centerRef = useRef(center);
   centerRef.current = center;
@@ -220,7 +219,6 @@ export default function KakaoMap({ stores, showNameMarkers = false, callouts, fe
   }, []);
 
   const [positions, setPositions] = useState<XYStore[]>([]);
-  const [featuredPositions, setFeaturedPositions] = useState<XYStore[]>([]);
   const [zoom, setZoom] = useState(center.level);
   const [userScreenPos, setUserScreenPos] = useState<{ x: number; y: number } | null>(null);
 
@@ -236,10 +234,6 @@ export default function KakaoMap({ stores, showNameMarkers = false, callouts, fe
       return { store, x: pt.x, y: pt.y };
     });
     setPositions(pts);
-    setFeaturedPositions(featuredStores.map(store => {
-      const pt = proj.containerPointFromCoords(new window.kakao.maps.LatLng(store.lat, store.lng));
-      return { store, x: pt.x, y: pt.y };
-    }));
     const level = map.getLevel();
     setZoom(level);
     onZoomChangeRef.current?.(level);
@@ -346,18 +340,6 @@ export default function KakaoMap({ stores, showNameMarkers = false, callouts, fe
 
       {/* 컬러 마커 레이어 — 흑백 효과 밖에 위치 */}
       <div className="absolute inset-0" style={{ zIndex: 10, pointerEvents: "none" }}>
-        {featuredPositions.filter(p => inBounds(p.x, p.y)).map(({ store, x, y }) => (
-          <div key={store.id} className="absolute" style={{ left: x, top: y }}>
-            <button
-              type="button"
-              aria-label={`${store.name} 전체 영역 보기`}
-              onClick={() => onStoreSelectRef.current?.(store)}
-              className="absolute left-0 top-0 h-[112px] w-[176px] -translate-x-1/2 -translate-y-1/2 rounded-[50%] border-2 border-[#177C86]/70 bg-[#177C86]/15 shadow-[0_0_0_1px_#fff9,inset_0_0_28px_#177C8633] transition-colors hover:bg-[#177C86]/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#177C86]"
-              style={{ pointerEvents: "auto" }}
-            />
-          </div>
-        ))}
-
         {/* 현재 위치 마커 */}
         {userScreenPos && inBounds(userScreenPos.x, userScreenPos.y) && (
           <div style={{ position: "absolute", left: userScreenPos.x, top: userScreenPos.y }}>

@@ -17,14 +17,15 @@ const stories = [
   { spot: "경우기계상사", person: "김욱동", pin: 1, image: "gom00788", title: "북성로에서 이어온 하루", copy: "가게를 채운 기계와 부품 사이에서 자신의 자리를 지켜온 사람. 그 일상의 모습이 북성로를 만든다." },
   { spot: "대량아이앤에스", person: "최우석", pin: 2, image: "gom00528", title: "손끝에 쌓인 시간", copy: "매일 같은 자리에서 도구를 다루고, 오늘의 일을 이어간다. 반복되는 하루 속에 자신만의 기술이 쌓인다." },
 ] as const;
-const storyPhotos = [
+const allStoryPhotos = [
   ["선일포금", "gom00642", "gom00626", "gom00680"],
   ["경문보링-v2", "gom00749", "gom00719", "gom00748"],
   ["옥천정밀기어", "gom00593", "gom00534", "gom00579"],
   ["경우기계상사", "gom00788", "gom00781", "gom00831"],
   ["대량아이엔에스", "gom00528", "gom00495", "gom00530"],
 ];
-const galleryPhotos = storyPhotos.flatMap((photos, storyIndex) => photos.map((photo, photoIndex) => ({ photo, storyIndex, photoIndex })));
+// 가로 사진은 모바일의 세로 화면에서 인물이 잘리므로 모바일에서는 노출하지 않는다.
+const landscapePhotos = new Set(["gom00642", "gom00593", "gom00788", "gom00528"]);
 // 모바일 대구 지도: 지점이 몰려 있어 라벨을 좌표에서 떨어뜨려 배치한다.
 const mobileStoreCallouts = [
   { key: "세븐밸리", label: "세븐밸리점", x: -35, y: -14 },
@@ -62,6 +63,8 @@ export default function DaeguStoreStory({ storeRecords }: { storeRecords: Store[
   const currentStory = useRef<number | null>(null);
   const pinnedCity = useRef(false);
   const center = city ? selectedStore ? { lat: selectedStore.lat, lng: selectedStore.lng, level: 5 } : { lat: mobile ? 35.816 : 35.82, lng: 128.59, level: mobile ? 11 : 9 } : { lat: alley.lat, lng: alley.lng, level: 4 };
+  const storyPhotos = mobile ? allStoryPhotos.map((photos) => photos.filter((photo) => !landscapePhotos.has(photo))) : allStoryPhotos;
+  const galleryPhotos = storyPhotos.flatMap((photos, storyIndex) => photos.map((photo, photoIndex) => ({ photo, storyIndex, photoIndex })));
   const galleryCurrent = galleryPhotos[galleryIndex];
   const selectedStoreScene = selectedStore && storeScenes.find(({ key }) => selectedStore.name.includes(key))?.image;
 
@@ -100,6 +103,8 @@ export default function DaeguStoreStory({ storeRecords }: { storeRecords: Store[
     window.addEventListener("touchstart", resume, { passive: true });
     return () => { window.removeEventListener("scroll", onScroll); window.removeEventListener("wheel", resume); window.removeEventListener("touchstart", resume); };
   }, []);
+  // 모바일은 지도를 접은 상태로 시작한다.
+  const [mapOpen, setMapOpen] = useState(false);
   const selectStory = (index: number) => {
     pinnedCity.current = false; currentStory.current = index; setCity(false); setSelectedStore(null); setPhotoStep(0); setActiveStory(index);
     if (mobile) { setMobilePage(galleryPhotos.findIndex((photo) => photo.storyIndex === index)); window.scrollTo({ top: 0, behavior: "smooth" }); return; }
@@ -115,12 +120,12 @@ export default function DaeguStoreStory({ storeRecords }: { storeRecords: Store[
     pinnedCity.current = false;
     setCity(false);
     setSelectedStore(null);
-    window.scrollTo({ top: 0, behavior: "smooth" });
   };
   return <div>
-    <div className="[--view-h:calc(100dvh-var(--wu-topbar-h,36px)-var(--wu-header-h,64px))] md:grid md:grid-cols-2 md:items-start" style={{ "--mobile-map-h": "max(29dvh, 240px)" } as CSSProperties}>
-      <div className="sticky top-0 z-20 h-[var(--mobile-map-h)] overflow-hidden bg-[#efebe2] [container-type:size] md:sticky md:top-[calc(var(--wu-topbar-h,36px)+var(--wu-header-h,64px))] md:col-start-1 md:row-start-1 md:h-[var(--view-h)]">
-        <div className="absolute inset-0"><KakaoMap stores={stores} showNameMarkers callouts={mobile ? mobileStoreCallouts : undefined} featuredStores={[alley]} center={center} selectedStore={selectedStore} onZoomChange={setCityZoom} onStoreSelect={(store) => { if (store.id === alley.id) { pinnedCity.current = false; setCity(false); setSelectedStore(null); window.scrollTo({ top: 0, behavior: "smooth" }); return; } pinnedCity.current = true; setCity(true); setSelectedStore(store); }} onClusterSelect={(group) => { if (group[0]) { pinnedCity.current = true; setCity(true); setSelectedStore(group[0]); } }} /></div>
+    <div className="relative [--view-h:calc(100dvh-var(--wu-topbar-h,36px)-var(--wu-header-h,64px))] md:grid md:grid-cols-2 md:items-start" style={{ "--mobile-map-h": "max(29dvh, 240px)" } as CSSProperties}>
+      <button type="button" onClick={() => setMapOpen((open) => !open)} aria-expanded={mapOpen} className="sticky top-0 z-40 flex h-11 w-full items-center justify-between border-b border-[#d4c3a3]/50 bg-[#252823] px-4 text-[10px] font-bold tracking-[0.18em] text-[#f5ead4] md:hidden"><span>STREET PROJECT 01. 대구 북성로</span><span className="tracking-normal text-[#dba275]">{mapOpen ? "지도 접기" : "지도 펼치기"}</span></button>
+      <div className={`relative z-20 h-[var(--mobile-map-h)] overflow-hidden bg-[#efebe2] [container-type:size] md:sticky md:top-[calc(var(--wu-topbar-h,36px)+var(--wu-header-h,64px))] md:col-start-1 md:row-start-1 md:h-[var(--view-h)] ${mapOpen ? "" : "max-md:invisible max-md:absolute max-md:w-full"}`}>
+        <div className="absolute inset-0"><KakaoMap stores={stores} showNameMarkers callouts={mobile ? mobileStoreCallouts : undefined} center={center} selectedStore={selectedStore} onZoomChange={setCityZoom} onStoreSelect={(store) => { pinnedCity.current = true; setCity(true); setSelectedStore(store); }} onClusterSelect={(group) => { if (group[0]) { pinnedCity.current = true; setCity(true); setSelectedStore(group[0]); } }} /></div>
         {!city && <div className="absolute inset-0 z-10 overflow-hidden bg-[#efebe2]">
           <div className="absolute left-1/2 top-[calc(50%+26px)] h-[max(100cqw,100cqh)] w-[max(100cqw,100cqh)] -translate-x-1/2 -translate-y-1/2 [container-type:size] md:top-1/2">
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -144,15 +149,15 @@ export default function DaeguStoreStory({ storeRecords }: { storeRecords: Store[
         <button type="button" onClick={() => { pinnedCity.current = !city; setCity(!city); setSelectedStore(null); }} className="mobile-map-switch absolute left-2 top-2 z-20 min-h-[28px] border border-[#d4c3a3]/70 bg-[#252823]/90 px-2 py-1 text-[8px] font-bold tracking-[0.08em] text-[#f5ead4] transition-colors hover:bg-[#343a32] md:left-auto md:right-2 md:min-h-[32px] md:px-2.5 md:py-1.5 md:text-[9px]">{city ? "STREET PROJECT ↖" : "WORKUP IN DAEGU ↗"}</button>
       </div>
       <ol className="relative md:col-start-2 md:row-start-1" onTouchStart={(event) => { pageDragX.current = event.touches[0]?.clientX ?? null; }} onTouchEnd={(event) => { if (!mobile || pageDragX.current === null) return; const distance = event.changedTouches[0]?.clientX - pageDragX.current; pageDragX.current = null; if (Math.abs(distance) > 55) turnMobilePage(mobilePage + (distance < 0 ? 1 : -1)); }}>
-        <li ref={(node) => { if (node) sections.current.set(-1, node); }} className={`mobile-story-page relative h-[calc(100dvh-var(--wu-header-h,64px)-var(--wu-bottom-nav-h,64px)-var(--mobile-map-h))] min-h-[280px] overflow-hidden md:h-[var(--view-h)] ${mobilePage !== -1 ? "hidden md:block" : ""}`}>
+        <li ref={(node) => { if (node) sections.current.set(-1, node); }} className={`mobile-story-page relative h-[min(133.34vw,calc(100dvh-var(--wu-header-h,64px)-44px-var(--wu-bottom-nav-h,64px)))] overflow-hidden md:h-[var(--view-h)] ${mobilePage !== -1 ? "hidden md:block" : ""}`}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/people-preview/bukseongno-stories/gom00788.webp" alt="경우기계상사 김욱동님과 작업장" loading="eager" className="absolute inset-0 h-full w-full scale-[1.6] object-cover object-[52%_100%]" />
+          <picture><source media="(max-width: 767px)" srcSet="/people-preview/bukseongno-stories/경우기계상사.webp" /><img src="/people-preview/bukseongno-stories/gom00788.webp" alt="경우기계상사 김욱동님과 작업장" loading="eager" className="absolute inset-0 h-full w-full object-cover object-[50%_30%] md:scale-[1.6] md:object-[52%_100%]" /></picture>
           <div className="pointer-events-none absolute inset-0 bg-[#d9ddd3]/[0.09] mix-blend-screen" />
           <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/40 to-transparent px-5 pb-6 pt-32 text-white md:px-9 md:pb-10"><span className="mb-4 block h-px w-10 bg-[#dba275]" /><p className="text-[8px] font-bold tracking-[0.18em] text-[#e1c9a7] md:text-[10px] md:tracking-[0.22em]">STREET PROJECT 01. 대구 북성로</p><h2 className="mt-2 font-['KoPubWorld_Batang'] text-[22px] leading-tight tracking-[-0.06em] md:text-[38px]">일하는 사람은 멋있다.</h2><p className="mt-2 max-w-md font-['KoPubWorld_Batang'] text-[10px] font-light md:mt-3 md:text-[12px] leading-[1.6] tracking-[-0.02em]">대구 북성로에서 자신의 자리를 지켜온 사람들.<br />그들의 일과 일터를 기록합니다.</p></div>
           <button type="button" onClick={() => { setGalleryIndex(0); setShowStoryList(true); }} className="absolute right-2 top-2 hidden min-h-[32px] border border-[#d4c3a3]/70 bg-[#252823]/90 px-2.5 py-1.5 text-[9px] font-bold tracking-[0.08em] text-[#f5ead4] shadow transition-colors hover:bg-[#343a32] md:block">STREET PROJECT PHOTO ↗</button>
           <button type="button" onClick={() => selectStory(0)} aria-label="다음 이야기로 스크롤" className="absolute bottom-6 right-7 hidden h-16 w-11 items-center justify-center text-white/90 transition-colors hover:text-white md:flex"><svg aria-hidden="true" width="34" height="58" viewBox="0 0 48 80" fill="none"><rect x="10" y="4" width="28" height="47" rx="14" stroke="currentColor" strokeWidth="1.8" /><path className="scroll-wheel" d="M24 14v7" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" /><path d="m13 63 11 10 11-10" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg></button>
         </li>
-        {stories.map((story, index) => <li key={story.image} ref={(node) => { if (node) sections.current.set(index, node); }} className={`mobile-story-page relative h-[calc(100dvh-var(--wu-header-h,64px)-var(--wu-bottom-nav-h,64px)-var(--mobile-map-h))] min-h-[280px] scroll-mb-16 overflow-hidden bg-[#171b19] md:h-[var(--view-h)] md:scroll-mb-0 ${galleryPhotos[mobilePage]?.storyIndex !== index ? "hidden md:block" : ""}`}>
+        {stories.map((story, index) => <li key={story.image} ref={(node) => { if (node) sections.current.set(index, node); }} className={`mobile-story-page relative h-[min(133.34vw,calc(100dvh-var(--wu-header-h,64px)-44px-var(--wu-bottom-nav-h,64px)))] scroll-mb-16 overflow-hidden bg-[#171b19] md:h-[var(--view-h)] md:scroll-mb-0 ${galleryPhotos[mobilePage]?.storyIndex !== index ? "hidden md:block" : ""}`}>
           {storyPhotos[index].map((photo, photoIndex) => <div key={photo} className={`story-photo-frame absolute inset-0 transition-opacity duration-300 ease-in-out md:duration-[1800ms] ${photoIndex === (activeStory === index ? photoStep : 0) ? "opacity-100" : "opacity-0"}`}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={`/people-preview/bukseongno-stories/${photo}.webp`} alt={`${story.person} ${story.pin === null ? "인물 사진" : `${story.spot} 작업장 사진`} ${photoIndex + 1}`} loading="lazy" className="h-full w-full object-cover object-center" />
