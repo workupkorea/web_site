@@ -18,11 +18,14 @@
 export type LunchRole = "staff" | "store";
 
 // 저장된 옛 값("manager"/"office")은 모두 사무실 직원으로 취급한다.
-export type LunchMember = { name: string; title?: string; role?: LunchRole | "manager" | "office"; junior?: boolean; workdays?: number[] }; // junior = 1년 미만, workdays = 매장 매니저 근무 요일(1=월~5=금, 없으면 매일)
+export type LunchAbsence = { id: string; from: string; to: string; reason?: string }; // 배정 제외 기간(양 끝 날짜 포함)
+export type LunchMember = { name: string; title?: string; role?: LunchRole | "manager" | "office"; junior?: boolean; workdays?: number[]; absences?: LunchAbsence[] }; // junior = 1년 미만, workdays = 매장 매니저 근무 요일(1=월~5=금, 없으면 매일)
 
 export const isStoreManager = (m: LunchMember) => m.role === "store";
 /** 매장 매니저가 그 요일에 근무하는지(근무 요일 미설정이면 평일 매일). */
 export const worksOn = (m: LunchMember, weekday: number) => !m.workdays || m.workdays.includes(weekday);
+/** 사무실 직원이 그 날짜에 배정 제외 기간인지. */
+export const isExcluded = (m: LunchMember | undefined, date: string) => !!m?.absences?.some((a) => a.from <= date && date <= a.to);
 export const storeOf = (roster: LunchMember[]) => roster.filter(isStoreManager);
 export const staffOf = (roster: LunchMember[]) => roster.filter((m) => !isStoreManager(m));
 
@@ -45,7 +48,7 @@ export type LunchDay = {
   full: boolean; // "매장 4명" 확정일(지원 없음)
   store: string[]; // 출근한 매장 매니저
   support: (string | null)[]; // 사무실 지원 1차, 2차 … (null = 배정 불가)
-  base: (string | null)[]; // 교환·대체 전 자동 배정자(변경 표시용)
+  base: (string | null)[]; // 교환·대체·배제 기간 반영 전 자동 배정자(변경 표시용)
   leaves: string[]; // 이 날 연차자
   overridden: boolean;
   warnings: string[];
@@ -152,7 +155,7 @@ function seededRandom(seed: number): () => number {
  * 한 달 스케줄 계산.
  * 각 지원 칸마다 "이 달 근무 횟수가 가장 적은 사람"을 고르고, 동률이면 어제 근무하지 않은 사람 → 랜덤 순으로 뽑는다.
  */
-export function computeMonth(key: string, roster: LunchMember[], data: LunchMonthData): LunchMonthResult {
+function computeBase(key: string, roster: LunchMember[], data: LunchMonthData): LunchMonthResult {
   const staffNames = staffOf(roster).map((r) => r.name);
   const counts: Record<string, number> = Object.fromEntries(staffNames.map((n) => [n, 0]));
   if (staffNames.length === 0) return { days: [], counts };
@@ -221,4 +224,38 @@ export function computeMonth(key: string, roster: LunchMember[], data: LunchMont
   }
 
   return { days, counts };
+}
+
+/**
+ * 한 달 스케줄 + 배제 기간 반영.
+ * 배제 기간을 무시한 전체 배정을 먼저 만든 뒤, 배제된 직원의 칸만 근무 횟수가 가장 적은 다른 직원으로 채운다.
+ * (다른 사람의 근무일은 바뀌지 않는다.)
+ */
+export function computeMonth(key: string, roster: LunchMember[], data: LunchMonthData): LunchMonthResult {
+  const result = computeBase(key, roster, data);
+  const staff = staffOf(roster);
+  if (!staff.some((m) => m.absences?.length)) return result;
+  const byName = new Map(staff.map((m) => [m.name, m]));
+  const weightOf = (n: string) => (byName.get(n)?.junior ? JUNIOR_WEIGHT : 1);
+  const { counts } = result;
+  let prev = new Set<string>();
+  for (const day of result.days) {
+    if (!day.holiday && !day.full) {
+      day.support.forEach((name, idx) => {
+        if (!name || !isExcluded(byName.get(name), day.date)) return;
+        const taken = new Set(day.support.filter(Boolean) as string[]);
+        const pick = staff
+          .filter((m) => !taken.has(m.name) && !day.leaves.includes(m.name) && !isExcluded(m, day.date))
+          .sort((a, b) => counts[a.name] / weightOf(a.name) - counts[b.name] / weightOf(b.name) || (prev.has(a.name) ? 1 : 0) - (prev.has(b.name) ? 1 : 0))[0];
+        counts[name]--;
+        day.support[idx] = pick?.name ?? null;
+        if (pick) counts[pick.name]++;
+      });
+      const filled = day.support.filter(Boolean) as string[];
+      const stale = day.warnings.filter((w) => w.startsWith("인원 부족") || w.startsWith("지원 인원 부족"));
+      if (stale.length === 0 && filled.length < day.support.length) day.warnings.push(`배제 기간으로 지원 인원 부족(${filled.length}/${day.support.length})`);
+    }
+    prev = new Set(day.support.filter(Boolean) as string[]);
+  }
+  return result;
 }

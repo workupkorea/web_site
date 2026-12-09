@@ -8,7 +8,7 @@ import LeaveDialog from "./LeaveDialog";
 import SwapDialog from "./SwapDialog";
 import { MAX_SUPPORT_SLOTS, STORE_HEADCOUNT, staffOf, storeOf, worksOn } from "@/lib/lunch-duty";
 import {
-  addExtras, addLeaves, bulkLeave, clearOverride, setHoliday, removeExtra, removeLeave, replaceCell, reshuffle, resetAssignments, setSlots, swapCells,
+  addAbsence, addExtras, addLeaves, bulkLeave, removeAbsence, clearOverride, setHoliday, removeExtra, removeLeave, replaceCell, reshuffle, resetAssignments, setSlots, swapCells,
   type CellRef, type DutyResult,
 } from "./actions";
 
@@ -45,6 +45,8 @@ export default function LunchDutyBoard({ month, prevMonth, nextMonth, roster, ex
   const [extraDraft, setExtraDraft] = useState<string | null>(null); // 인원 추가 팝업
   const [bulkOpen, setBulkOpen] = useState(false);
   const [holidayOpen, setHolidayOpen] = useState(false);
+  const [absenceOpen, setAbsenceOpen] = useState(false);
+  const [absence, setAbsence] = useState({ name: "", from: "", to: "", reason: "" }); // 사무실 직원 배제 기간
   const [holidayDate, setHolidayDate] = useState(`${month}-01`);
   const [filterName, setFilterName] = useState(""); // 직원별 보기(해당 직원이 없는 날은 흐리게)
   // 이름 목록은 가나다순으로 표시한다
@@ -83,7 +85,7 @@ export default function LunchDutyBoard({ month, prevMonth, nextMonth, roster, ex
       <div className={`flex divide-x overflow-hidden rounded border ${past ? "divide-slate-200 border-slate-200 bg-slate-100" : "divide-slate-200 border-slate-300 bg-white"}`}>
         {day.support.map((name, idx) => {
           const isLeaveHit = !!name && day.leaves.includes(name);
-          const changed = day.overridden && day.base[idx] !== name; // 교환·대체로 바뀐 칸
+          const changed = day.base[idx] !== name; // 교환·대체·배제 기간으로 바뀐 칸
           return (
             <button
               key={idx}
@@ -182,6 +184,9 @@ export default function LunchDutyBoard({ month, prevMonth, nextMonth, roster, ex
         <button type="button" aria-expanded={holidayOpen} onClick={() => setHolidayOpen((v) => !v)} className="min-h-11 rounded border border-slate-300 bg-white px-3 text-sm font-semibold">
           휴일 지정 {holidayOpen ? "닫기" : "열기"}
         </button>
+        <button type="button" aria-expanded={absenceOpen} onClick={() => setAbsenceOpen((v) => !v)} className="min-h-11 rounded border border-slate-300 bg-white px-3 text-sm font-semibold">
+          배제 기간 {absenceOpen ? "닫기" : "열기"}
+        </button>
         <Link href="/admin/lunch-duty/roster" className="inline-flex min-h-11 items-center rounded border border-slate-300 bg-white px-3 text-sm font-semibold">명단 관리</Link>
           </>
         )}
@@ -201,6 +206,51 @@ export default function LunchDutyBoard({ month, prevMonth, nextMonth, roster, ex
           <p className="text-xs text-slate-600">
             이 달 휴일: {days.filter((d) => d.holiday).length === 0 ? "없음" : days.filter((d) => d.holiday).map((d) => `${Number(d.date.slice(5, 7))}/${Number(d.date.slice(8))}(${WEEKDAY_LABELS[d.weekday]})`).join(", ")}
           </p>
+        </div>
+      )}
+
+      {isAdminView && absenceOpen && (
+        <div className="space-y-3 rounded border border-violet-200 bg-violet-50 p-3">
+          <div className="flex flex-wrap items-end gap-3">
+            <label className="text-sm">
+              <span className="mb-1 block font-semibold">직원</span>
+              <select value={absence.name} onChange={(e) => setAbsence({ ...absence, name: e.target.value })} className="min-h-11 rounded border border-slate-300 bg-white px-2">
+                <option value="">선택</option>
+                {staffSorted.map((m) => <option key={m.name} value={m.name}>{label(m.name)}</option>)}
+              </select>
+            </label>
+            <label className="text-sm">
+              <span className="mb-1 block font-semibold">시작일</span>
+              <input type="date" value={absence.from} onChange={(e) => setAbsence({ ...absence, from: e.target.value, to: absence.to || e.target.value })} className="min-h-11 rounded border border-slate-300 bg-white px-2" />
+            </label>
+            <label className="text-sm">
+              <span className="mb-1 block font-semibold">종료일</span>
+              <input type="date" value={absence.to} min={absence.from} onChange={(e) => setAbsence({ ...absence, to: e.target.value })} className="min-h-11 rounded border border-slate-300 bg-white px-2" />
+            </label>
+            <label className="text-sm">
+              <span className="mb-1 block font-semibold">사유</span>
+              <input value={absence.reason} maxLength={30} placeholder="예: 휴직" onChange={(e) => setAbsence({ ...absence, reason: e.target.value })} className="min-h-11 w-32 rounded border border-slate-300 bg-white px-2" />
+            </label>
+            <button
+              type="button"
+              disabled={pending || !absence.name || !absence.from || !absence.to}
+              onClick={() => exec(async () => { const res = await addAbsence(absence.name, absence.from, absence.to, absence.reason); if (res.ok) setAbsence({ name: "", from: "", to: "", reason: "" }); return res; })}
+              className="min-h-11 rounded bg-[var(--admin-accent)] px-4 text-sm font-semibold text-white disabled:opacity-40"
+            >
+              기간 등록
+            </button>
+          </div>
+          <p className="text-xs text-slate-600">등록한 기간에는 그 직원을 배정하지 않고, 빠진 칸만 근무 횟수가 적은 다른 직원으로 채웁니다. 다른 날 배정은 그대로입니다.</p>
+          {staffSorted.some((m) => m.absences?.length) && (
+            <ul className="space-y-1 text-sm">
+              {staffSorted.flatMap((m) => (m.absences ?? []).map((a) => (
+                <li key={a.id} className="flex items-center justify-between gap-2 rounded bg-white px-2 py-1">
+                  <span>{m.name} · {a.from} ~ {a.to}{a.reason ? ` · ${a.reason}` : ""}</span>
+                  <button type="button" disabled={pending} onClick={() => { if (window.confirm(`${m.name}님의 배제 기간을 해제할까요?`)) exec(() => removeAbsence(m.name, a.id)); }} className="min-h-9 px-2 text-xs font-semibold underline">해제</button>
+                </li>
+              )))}
+            </ul>
+          )}
         </div>
       )}
 

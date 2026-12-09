@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { getAdminMember } from "@/lib/admin-auth";
 import { getLunchMonth, getLunchRoster, isValidShareToken, mutateLunchMonth, saveLunchRoster } from "@/lib/lunch-duty-server";
 import {
-  MAX_SUPPORT_SLOTS, autoSupportCount, isDateKey, isMonthKey, staffOf, storeOf, type LunchMember, type LunchRole,
+  MAX_SUPPORT_SLOTS, autoSupportCount, isDateKey, isExcluded, isMonthKey, staffOf, storeOf, type LunchMember, type LunchRole,
 } from "@/lib/lunch-duty";
 
 export type DutyResult = { ok: true; message?: string } | { ok: false; error: string };
@@ -132,11 +132,15 @@ export async function swapCells(month: string, a: CellRef, b: CellRef, token?: s
   next.get(a.date)![a.idx] = vb;
   next.get(b.date)![b.idx] = va;
 
+  const roster = await getLunchRoster();
+  const staffByName = new Map(staffOf(roster).map((m) => [m.name, m]));
   // 연차자를 연차일 칸으로 보내거나, 같은 날 중복 배정하는 교환은 막는다
   for (const [date, names] of next) {
     const day = date === da.date ? da : db;
     const hit = names.find((n) => n && day.leaves.includes(n));
     if (hit) return { ok: false, error: `${hit}님은 ${date} 연차라 배정할 수 없습니다.` };
+    const out = names.find((n) => n && isExcluded(staffByName.get(n), date));
+    if (out) return { ok: false, error: `${out}님은 ${date} 배제 기간이라 배정할 수 없습니다.` };
     const filled = names.filter(Boolean);
     if (new Set(filled).size !== filled.length) return { ok: false, error: "같은 날 같은 사람이 두 번 배정됩니다." };
   }
@@ -156,6 +160,7 @@ export async function replaceCell(month: string, cell: CellRef, name: string, to
   const day = result.days.find((d) => d.date === cell.date);
   if (!day || day.full || day.support[cell.idx] === undefined) return { ok: false, error: "대체할 수 없는 칸입니다." };
   if (day.leaves.includes(name)) return { ok: false, error: `${name}님은 ${cell.date} 연차라 배정할 수 없습니다.` };
+  if (isExcluded(staffOf(roster).find((m) => m.name === name), cell.date)) return { ok: false, error: `${name}님은 ${cell.date} 배제 기간이라 배정할 수 없습니다.` };
   if (day.support.some((n, i) => n === name && i !== cell.idx)) return { ok: false, error: "같은 날 이미 배정된 사람입니다." };
   const before = day.support[cell.idx];
   const next = [...day.support];
@@ -209,6 +214,7 @@ async function mutateRoster(change: (list: LunchMember[]) => string | null, mess
   if (!(await saveLunchRoster(list))) return { ok: false, error: "저장하지 못했습니다. 잠시 후 다시 시도해 주세요." };
   revalidatePath("/admin/lunch-duty");
   revalidatePath("/admin/lunch-duty/roster");
+  revalidatePath("/lunch-duty");
   return { ok: true, message };
 }
 
@@ -273,6 +279,32 @@ export async function moveMember(name: string, dir: "up" | "down"): Promise<Duty
     [list[i], list[j]] = [list[j], list[i]];
     return null;
   }, "순서를 변경했습니다.");
+}
+
+/** 사무실 직원 배제 기간 등록 — 이 기간에는 그 직원을 배정에서 빼고, 빠진 칸만 다른 직원으로 채운다. */
+export async function addAbsence(name: string, from: string, to: string, reason: string): Promise<DutyResult> {
+  if (!isDateKey(from) || !isDateKey(to) || from > to) return { ok: false, error: "기간을 확인해 주세요." };
+  const note = reason.trim().slice(0, 30);
+  return mutateRoster((list) => {
+    const m = list.find((x) => x.name === name);
+    if (!m || m.role === "store") return "사무실 직원을 선택해 주세요.";
+    if ((m.absences?.length ?? 0) >= 30) return "배제 기간은 직원당 최대 30건까지 등록할 수 있습니다.";
+    const others = staffOf(list).filter((x) => x.name !== name && !x.absences?.some((a) => a.from <= to && from <= a.to));
+    if (others.length < MAX_SUPPORT_SLOTS) return "같은 기간에 배정 가능한 직원이 너무 적어집니다.";
+    m.absences = [...(m.absences ?? []), { id: crypto.randomUUID(), from, to, ...(note ? { reason: note } : {}) }];
+    return null;
+  }, `${name}님 ${from} ~ ${to} 배제 기간을 등록했습니다. 그 칸만 다른 직원으로 채워집니다.`);
+}
+
+export async function removeAbsence(name: string, id: string): Promise<DutyResult> {
+  if (typeof id !== "string" || id.length > 60) return bad;
+  return mutateRoster((list) => {
+    const m = list.find((x) => x.name === name);
+    if (!m?.absences?.some((a) => a.id === id)) return "이미 해제된 기간입니다.";
+    m.absences = m.absences.filter((a) => a.id !== id);
+    if (m.absences.length === 0) delete m.absences;
+    return null;
+  }, `${name}님 배제 기간을 해제했습니다.`);
 }
 
 // ── 매장 매니저 일괄 등록/취소 (타매장 지원 등 반복 부재를 기간·요일 단위로 한 번에 처리) ──
