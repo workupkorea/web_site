@@ -4,12 +4,14 @@ import { isAdmin } from "@/lib/admin-auth";
 import { logAudit } from "@/lib/audit-server";
 import { sendPushToAllStores } from "@/lib/push";
 import { todayKST } from "@/lib/store-changes";
+import { normalizeNoticeTime, syncScheduledNotices } from "@/lib/notices";
 
 type Params = { params: Promise<{ id: string }> };
 
 export async function GET(_req: Request, { params }: Params) {
   if (!(await isAdmin())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const { id } = await params;
+  await syncScheduledNotices();
   const sb = createAdminClient();
   const { data, error } = await sb
     .from("notices")
@@ -110,6 +112,15 @@ export async function PATCH(req: Request, { params }: Params) {
   if (body.badge !== undefined) {
     patch.badge = body.badge || null;
     summary = summary || "공지 뱃지 수정";
+  }
+  // 개별 오픈·마감 시각 — 빈 값이면 null(전체 시각을 따름).
+  if (body.open_time !== undefined) {
+    patch.open_time = normalizeNoticeTime(body.open_time);
+    summary = summary || "공지 개별 시간 수정";
+  }
+  if (body.close_time !== undefined) {
+    patch.close_time = normalizeNoticeTime(body.close_time);
+    summary = summary || "공지 개별 시간 수정";
   }
   if (Object.keys(patch).length === 0) {
     return NextResponse.json({ error: "수정할 내용이 없습니다." }, { status: 400 });

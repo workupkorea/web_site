@@ -23,12 +23,15 @@ export async function getNoticeSchedule(): Promise<NoticeSchedule> {
 // 오늘 날짜의 "대기" 공지를 전부 "진행중"으로 전환 — 11:00 크론 또는 관리자의 "지금 전체 오픈하기"에서 호출
 export async function openTodaysNotices(opts?: { manual?: boolean }) {
   const sb = createAdminClient();
+  // 크론은 11:00 고정이므로, 설정한 전체 오픈 시각이 아직 안 됐으면 열지 않는다(수동은 즉시).
+  if (!opts?.manual && !isPastKstTime((await getNoticeSchedule()).openTime)) return [];
   const today = todayKST();
   const { data, error } = await sb
     .from("notices")
     .update({ status: "진행중", opened_at: new Date().toISOString() })
     .eq("notice_date", today)
     .eq("status", "대기")
+    .is("open_time", null) // 개별 오픈 시각이 있는 공지는 syncScheduledNotices가 처리한다
     .select("id");
   if (error) throw new Error(error.message);
   const rows = data ?? [];
@@ -51,10 +54,13 @@ export async function openTodaysNotices(opts?: { manual?: boolean }) {
 // "진행중"인 공지를 전부 "마감"으로 전환 — 14:00 크론 또는 관리자의 "지금 전체 마감하기"에서 호출
 export async function closeOpenNotices(opts?: { manual?: boolean }) {
   const sb = createAdminClient();
+  // 크론은 vercel.json에 14:00 고정이므로, 설정한 전체 마감 시각이 아직 안 됐으면 마감하지 않는다(수동은 즉시).
+  if (!opts?.manual && !isPastKstTime((await getNoticeSchedule()).closeTime)) return [];
   const { data, error } = await sb
     .from("notices")
     .update({ status: "마감", closed_at: new Date().toISOString() })
     .eq("status", "진행중")
+    .is("close_time", null) // 개별 마감 시각이 있는 공지는 syncScheduledNotices가 처리한다
     .select("id");
   if (error) throw new Error(error.message);
   const rows = data ?? [];
@@ -70,6 +76,78 @@ export async function closeOpenNotices(opts?: { manual?: boolean }) {
   return rows;
 }
 
+// "HH:MM" 형식 검증 — 개별 시간 입력값 정리용(빈 값/잘못된 값은 null = 전체 시각을 따름)
+export function normalizeNoticeTime(v: unknown): string | null {
+  return typeof v === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(v) ? v : null;
+}
+
+// 개별 오픈·마감 시각이 지정된 공지의 상태를 현재 시각에 맞춰 DB에 반영한다.
+// 전체 크론(11:00/14:00)은 개별 시각이 없는 공지만 처리하므로, 개별 시각 공지는 화면·API가 읽힐 때
+// 이 함수가 대신 전환한다(크론 호출량을 늘리지 않기 위함). 컬럼 미적용 DB에서는 조용히 건너뛴다.
+export async function syncScheduledNotices() {
+  try {
+    const sb = createAdminClient();
+    const today = todayKST();
+    const nowHm = new Date().toLocaleTimeString("en-GB", { timeZone: "Asia/Seoul", hour: "2-digit", minute: "2-digit", hour12: false });
+
+    // 개별 시각 도달한 "대기" → "진행중" (오늘 공지만)
+    const { data: toOpen } = await sb
+      .from("notices")
+      .select("id, open_time")
+      .eq("status", "대기")
+      .eq("notice_date", today)
+      .not("open_time", "is", null);
+    const openIds = (toOpen ?? []).filter((n) => n.open_time <= nowHm).map((n) => n.id);
+    if (openIds.length) {
+      // eq("status","대기")로 실제 전환된 행만 돌려받는다 — 동시에 여러 화면이 읽어도 알림은 한 번만 나간다.
+      const { data: opened } = await sb
+        .from("notices")
+        .update({ status: "진행중", opened_at: new Date().toISOString() })
+        .in("id", openIds)
+        .eq("status", "대기")
+        .select("id");
+      if (opened?.length) {
+        await logAudit({
+          action: "update",
+          resource: "notices",
+          resourceLabel: "공지",
+          summary: `개별 시각 자동 오픈 (${opened.length}건)`,
+          actorName: "시스템",
+        });
+        await sendPushToAllStores({
+          title: "지점 출고 패스",
+          body: `오늘의 공지 ${opened.length}건이 열렸습니다. 출고·패스 여부를 확인해 주세요.`,
+        }).catch(() => {});
+      }
+    }
+
+    // 개별 마감 시각 도달한 "진행중" → "마감" (지난 날짜 공지는 시각과 무관하게 마감)
+    const { data: toClose } = await sb
+      .from("notices")
+      .select("id, close_time, notice_date")
+      .eq("status", "진행중")
+      .not("close_time", "is", null);
+    const closeIds = (toClose ?? [])
+      .filter((n) => n.notice_date < today || n.close_time <= nowHm)
+      .map((n) => n.id);
+    if (closeIds.length) {
+      await sb.from("notices").update({ status: "마감", closed_at: new Date().toISOString() }).in("id", closeIds).eq("status", "진행중");
+    }
+
+    // 개별 시각이 없는 공지는 전체 시각(마감 관리 설정)을 따른다 — 크론 시각이 고정이라 읽기 시점에 맞춰 전환한다.
+    const schedule = await getNoticeSchedule();
+    const closeInstant = new Date(`${today}T${schedule.closeTime}:00+09:00`).toISOString();
+    if (nowHm >= schedule.closeTime) {
+      // 마감 시각 이후에 관리자가 수동으로 다시 연 공지(opened_at이 마감 시각 이후)는 건드리지 않는다.
+      await sb.from("notices").update({ status: "마감", closed_at: new Date().toISOString() })
+        .eq("status", "진행중").eq("notice_date", today).is("close_time", null)
+        .or(`opened_at.is.null,opened_at.lte.${closeInstant}`);
+    }
+  } catch {
+    // 마이그레이션 전(open_time/close_time 컬럼 없음) 등 — 본 화면은 계속 동작해야 한다.
+  }
+}
+
 export type NoticeCard = {
   notice: {
     id: string;
@@ -80,6 +158,8 @@ export type NoticeCard = {
     extraImages: string[];
     // 대표 썸네일이 세로형이면 잘라내지 않고 전체를 보여준다(컬럼 미적용 시 항상 false).
     imagePortrait: boolean;
+    // 공지별 개별 마감 시각("HH:MM"). null이면 전체 마감 시각을 따른다(컬럼 미적용 시 항상 null).
+    closeTime: string | null;
   };
   product: {
     // 실제 상품(products 테이블) 연결이 있으면 그 id, 마감패스 전용(공지에만 존재)이면 null.
@@ -104,6 +184,7 @@ export type PassContext = {
 // 주지 않으면 기본("오늘" 실시간) 동작이다. 지점 인증은 토큰 매칭이 전부다(별도 로그인 없음).
 export async function getPassContextByToken(token: string, date?: string): Promise<PassContext | null> {
   const sb = createAdminClient();
+  await syncScheduledNotices();
 
   const { data: store, error: storeErr } = await sb
     .from("stores")
@@ -146,6 +227,8 @@ export async function getPassContextByToken(token: string, date?: string): Promi
   // 세로 플래그는 별도 조회 — 마이그레이션 전이라 컬럼이 없어도 본 화면이 깨지지 않게 오류는 무시한다.
   const { data: portraitRows } = await sb.from("notices").select("id, temp_image_portrait").in("id", noticeIds);
   const portraitById = new Map((portraitRows ?? []).map((r) => [r.id as string, Boolean(r.temp_image_portrait)]));
+  const { data: timeRows } = await sb.from("notices").select("id, close_time").in("id", noticeIds);
+  const closeTimeById = new Map((timeRows ?? []).map((r) => [r.id as string, (r.close_time as string | null) ?? null]));
   const { data: entries } = await sb
     .from("pass_entries")
     .select("notice_id, status, updated_at")
@@ -184,6 +267,7 @@ export async function getPassContextByToken(token: string, date?: string): Promi
         description: n.description ?? null,
         extraImages: (n.extra_images ?? []) as string[],
         imagePortrait: portraitById.get(n.id) ?? false,
+        closeTime: closeTimeById.get(n.id) ?? null,
       },
       product,
       passStatus: (entry?.status as PassStatus) ?? "출고",
@@ -206,16 +290,19 @@ function isPastKstTime(hhmm: string): boolean {
 // 실제 시계가 마감 시각을 지났으면 거부해야 한다.
 export async function setPassStatus(noticeId: string, storeId: number, status: PassStatus) {
   const sb = createAdminClient();
+  await syncScheduledNotices();
   const { data: notice, error: noticeErr } = await sb
     .from("notices")
     .select("id, status")
     .eq("id", noticeId)
     .maybeSingle();
+  // 공지별 개별 마감 시각(없으면 전체 시각). 컬럼 미적용 DB에서는 null로 처리된다.
+  const { data: timeRow } = await sb.from("notices").select("close_time").eq("id", noticeId).maybeSingle();
   if (noticeErr || !notice) throw new Error("공지를 찾을 수 없습니다.");
   if (notice.status !== "진행중") throw new Error("마감된 공지는 수정할 수 없습니다.");
 
   const schedule = await getNoticeSchedule();
-  if (isPastKstTime(schedule.closeTime)) throw new Error("마감된 공지는 수정할 수 없습니다.");
+  if (isPastKstTime((timeRow?.close_time as string | null) || schedule.closeTime)) throw new Error("마감된 공지는 수정할 수 없습니다.");
 
   const { data, error } = await sb
     .from("pass_entries")

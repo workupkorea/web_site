@@ -13,6 +13,7 @@ import { useIsPastClose } from "@/lib/hooks/useIsPastClose";
 import { getShipName } from "@/data/store-ship-names";
 import { todayKST } from "@/lib/store-changes";
 import NoticeDateField from "./_components/NoticeDateField";
+import NoticeTimeFields from "./_components/NoticeTimeFields";
 import ShareExcelModal from "./_components/ShareExcelModal";
 
 const DEFAULT_CLOSE_TIME = "14:00";
@@ -26,6 +27,8 @@ type NoticeRow = {
   status: NoticeStatus;
   opened_at: string | null;
   closed_at: string | null;
+  open_time?: string | null;
+  close_time?: string | null;
   description: string | null;
   extra_images: string[];
   temp_name: string | null;
@@ -267,6 +270,7 @@ export default function NoticesPreviewPage() {
   };
 
   const [reregDate, setReregDate] = useState("");
+  const [reregTimes, setReregTimes] = useState({ openTime: "", closeTime: "" });
 
   const openReregister = (n: NoticeRow) => {
     setReregisterSource(n);
@@ -657,6 +661,8 @@ export default function NoticesPreviewPage() {
                                   status={n.status}
                                   openedAt={n.opened_at}
                                   closedAt={n.closed_at}
+                                  openTime={n.open_time ?? null}
+                                  closeTime={n.close_time ?? null}
                                   pastCloseHint={isPastClose}
                                   onChanged={(status, data) =>
                                     setNotices((prev) => prev.map((x) => (x.id === n.id ? { ...x, status, ...data } : x)))
@@ -817,6 +823,8 @@ export default function NoticesPreviewPage() {
                           status={selectedNotice.status}
                           openedAt={selectedNotice.opened_at}
                           closedAt={selectedNotice.closed_at}
+                          openTime={selectedNotice.open_time ?? null}
+                          closeTime={selectedNotice.close_time ?? null}
                           pastCloseHint={isPastClose}
                           onChanged={(status, data) =>
                             setNotices((prev) => prev.map((n) => (n.id === selectedNotice.id ? { ...n, status, ...data } : n)))
@@ -878,6 +886,7 @@ export default function NoticesPreviewPage() {
               {reregError && <div className="px-4 py-3 bg-red-50 border border-red-200 text-red-600 text-sm rounded-lg">{reregError}</div>}
 
               <NoticeDateField value={reregDate} onChange={setReregDate} />
+              <NoticeTimeFields openTime={reregTimes.openTime} closeTime={reregTimes.closeTime} onChange={setReregTimes} />
 
               {/* 뱃지 선택 */}
               <div>
@@ -954,6 +963,8 @@ export default function NoticesPreviewPage() {
                         headers: { "Content-Type": "application/json" },
                         body: JSON.stringify({
                           notice_date: reregDate,
+                          open_time: reregTimes.openTime || undefined,
+                          close_time: reregTimes.closeTime || undefined,
                           product_id: reregisterSource.product_id,
                           temp_name: reregisterSource.product_id ? null : reregName.trim(),
                           temp_image_url: reregisterSource.product_id ? null : (reregCover || null),

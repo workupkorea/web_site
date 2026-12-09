@@ -4,6 +4,7 @@ import { isAdmin } from "@/lib/admin-auth";
 import { getBulkShipStoreIds } from "@/lib/wjumun-sync";
 import { todayKST } from "@/lib/store-changes";
 import { fetchPassEntries } from "@/lib/pass-entries";
+import { syncScheduledNotices } from "@/lib/notices";
 
 type StoreAgg = { name: string; pass: number; outbound: number };
 type StoreStat = { store_id: number; store_name: string; store_code: string | null; ship_name: string | null; total: number; outbound: number; pass: number };
@@ -20,6 +21,7 @@ function toRows(m: Map<number, StoreAgg>, codeById: Map<number, { code: string |
 //  직접 reduce하는 방식이라 동일한 관례를 따른다).
 export async function GET(req: Request) {
   if (!(await isAdmin())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  await syncScheduledNotices();
   const sb = createAdminClient();
 
   // 기본 90일, days=0이면 전체

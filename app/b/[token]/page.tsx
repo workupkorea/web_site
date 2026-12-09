@@ -49,6 +49,7 @@ export default async function BranchPassPage({ params, searchParams }: Props) {
     imagePortrait: card.notice.imagePortrait,
     passStatus: card.passStatus,
     updatedAt: card.updatedAt,
+    closeTime: card.notice.closeTime,
   }));
 
   return (
