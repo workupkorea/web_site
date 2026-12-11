@@ -1,9 +1,9 @@
-import { getAdminMember } from "@/lib/admin-auth";
+import { getPrintStudioMember } from "@/lib/admin-auth";
 import { validPrintImageUrl } from "@/lib/print-studio";
 
 export const maxDuration = 30;
 export async function GET(req: Request) {
-  if (!(await getAdminMember())) return Response.json({ error: "로그인이 필요합니다." }, { status: 401 });
+  if (!(await getPrintStudioMember())) return Response.json({ error: "로그인이 필요합니다." }, { status: 401 });
   const url = new URL(req.url).searchParams.get("url") ?? "";
   if (!validPrintImageUrl(url)) return Response.json({ error: "허용되지 않은 이미지 주소입니다." }, { status: 400 });
   try {

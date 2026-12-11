@@ -1,9 +1,9 @@
-import { getAdminMember } from "@/lib/admin-auth";
+import { getPrintStudioMember } from "@/lib/admin-auth";
 import { createAdminClient } from "@/lib/supabase-server";
 import { PRINT_BUCKET } from "@/lib/print-studio";
 export const dynamic = "force-dynamic";
 export async function GET(req: Request) {
-  if (!(await getAdminMember())) return Response.json({ error: "로그인이 필요합니다." }, { status: 401 });
+  if (!(await getPrintStudioMember())) return Response.json({ error: "로그인이 필요합니다." }, { status: 401 });
   const asset = new URL(req.url).searchParams.get("asset");
   if (asset && !/^[0-9a-f]{64}\.(png|jpg)$/.test(asset)) return new Response("Not found", { status: 404 });
   try {

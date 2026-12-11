@@ -1,4 +1,4 @@
-import { getAdminMember } from "@/lib/admin-auth";
+import { getPrintStudioMember } from "@/lib/admin-auth";
 import { createAdminClient } from "@/lib/supabase-server";
 import { readWjumunPrintProducts } from "@/lib/wjumun-sync";
 import { parsePrintProducts, PRINT_SEARCH_FIELDS, type PrintSearchField } from "@/lib/print-studio-products";
@@ -6,7 +6,7 @@ import { parsePrintProducts, PRINT_SEARCH_FIELDS, type PrintSearchField } from "
 export const maxDuration = 60;
 export const dynamic = "force-dynamic";
 export async function GET(req: Request) {
-  if (!(await getAdminMember())) return Response.json({ error: "로그인이 필요합니다." }, { status: 401 });
+  if (!(await getPrintStudioMember())) return Response.json({ error: "로그인이 필요합니다." }, { status: 401 });
   const params = new URL(req.url).searchParams, query = params.get("q")?.trim() ?? "", field = params.get("field") ?? "name", page = Number(params.get("page") ?? 1);
   if (!query || query.length > 100 || !Object.hasOwn(PRINT_SEARCH_FIELDS, field) || !Number.isInteger(page) || page < 1 || page > 1000) return Response.json({ error: "검색어·검색 구분을 확인해 주세요." }, { status: 400 });
   try {

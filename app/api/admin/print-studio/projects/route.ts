@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { randomUUID } from "node:crypto";
-import { getAdminMember } from "@/lib/admin-auth";
+import { getPrintStudioMember } from "@/lib/admin-auth";
 import { createAdminClient } from "@/lib/supabase-server";
 import { PRINT_BUCKET, PRINT_MAX_BYTES, UUID_RE, printOwnerKey, samePrintOrigin, validPrintObjectPath } from "@/lib/print-studio";
 
@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 const json = (data: unknown, status = 200) => NextResponse.json(data, { status, headers: { "Cache-Control": "private, no-store" } });
 const unavailable = () => json({ error: "전단 저장 공간을 준비하지 못했습니다. 관리자에게 저장 공간 설정을 확인해 주세요." }, 503);
 export async function GET(req: Request) {
-  const member = await getAdminMember();
+  const member = await getPrintStudioMember();
   if (!member) return json({ error: "로그인이 필요합니다." }, 401);
   const sb = createAdminClient(), owner = printOwnerKey(member.id), id = new URL(req.url).searchParams.get("id");
   if (id && !UUID_RE.test(id)) return json({ error: "작업 번호가 올바르지 않습니다." }, 400);
@@ -25,7 +25,7 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
-  const member = await getAdminMember();
+  const member = await getPrintStudioMember();
   if (!member) return json({ error: "로그인이 필요합니다." }, 401);
   if (!samePrintOrigin(req)) return json({ error: "허용되지 않은 요청입니다." }, 403);
   if (Number(req.headers.get("content-length")) > 10000) return json({ error: "요청이 너무 큽니다." }, 413);

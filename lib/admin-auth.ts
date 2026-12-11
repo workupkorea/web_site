@@ -8,6 +8,10 @@ import { ADMIN_SESSION_COOKIE, verifyAdminSession } from "./admin-session";
 
 export const ADMIN_GRADE = "관리자";
 export const SUPER_ADMIN_GRADE = "S관리자";
+// 지점 점주 — 관리자 화면은 못 들어가고 전단 스튜디오만 쓴다.
+export const OWNER_GRADE = "점주";
+const ADMIN_GRADES = [ADMIN_GRADE, SUPER_ADMIN_GRADE];
+export const SIGNED_SESSION_GRADES = [...ADMIN_GRADES, OWNER_GRADE];
 
 export type AdminMember = {
   id: string | number;
@@ -17,8 +21,8 @@ export type AdminMember = {
   status: string;
 };
 
-// 현재 요청의 로그인 회원이 관리자면 회원 정보를, 아니면 null 을 반환한다.
-export async function getAdminMember(): Promise<AdminMember | null> {
+// 서명된 세션을 가진 활성 회원이 허용 등급이면 회원 정보를, 아니면 null 을 반환한다.
+async function getSessionMember(grades: string[]): Promise<AdminMember | null> {
   try {
     const store = await cookies();
     const memberId = store.get("wu-member")?.value;
@@ -33,13 +37,23 @@ export async function getAdminMember(): Promise<AdminMember | null> {
       .maybeSingle();
 
     if (!data || data.status !== "active") return null;
-    if (data.grade !== ADMIN_GRADE && data.grade !== SUPER_ADMIN_GRADE) return null;
+    if (!grades.includes(data.grade)) return null;
     const { password_hash: passwordHash, ...admin } = data;
     if (!passwordHash || !verifyAdminSession(session, String(admin.id), passwordHash)) return null;
     return admin as AdminMember;
   } catch {
     return null;
   }
+}
+
+// 현재 요청의 로그인 회원이 관리자면 회원 정보를, 아니면 null 을 반환한다.
+export async function getAdminMember(): Promise<AdminMember | null> {
+  return getSessionMember(ADMIN_GRADES);
+}
+
+// 전단 스튜디오 전용 — 관리자 + 점주. 다른 관리자 기능에는 쓰지 말 것.
+export async function getPrintStudioMember(): Promise<AdminMember | null> {
+  return getSessionMember(SIGNED_SESSION_GRADES);
 }
 
 // 관리자 페이지/ API 보호용 불리언 체크.

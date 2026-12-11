@@ -48,7 +48,7 @@ const STATUS_META: Record<string, { label: string; cls: string }> = {
 const CARD_H = "lg:h-[260px]";
 const CARD_CLS = "bg-white border border-gray-300";
 
-const VISIBLE_GRADES = ["일반회원", "VIP", "VVIP", "도매회원", "거래처"];
+const VISIBLE_GRADES = ["일반회원", "VIP", "VVIP", "도매회원", "거래처", "점주"];
 
 function fmtDate(iso: string): string {
   const d = new Date(iso);
@@ -63,6 +63,7 @@ const GRADE_COLOR: Record<string, string> = {
   VVIP:    "bg-purple-100 text-purple-700",
   도매회원:  "bg-blue-100 text-blue-700",
   거래처:   "bg-green-100 text-green-700",
+  점주:    "bg-orange-100 text-orange-700",
   관리자:   "bg-red-100 text-red-700",
 };
 
@@ -408,6 +409,13 @@ export default function MyPage() {
                     {member.grade}
                   </span>
                 </div>
+              )}
+              {member.grade === "점주" && (
+                // 세션 쿠키를 서버에서 확인해야 하므로 전체 페이지 이동(a)을 쓴다.
+                <a href="/flyer-studio"
+                  className="flex min-h-11 w-full items-center justify-center bg-[#303236] text-sm font-bold text-white rounded-lg">
+                  전단·쿠폰 만들기
+                </a>
               )}
               <button onClick={() => setShowPasswordModal(true)}
                 className="w-full mt-1 py-2.5 border border-gray-200 text-sm font-medium text-gray-600 rounded-lg hover:bg-gray-50 hover:border-gray-300 transition-colors">

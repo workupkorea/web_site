@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase-server";
 import { hashPassword } from "@/lib/password";
 import { cookies } from "next/headers";
-import { ADMIN_GRADE, SUPER_ADMIN_GRADE } from "@/lib/admin-auth";
+import { SIGNED_SESSION_GRADES } from "@/lib/admin-auth";
 import { ADMIN_SESSION_AGE, ADMIN_SESSION_COOKIE, createAdminSession } from "@/lib/admin-session";
 
 export async function POST(req: Request) {
@@ -39,7 +39,7 @@ export async function POST(req: Request) {
       path: "/",
     });
 
-    if (member.grade === ADMIN_GRADE || member.grade === SUPER_ADMIN_GRADE) {
+    if (SIGNED_SESSION_GRADES.includes(member.grade)) {
       cookieStore.set(ADMIN_SESSION_COOKIE, createAdminSession(String(member.id), member.password_hash), {
         httpOnly: true,
         secure: process.env.NODE_ENV === "production",
