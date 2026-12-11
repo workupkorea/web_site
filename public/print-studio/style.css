@@ -19,3 +19,13 @@
 @media(max-width:1000px){.catalog-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.catalog-search{flex-wrap:wrap}.catalog-toolbar{flex-wrap:wrap}}@media(max-width:650px){.catalog-grid{grid-template-columns:repeat(2,minmax(0,1fr));padding:0 15px 15px;gap:8px}.catalog-top,.catalog-search,.catalog-toolbar,.catalog-bottom{padding:15px}.catalog-top h2{font-size:20px}.catalog-top button{font-size:10px}.catalog-toolbar>div{flex-wrap:wrap}.catalog-photo{height:130px}.catalog-search>select{width:130px}}
 
 .cloud-status{font-size:10px;color:#7f8977;margin-right:5px}.cloud-dialog{max-width:620px;width:92vw;padding:25px;background:#f9faf6}.cloud-dialog-head{display:flex;align-items:center;justify-content:space-between}.cloud-dialog-head h2{margin:6px 0 10px;font-size:23px}.cloud-projects{max-height:35vh;overflow-y:auto;display:grid;gap:8px;margin:18px 0}.cloud-project{display:flex;justify-content:space-between;text-align:left;width:100%;padding:13px}.cloud-project small{display:block;margin-top:5px;color:#8a9481;font-size:10px}.cloud-project>b{font-size:12px}.cloud-dialog hr{border:0;border-top:1px solid #e3e7dc;margin:18px 0}.cloud-dialog h3{font-size:14px}.cloud-dialog #cloudSaveTitle{margin-top:8px}#cloudSaveAs{margin-right:6px}.catalog-bottom>a{display:inline-block;font-size:10px;color:#5e6e52;margin-top:8px}.top-actions{gap:5px}.top-actions button{white-space:nowrap;font-size:11px}.catalog-entry .subtle{margin-top:6px}.web-return{font-size:10px;color:#8c9780;margin-left:8px;text-decoration:none}@media(max-width:1250px){.save-state{display:none}.project-title{max-width:135px}.cloud-status{display:none}.wordmark small{display:none}}@media print{.cloud-dialog,.catalog-dialog{display:none!important}}
+
+/* 명함·쿠폰 모드 */
+.card-only{display:none!important}body.card-mode .card-only{display:block!important}body.card-mode .flyer-only,body.card-mode .canvas-meta span:last-child,body.card-mode .stage-bottom .bottom-right{display:none!important}.card-text{cursor:move}
+.mode-switch{display:flex;flex:none;gap:2px;padding:3px;margin-right:12px;border-radius:8px;background:#eff0ea}
+.mode-switch button{border:0;background:transparent;padding:7px 14px;border-radius:6px;font-size:12px;font-weight:700;color:#6f746a;white-space:nowrap}
+.mode-switch button[aria-pressed=true]{background:#f5522b;color:#fff}
+body.card-mode .canvas-scroll,body.card-mode .canvas-meta{background-color:#e6ebf4}
+#paperMeta{font-weight:700}
+@media screen and (max-width:760px){body{display:flex;flex-direction:column;height:100vh}.topbar{height:auto;min-height:64px;flex:none;padding:8px 12px;row-gap:6px}.top-actions{flex-wrap:wrap;justify-content:flex-end}.workspace{flex:1;height:auto;min-height:0}}
+.coupon-templates button{min-height:44px}

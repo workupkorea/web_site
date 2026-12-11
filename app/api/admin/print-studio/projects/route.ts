@@ -42,7 +42,7 @@ export async function POST(req: Request) {
     return json({ uploadUrl: data.signedUrl, path, revision, maxBytes: PRINT_MAX_BYTES });
   }
   if (body.action !== "commit" || !validPrintObjectPath(body.path, owner, body.id) || !UUID_RE.test(body.revision ?? "") || !body.path.endsWith(`/${body.revision}.json`)) return json({ error: "저장 정보가 올바르지 않습니다." }, 400);
-  if (typeof body.title !== "string" || !body.title.trim() || body.title.length > 200 || ![body.width, body.height].every(v => Number.isFinite(v) && v >= 80 && v <= 1000) || !Number.isInteger(body.cellCount) || body.cellCount < 1 || body.cellCount > 144) return json({ error: "작업 정보가 올바르지 않습니다." }, 400);
+  if (typeof body.title !== "string" || !body.title.trim() || body.title.length > 200 || ![body.width, body.height].every(v => Number.isFinite(v) && v >= 30 && v <= 1000) || !Number.isInteger(body.cellCount) || body.cellCount < 1 || body.cellCount > 144) return json({ error: "작업 정보가 올바르지 않습니다." }, 400);
   const fileName = body.path.split("/").pop(), folder = `${owner}/${body.id}`;
   const { data: files, error: fileError } = await sb.storage.from(PRINT_BUCKET).list(folder, { search: fileName, limit: 5 });
   const file = files?.find(f => f.name === fileName);
