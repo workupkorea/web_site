@@ -59,7 +59,8 @@ export const eventRounds = (event: PromotionEvent) => buildRounds(event.start, e
 function roundStatus(round: DrawRound, { winners, excluded, entries }: State, now: Date, test = false) {
   const inRound = test ? entries : entries.filter((entry) => {
     const day = KOREA_DAY.format(new Date(entry.created_at));
-    return day >= round.from && day <= round.to;
+    // 하한 없음: 이전 주차 응모 중 미당첨자도 다음 주차 추첨 대상이다(당첨자는 blockedPhones 가 제외).
+    return day <= round.to;
   });
   // 추첨 후 당첨자만 검수하므로 검수 대기도 후보다. 반려는 loadState 에서 이미 빠진다.
   const eligible = inRound;
