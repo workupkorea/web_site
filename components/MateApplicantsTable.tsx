@@ -87,7 +87,7 @@ export default function MateApplicantsTable({ rows, round, title, quotas, pagina
       </div>
       {message && <p role="status" className="mt-2 text-sm">{message}</p>}
       <p role="status" className="sr-only">{copyStatus?.copied ? "인스타그램 아이디를 복사했습니다." : ""}</p>
-      {paginated && rows.length > 0 && <p className="mt-2 text-xs text-slate-600">그룹별 지원자 수는 현재 페이지 기준입니다.</p>}
+      {paginated && rows.length > 0 && <p className="mt-2 text-xs text-slate-600">그룹별 지원자 수는 불러온 지원자 기준입니다.</p>}
       {rows.length > 0 && (
         <div className="mt-2 overflow-x-auto rounded-md border border-slate-200">
           <table className="w-full min-w-[900px] text-center text-sm [&_tr>*:not(:last-child)]:border-r [&_tr>*]:border-slate-200" aria-label="지원자 목록">

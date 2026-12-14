@@ -163,7 +163,8 @@ export default async function AdminMatePage({ searchParams }: {
   const feed = typeof search.feed === "string" && Object.hasOwn(MATE_STYLES, search.feed) ? search.feed as MateApplicationFilters["feed"] : undefined;
   const gender = typeof search.gender === "string" && Object.hasOwn(MATE_APPLICATION_GENDERS, search.gender) ? search.gender as MateApplicationFilters["gender"] : undefined;
   const region = typeof search.region === "string" && Object.hasOwn(MATE_REGION_PREFIXES, search.region) ? search.region as MateApplicationFilters["region"] : undefined;
-  const page = typeof search.page === "string" && /^\d{1,6}$/.test(search.page) ? Math.max(1, Number(search.page)) : 1;
+  // 모집중 목록은 "더보기"로 pageSize씩 추가 로딩한다 (page = 현재까지 불러온 묶음 수)
+  const page = typeof search.page === "string" && /^\d{1,3}$/.test(search.page) ? Math.max(1, Number(search.page)) : 1;
 
   let activityList: Awaited<ReturnType<typeof listMateActivities>> = { data: [] as MateActivity[], error: null };
   let activityProgress = { data: [] as MateActivityProgress[] | null, error: false };
@@ -174,7 +175,7 @@ export default async function AdminMatePage({ searchParams }: {
   let mates: MateApplication[] | null = null;
   let resultRecords: Awaited<ReturnType<typeof listMateResultRecords>> | null = null;
   if (!creating && selected && stage === "recruitment") {
-    const result = await listMateApplications(selected.round, status, (page - 1) * pageSize, pageSize, { feed, gender, region });
+    const result = await listMateApplications(selected.round, status, 0, page * pageSize, { feed, gender, region });
     applications = result.data ?? [];
     count = result.count ?? 0;
     listFailed = Boolean(result.error);
@@ -229,7 +230,12 @@ export default async function AdminMatePage({ searchParams }: {
   const contentButton = toolbarButton + " border-emerald-200 bg-emerald-50 text-emerald-900 hover:bg-emerald-100";
   const recruitmentHref = selected && stage === "recruitment"
     ? `/admin/mate?stage=recruitment&round=${selected.round}` : "/admin/mate?stage=recruitment";
-  const newCohort = <Link href={`${recruitmentHref}&create=1`} className={primaryButton}>새 기수 등록</Link>;
+  const excelQuery = new URLSearchParams({ round: String(selected?.round ?? ""), status });
+  if (feed) excelQuery.set("feed", feed);
+  if (gender) excelQuery.set("gender", gender);
+  if (region) excelQuery.set("region", region);
+  const excelHref = `/api/admin/mate/applications?${excelQuery}`;
+  const newCohort =<Link href={`${recruitmentHref}&create=1`} className={primaryButton}>새 기수 등록</Link>;
   const inlinePanel = openedActivity !== null && selected ? (
     <ActivityManagement
       search={{ round: String(selected.round), activity: typeof openedActivity === "number" ? String(openedActivity) : undefined,
@@ -251,12 +257,13 @@ export default async function AdminMatePage({ searchParams }: {
   const applicantsSection = !creating && selected && stage === "recruitment" ? (
     <section className={panel}>
     <MateApplicantsTable
-      key={`${selected.round}:${stage}:${status}:${feed}:${gender}:${region}:${page}`}
+      key={`${selected.round}:${stage}:${status}:${feed}:${gender}:${region}`}
       round={selected.round}
       title={applicantsTitle}
       quotas={{ outdoor: selected.outdoor_quota, work: selected.work_quota, lifestyle: selected.lifestyle_quota }}
-      paginated={page > 1 || count > pageSize}
-      filter={<MateFilterForm>
+      paginated={count > applications.length}
+      filter={<>
+      <MateFilterForm>
         <input type="hidden" name="round" value={selected.round} />
         <input type="hidden" name="stage" value={stage} />
         <select aria-label="심사 상태" className={filterClass} name="status" defaultValue={status}>
@@ -275,7 +282,9 @@ export default async function AdminMatePage({ searchParams }: {
           <option value="">지역 전체</option>
           {Object.keys(MATE_REGION_PREFIXES).map((value) => <option key={value}>{value}</option>)}
         </select>
-      </MateFilterForm>}
+      </MateFilterForm>
+      <a href={excelHref} download className={secondaryButton + " min-h-11 md:min-h-9"}>엑셀 다운로드</a>
+      </>}
       rows={applications.map((application) => ({
         id: application.id,
         name: application.name,
@@ -292,10 +301,10 @@ export default async function AdminMatePage({ searchParams }: {
     >
     {listFailed && <p role="alert" className="mt-3 text-sm text-red-700">지원자 목록을 불러오지 못했습니다.</p>}
     {!listFailed && !applications.length && <p className="mt-3 rounded-md bg-slate-50 p-3 text-sm">이 조건에 맞는 지원서가 없습니다.</p>}
-    {!listFailed && (page > 1 || count > pageSize) && <nav aria-label="지원자 목록 페이지" className="mt-4 flex items-center gap-3 text-sm">
-      {page > 1 && <Link href={overviewHref(page - 1)} className={outlineClass}>이전</Link>}
-      <span>{page} 페이지</span>
-      {page * pageSize < count && <Link href={overviewHref(page + 1)} className={outlineClass}>다음</Link>}
+    {!listFailed && count > applications.length && <nav aria-label="지원자 목록 더보기" className="mt-4 flex items-center justify-center gap-3 text-sm">
+      <Link href={overviewHref(page + 1)} scroll={false} prefetch={false} className={outlineClass}>
+        더보기 ({applications.length.toLocaleString("ko-KR")} / {count.toLocaleString("ko-KR")}명)
+      </Link>
     </nav>}
     </MateApplicantsTable>
   </section>
