@@ -107,6 +107,7 @@ export default function ShoeGuideAdmin({ embedded = false, logoSrc = DEFAULT_LOG
 
   // ───── 이름 붙여 저장하는 버전(공용 저장본과 별개) ─────
   type VersionMeta = { id: string; name: string; savedAt: string; savedBy: string; itemCount: number };
+  const [tableOpen, setTableOpen] = useState(false);
   const [vOpen, setVOpen] = useState(false);
   const [versions, setVersions] = useState<VersionMeta[]>([]);
   const [vBusy, setVBusy] = useState(false);
@@ -209,6 +210,7 @@ export default function ShoeGuideAdmin({ embedded = false, logoSrc = DEFAULT_LOG
           <button className={btn} onClick={() => { if (!dirty || confirm("저장하지 않은 수정을 버리고 저장본을 다시 불러올까요?")) void load(); }}>되돌리기</button>
           <button className={btn} onClick={() => void saveAs()} disabled={vBusy}>다른 이름으로 저장</button>
           <button className={btn} onClick={() => { setVOpen(true); void refreshVersions(); }}>버전 목록</button>
+          <button className={btn} onClick={() => setTableOpen(true)}>표로 편집</button>
           <button className={btn} onClick={() => void makeRequestLink()}>수정 요청 링크</button>
           {!embedded && <button className={btn} onClick={() => { const m = openPrint(config, logoSrc); if (m) setError(m); }}>PDF 저장 · 인쇄</button>}
           {!embedded && <button className={btnDark} onClick={() => void save()} disabled={saving || !dirty}>{saving ? "저장 중…" : "저장"}</button>}
@@ -222,6 +224,7 @@ export default function ShoeGuideAdmin({ embedded = false, logoSrc = DEFAULT_LOG
           <button className={btn} onClick={() => setReqLink("")}>닫기</button>
         </div>
       )}
+      {tableOpen && <TableEditor config={config} saving={saving} onClose={() => setTableOpen(false)} onSave={async (items) => { const ok = await save((c) => ({ ...c, items })); if (ok) setTableOpen(false); return ok; }} />}
       {vOpen && (
         <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/40 p-6" onClick={() => setVOpen(false)}>
           <div className="mt-10 w-full max-w-xl rounded-lg bg-white shadow-xl" onClick={(e) => e.stopPropagation()}>
@@ -665,6 +668,78 @@ function GlossaryTab({ config, update }: TabProps) {
           <button className={btn} onClick={() => setBox(i, { rows: [...b.rows, { label: "", name: "", text: "" }] })}>소재 추가</button>
         </div>
       ))}
+    </div>
+  );
+}
+
+
+// ───────── 표로 편집(여러 제품을 한 화면에서 한꺼번에 수정) ─────────
+const GRADE_OPTIONS = ["경작업용", "보통작업용", "중작업용"];
+const cell = "w-full min-w-0 border-0 bg-transparent px-1.5 py-1.5 text-sm outline-none focus:bg-yellow-50";
+
+function TableEditor({ config, saving, onClose, onSave }: { config: GuideConfig; saving: boolean; onClose: () => void; onSave: (items: ShoeItem[]) => Promise<boolean> }) {
+  const [rows, setRows] = useState<ShoeItem[]>(config.items);
+  const [q, setQ] = useState("");
+  const orig = useMemo(() => new Map(config.items.map((i) => [i.id, i])), [config.items]);
+  const isChanged = (r: ShoeItem) => { const o = orig.get(r.id); return !o || JSON.stringify(o) !== JSON.stringify(r); };
+  const changed = rows.filter(isChanged).length;
+  const removed = config.items.filter((i) => !rows.some((r) => r.id === i.id)).length;
+  const dirty = changed > 0 || removed > 0;
+  const patch = (id: string, p: Partial<ShoeItem>) => setRows((rs) => rs.map((r) => (r.id === id ? { ...r, ...p } : r)));
+  const needle = q.trim().toLowerCase();
+  const shown = needle ? rows.filter((r) => `${r.brand} ${r.model}`.toLowerCase().includes(needle)) : rows;
+  const th = "sticky top-0 z-10 whitespace-nowrap border-b border-slate-300 bg-slate-100 px-1.5 py-2 text-left text-xs font-bold text-slate-700";
+  return (
+    <div className="fixed inset-0 z-40 flex flex-col bg-white">
+      <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 px-4 py-2.5">
+        <h2 className="text-base font-bold text-slate-900">표로 편집</h2>
+        <span className="text-sm text-slate-500">제품 {rows.length}개{dirty ? ` · 수정 ${changed}건${removed ? ` · 삭제 ${removed}건` : ""}` : ""}</span>
+        <input className={`${field} !w-56`} placeholder="브랜드·모델 검색" value={q} onChange={(e) => setQ(e.target.value)} />
+        <div className="ml-auto flex items-center gap-2">
+          <button className={btn} onClick={() => setRows((rs) => [...rs, blankItem()])}>행 추가</button>
+          <button className={btn} onClick={() => { if (!dirty || confirm("저장하지 않은 수정을 버리고 닫을까요?")) onClose(); }}>닫기</button>
+          <button className={btnDark} disabled={!dirty || saving} onClick={() => void onSave(rows)}>{saving ? "저장 중…" : "전체 저장"}</button>
+        </div>
+      </div>
+      <div className="min-h-0 flex-1 overflow-auto">
+        <table className="w-full min-w-[1200px] border-collapse text-sm">
+          <thead>
+            <tr>
+              <th className={th}>사진</th><th className={th}>브랜드</th><th className={th}>모델명</th><th className={th}>가격(원)</th>
+              <th className={th}>사이즈</th><th className={th}>등급</th><th className={th}>인치</th><th className={th}>결속</th>
+              <th className={th}>소재</th><th className={th}>특징 (| 로 구분)</th><th className={th}>구간</th><th className={th}>숨김</th><th className={th}> </th>
+            </tr>
+          </thead>
+          <tbody>
+            {shown.map((r) => (
+              <tr key={r.id} className={`border-b border-slate-200 ${isChanged(r) ? "bg-amber-50" : "hover:bg-slate-50"}`}>
+                <td className="w-12 px-1.5 py-1">{r.image ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={r.image} alt="" className="h-9 w-12 object-contain" /> : <span className="text-xs text-slate-400">없음</span>}</td>
+                <td className="w-36"><input className={cell} value={r.brand} onChange={(e) => patch(r.id, { brand: e.target.value })} /></td>
+                <td className="w-36"><input className={`${cell} font-semibold`} value={r.model} onChange={(e) => patch(r.id, { model: e.target.value })} /></td>
+                <td className="w-28"><input className={cell} inputMode="numeric" value={r.price ? r.price.toLocaleString("ko-KR") : ""} onChange={(e) => patch(r.id, { price: Number(e.target.value.replace(/[^0-9]/g, "")) || 0 })} /></td>
+                <td className="w-28"><input className={cell} value={r.sizes} onChange={(e) => patch(r.id, { sizes: e.target.value })} /></td>
+                <td className="w-28">
+                  <select className={cell} value={r.grade} onChange={(e) => patch(r.id, { grade: e.target.value })}>
+                    {[...GRADE_OPTIONS, r.grade].filter((v, i, a) => v && a.indexOf(v) === i).map((v) => <option key={v}>{v}</option>)}
+                  </select>
+                </td>
+                <td className="w-20">
+                  <select className={cell} value={r.inch} onChange={(e) => patch(r.id, { inch: Number(e.target.value) })}>
+                    {Array.from({ length: 12 }, (_, n) => n + 3).map((n) => <option key={n} value={n}>{n}{n >= 7 ? "+" : ""}</option>)}
+                  </select>
+                </td>
+                <td className="w-24"><input className={cell} value={r.closure} onChange={(e) => patch(r.id, { closure: e.target.value })} /></td>
+                <td className="w-40"><input className={cell} value={r.material} onChange={(e) => patch(r.id, { material: e.target.value })} /></td>
+                <td><input key={r.id + r.tags.join()} className={cell} defaultValue={r.tags.join(" | ")} onBlur={(e) => patch(r.id, { tags: e.target.value.split("|").map((t) => t.trim()).filter(Boolean).slice(0, 8) })} /></td>
+                <td className="w-32 whitespace-nowrap px-1.5 text-xs text-slate-500">{tierOf(config, r.price).name} · {groupOf(config, r.inch).label}</td>
+                <td className="w-12 text-center"><input type="checkbox" checked={!!r.hidden} onChange={(e) => patch(r.id, { hidden: e.target.checked })} /></td>
+                <td className="w-14 px-1"><button className="whitespace-nowrap rounded px-2 py-1 text-xs text-red-600 hover:bg-red-50" onClick={() => setRows((rs) => rs.filter((x) => x.id !== r.id))}>삭제</button></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="border-t border-slate-200 px-4 py-2 text-xs text-slate-500">노란 배경은 수정한 행입니다. 사진은 제품 탭에서 올립니다. 같은 구간 안의 순서는 제품 탭에서 끌어 바꿉니다.</p>
     </div>
   );
 }
