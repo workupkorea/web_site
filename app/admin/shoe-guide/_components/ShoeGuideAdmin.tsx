@@ -552,7 +552,7 @@ function LayoutTab({ config, update }: TabProps) {
             <Labeled label="부제"><input className={field} value={t.sub} onChange={(e) => setTier(i, { sub: e.target.value })} /></Labeled>
             <Labeled label="가격 표기"><input className={field} value={t.range} onChange={(e) => setTier(i, { range: e.target.value })} /></Labeled>
             <Labeled label="이 가격 이상부터(원)"><input className={field} inputMode="numeric" value={t.min.toLocaleString("ko-KR")} onChange={(e) => setTier(i, { min: Number(e.target.value.replace(/[^0-9]/g, "")) || 0 })} /></Labeled>
-            <Labeled label="가로 칸 수"><input className={field} type="number" onWheel={(e) => e.currentTarget.blur()} min={1} max={12} value={t.cols} onChange={(e) => setTier(i, { cols: Math.min(12, Math.max(1, Number(e.target.value) || 1)) })} /></Labeled>
+            <Labeled label="가로 칸 수"><select className={field} value={t.cols} onChange={(e) => setTier(i, { cols: Number(e.target.value) })}>{Array.from({ length: 12 }, (_, n) => n + 1).map((n) => <option key={n} value={n}>{n}칸</option>)}</select></Labeled>
             <Labeled label="인쇄 페이지 묶음 (같은 번호 = 한 페이지에 나란히)">
               <select className={field} value={pageOf(t.key)} onChange={(e) => setPageOf(t.key, Number(e.target.value))}>
                 {Array.from({ length: config.tiers.length }, (_, n) => <option key={n} value={n}>묶음 {n + 1}</option>)}
