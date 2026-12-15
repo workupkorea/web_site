@@ -116,6 +116,8 @@ export function carryFrom(prev: LunchMonthResult, roster: LunchMember[]): LunchC
 export const STORE_HEADCOUNT = 4;
 // 같은 직원의 근무 사이에 두려는 최소 평일 간격(가능한 한 이보다 가깝게 배정하지 않는다)
 export const MIN_GAP_DAYS = 5;
+// 한 직원의 월 근무 횟수 상한(이 횟수를 넘기지 않도록 배정하되, 인원이 모자라 불가피하면 넘길 수 있다)
+export const MAX_MONTHLY = 3;
 // 1년 미만 직원의 목표 근무 횟수 배수(1.3 = 다른 직원보다 약 30% 더 투입)
 export const JUNIOR_WEIGHT = 1.3;
 export const MAX_SUPPORT_SLOTS = 2; // 사무실 지원은 최대 1차·2차까지
@@ -227,6 +229,10 @@ function computeBase(key: string, roster: LunchMember[], data: LunchMonthData): 
   const frozenDates = new Map<string, string[]>();
   for (const [d, names] of Object.entries(data.frozen ?? {})) for (const n of names) if (n) frozenDates.set(n, [...(frozenDates.get(n) ?? []), d]);
   const upcoming = (n: string, date: string) => (frozenDates.get(n) ?? []).filter((d) => d > date).length;
+  const dayIdx = new Map(weekdaysOf(key).map((w, i) => [w.date, i + 1])); // 날짜 → 평일 순번(예정된 근무와의 간격 계산용)
+  /** 그날 이후로 예정된(고정된) 가장 가까운 근무까지의 평일 수 — 없으면 99 */
+  const nextGap = (n: string, date: string, no: number) =>
+    Math.min(99, ...(frozenDates.get(n) ?? []).filter((d) => d > date).map((d) => (dayIdx.get(d) ?? 99) - no));
   const slotCnt = new Map(staffNames.map((n) => [n, [0, 0]])); // 직원별 1차·2차 횟수
   const weekdayCnt = new Map(staffNames.map((n) => [n, [0, 0, 0, 0, 0, 0, 0]])); // 직원별 요일별 횟수
   const storeNames = storeOf(roster).map((r) => r.name);
@@ -273,6 +279,7 @@ function computeBase(key: string, roster: LunchMember[], data: LunchMonthData): 
             n,
             ratio: counts[n] / weightOf.get(n)! + offsetOf(n), // 전월 누적 편차 반영
             total: (counts[n] + upcoming(n, date)) / weightOf.get(n)! + offsetOf(n), // 이 달 전체(예정 포함) 횟수
+            near: Math.min(lastDayNo.has(n) ? dayNo - lastDayNo.get(n)! : 99, nextGap(n, date, dayNo)), // 앞뒤 가장 가까운 근무까지의 평일 수
             gap: lastDayNo.has(n) ? dayNo - lastDayNo.get(n)! : 99, // 마지막 근무 이후 지난 평일 수
             sameDay: weekdayCnt.get(n)![weekday], // 이 달 같은 요일 근무 횟수
             tilt: slotCnt.get(n)![i % 2] - slotCnt.get(n)![1 - (i % 2)], // 이 차수를 더 많이 맡았을수록 +
@@ -284,9 +291,14 @@ function computeBase(key: string, roster: LunchMember[], data: LunchMonthData): 
         if (gapFill && rows.length > 0) {
           const taken = new Set(data.frozen![date]);
           const pickRows = rows.filter((r) => !taken.has(r.n));
-          name = (pickRows.length > 0 ? pickRows : rows)
-            .sort((a, b) => a.total - b.total || (b.gap >= MIN_GAP_DAYS ? 1 : 0) - (a.gap >= MIN_GAP_DAYS ? 1 : 0) || a.sameDay - b.sameDay || a.tilt - b.tilt || a.r - b.r)[0].n;
+          const all = pickRows.length > 0 ? pickRows : rows;
+          // 횟수가 최우선: 월 상한(MAX_MONTHLY)에 닿지 않은 사람 중 이 달 총 횟수가 가장 적은 사람. 간격·요일·1/2차는 횟수가 같을 때만 따진다.
+          const under = all.filter((r) => counts[r.n] + upcoming(r.n, date) < MAX_MONTHLY);
+          name = (under.length > 0 ? under : all)
+            .sort((a, b) => a.total - b.total || b.near - a.near || a.sameDay - b.sameDay || a.tilt - b.tilt || a.r - b.r)[0].n;
         } else if (rows.length > 0) {
+          const capped = rows.filter((r) => counts[r.n] < MAX_MONTHLY); // 월 상한에 닿지 않은 사람만(없으면 전체)
+          if (capped.length > 0 && capped.length < rows.length) rows.splice(0, rows.length, ...capped);
           const min = Math.min(...rows.map((r) => r.ratio));
           // 횟수 균형(최소 대비 1회 이내)을 지키면서 간격이 충분한 사람 → 부족하면 허용 폭을 넓힌다
           let chosen: (typeof rows)[number] | undefined;
