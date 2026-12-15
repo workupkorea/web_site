@@ -9,9 +9,9 @@ import {
 const INPUT = "w-full min-h-[44px] rounded-lg border border-gray-300 px-3 text-[14px] text-[#303236] focus:outline-none focus:border-[#E5541B] focus:ring-1 focus:ring-[#E5541B]";
 const LABEL = "block text-[12.5px] font-bold text-[#303236] mb-1";
 
-type Props = { token: string; campaign: SupportCampaign };
+type Props = { token: string; campaign: SupportCampaign; preview?: boolean };
 
-export default function SupportForm({ token, campaign }: Props) {
+export default function SupportForm({ token, campaign, preview = false }: Props) {
   const router = useRouter();
   const [handle, setHandle] = useState("");
   const [followers, setFollowers] = useState("");
@@ -42,7 +42,9 @@ export default function SupportForm({ token, campaign }: Props) {
     e.preventDefault();
     if (busy) return;
     setError("");
+    if (preview) { setError("미리보기에서는 신청이 제출되지 않습니다."); return; }
     if (!handle.trim()) { setError("인플루언서 인스타그램 계정을 입력해 주세요."); return; }
+    if (!/^https?:\/\//i.test(reelsUrl.trim())) { setError("업로드된 릴스 주소를 https://로 시작하는 주소로 입력해 주세요."); return; }
 
     // 서버와 같은 규칙으로 먼저 걸러 불필요한 업로드를 막는다(최종 검증은 서버가 다시 수행).
     const pre = SUPPORT_FILE_KINDS.flatMap((k) => files[k.key].map((f) => ({ kind: k.key, path: "", name: f.name, size: f.size })));
@@ -90,23 +92,24 @@ export default function SupportForm({ token, campaign }: Props) {
     <form onSubmit={submit} className="space-y-4">
       <div>
         <label className={LABEL} htmlFor="sp-handle">인플루언서 인스타그램 계정 *</label>
-        <input id="sp-handle" className={INPUT} value={handle} onChange={(e) => setHandle(e.target.value)} placeholder="@계정명 또는 프로필 주소" autoComplete="off" />
+        <input id="sp-handle" className={INPUT} value={handle} onChange={(e) => setHandle(e.target.value)} placeholder="예: workup_official_kr" autoComplete="off" />
+        <p className="mt-1 text-[11.5px] text-gray-400">@는 붙여도, 빼도 됩니다. 계정명만 입력해 주세요.</p>
       </div>
       <div className="grid grid-cols-2 gap-3">
         <div>
-          <label className={LABEL} htmlFor="sp-followers">팔로워 수 * ({campaign.min_followers.toLocaleString()}명 이상)</label>
+          <label className={LABEL} htmlFor="sp-followers">팔로워 수 *</label>
           <input id="sp-followers" className={INPUT} inputMode="numeric" value={followers}
             onChange={(e) => setFollowers(num(e.target.value) ? num(e.target.value).toLocaleString() : "")} placeholder="예: 12,000" />
         </div>
         <div>
-          <label className={LABEL} htmlFor="sp-cost">촬영비(원) * ({fmtWon(campaign.min_cost)} 이상)</label>
+          <label className={LABEL} htmlFor="sp-cost">촬영비(원) *</label>
           <input id="sp-cost" className={INPUT} inputMode="numeric" value={cost}
             onChange={(e) => setCost(num(e.target.value) ? num(e.target.value).toLocaleString() : "")} placeholder="예: 300,000" />
         </div>
       </div>
       <div>
-        <label className={LABEL} htmlFor="sp-reels">업로드된 릴스 주소 (선택)</label>
-        <input id="sp-reels" className={INPUT} type="url" value={reelsUrl} onChange={(e) => setReelsUrl(e.target.value)} placeholder="https://www.instagram.com/reel/..." />
+        <label className={LABEL} htmlFor="sp-reels">업로드된 릴스 주소 *</label>
+        <input id="sp-reels" className={INPUT} type="url" required value={reelsUrl} onChange={(e) => setReelsUrl(e.target.value)} placeholder="https://www.instagram.com/reel/..." />
       </div>
       <div className="grid grid-cols-2 gap-3">
         <div>
@@ -122,13 +125,15 @@ export default function SupportForm({ token, campaign }: Props) {
       <div className="space-y-3">
         <p className="text-[12.5px] font-bold text-[#303236]">증빙 첨부 * <span className="font-normal text-gray-400">(PDF·이미지, 파일당 10MB, 항목별 최대 {SUPPORT_MAX_FILES_PER_KIND}개)</span></p>
         {SUPPORT_FILE_KINDS.map((k) => (
-          <div key={k.key} className="rounded-lg border border-gray-200 bg-gray-50 p-3">
-            <p className="text-[13px] font-semibold text-[#303236] mb-2">{k.label}</p>
-            <label className="inline-flex min-h-[44px] items-center rounded-lg border border-[#303236] bg-white px-4 text-[13px] font-bold text-[#303236] cursor-pointer hover:bg-gray-100">
-              파일 선택
-              <input type="file" className="sr-only" multiple accept={SUPPORT_ACCEPT_ATTR}
-                onChange={(e) => { pickFiles(k.key, e.target.files); e.target.value = ""; }} />
-            </label>
+          <div key={k.key} className="rounded-lg border border-gray-200 bg-gray-50 px-3 py-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-[13px] font-semibold text-[#303236]">{k.label}</p>
+              <label className="inline-flex min-h-[44px] flex-shrink-0 items-center rounded-lg border border-[#303236] bg-white px-4 text-[13px] font-bold text-[#303236] cursor-pointer hover:bg-gray-100">
+                파일 선택
+                <input type="file" className="sr-only" multiple accept={SUPPORT_ACCEPT_ATTR}
+                  onChange={(e) => { pickFiles(k.key, e.target.files); e.target.value = ""; }} />
+              </label>
+            </div>
             {files[k.key].length > 0 && (
               <ul className="mt-2 space-y-1">
                 {files[k.key].map((f, i) => (

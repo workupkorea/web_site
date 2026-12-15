@@ -6,9 +6,11 @@ import RefreshButton from "./_components/RefreshButton";
 import NoticeViewToggle, { type NoticeItem } from "./_components/NoticeViewToggle";
 import PassPageShell from "./_components/PassPageShell";
 import DatePickerButton from "./_components/DatePickerButton";
-import { getOpenCampaign, getStoreApplication } from "@/lib/branch-support-server";
+import { getLatestCampaign, getOpenCampaign, getStoreApplication } from "@/lib/branch-support-server";
+import { isAdmin } from "@/lib/admin-auth";
+import { makeSampleApplication } from "@/lib/branch-support";
 
-type Props = { params: Promise<{ token: string }>; searchParams: Promise<{ date?: string }> };
+type Props = { params: Promise<{ token: string }>; searchParams: Promise<{ date?: string; preview?: string; sample?: string }> };
 
 export const revalidate = 0;
 
@@ -24,7 +26,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function BranchPassPage({ params, searchParams }: Props) {
   const { token } = await params;
-  const { date } = await searchParams;
+  const { date, preview: previewParam, sample: sampleParam } = await searchParams;
   const todayKst = todayKstDate();
   const selectedDate = date && date !== todayKst ? date : undefined;
 
@@ -37,8 +39,12 @@ export default async function BranchPassPage({ params, searchParams }: Props) {
   const dateCounts = await getNoticeDateCounts(ctx.store.id);
 
   // 본사 SNS(릴스) 마케팅 비용 지원 공지 — 운영기간 중인 회차가 있을 때만 배너 노출
-  const supportCampaign = await getOpenCampaign();
-  const supportApp = supportCampaign ? await getStoreApplication(supportCampaign.id, ctx.store.id) : null;
+  // ?preview=1 은 관리자 전용 — 운영기간 전에도 배너 모습을 확인할 수 있다.
+  const previewSupport = previewParam === "1" && (await isAdmin());
+  const supportCampaign = previewSupport ? await getLatestCampaign() : await getOpenCampaign();
+  const supportApp = !supportCampaign ? null : previewSupport
+    ? makeSampleApplication(supportCampaign.id, ctx.store.id, sampleParam)
+    : await getStoreApplication(supportCampaign.id, ctx.store.id);
 
   const items: NoticeItem[] = ctx.notices.map((card) => ({
     noticeId: card.notice.id,
@@ -79,9 +85,9 @@ export default async function BranchPassPage({ params, searchParams }: Props) {
           </div>
         </div>
 
-        {supportCampaign && (
+        {supportCampaign && !(supportApp?.status === "지급완료" && supportApp.acknowledged_at) && (
           <a
-            href={`/b/${token}/support`}
+            href={`/b/${token}/support${previewSupport ? `?preview=1${sampleParam ? `&sample=${encodeURIComponent(sampleParam)}` : ""}` : ""}`}
             className="mb-3 flex min-h-[56px] items-center justify-between gap-3 rounded-2xl border border-[#E5541B]/30 bg-[#FFF4EE] px-4 py-3"
           >
             <span className="min-w-0">
@@ -89,8 +95,10 @@ export default async function BranchPassPage({ params, searchParams }: Props) {
               <span className="block truncate text-[14px] font-bold text-[#303236]">{supportCampaign.title}</span>
               <span className="block text-[12px] text-gray-500">지점당 {supportCampaign.support_amount.toLocaleString()}원 지원</span>
             </span>
-            <span className="flex-shrink-0 rounded-full bg-[#E5541B] px-3 py-1.5 text-[12.5px] font-bold text-white">
-              {supportApp && supportApp.status !== "반려" ? supportApp.status : "신청하기"}
+            <span className={`flex-shrink-0 rounded-full bg-[#E5541B] px-3 py-1.5 text-[12.5px] font-bold text-white ${supportApp?.status === "지급완료" ? "motion-safe:animate-pulse ring-4 ring-[#E5541B]/30" : ""}`}>
+              {supportApp && supportApp.status !== "반려"
+                ? (supportApp.status === "접수" ? "신청완료" : supportApp.status === "지급완료" ? "지급완료 확인" : supportApp.status)
+                : "신청하기"}
             </span>
           </a>
         )}

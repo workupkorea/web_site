@@ -8,9 +8,9 @@ export const SUPPORT_ACCEPT_ATTR = SUPPORT_ALLOWED_EXT.map((e) => "." + e).join(
 
 /** 증빙 종류 — 3종 모두 최소 1개 필수 */
 export const SUPPORT_FILE_KINDS = [
-  { key: "estimate", label: "촬영비 견적서" },
-  { key: "deposit", label: "입금내역(송금 증빙)" },
-  { key: "insight", label: "인스타그램 인사이트 캡처" },
+  { key: "estimate", label: "촬영비 견적서", short: "견적서" },
+  { key: "deposit", label: "입금내역(송금 증빙)", short: "입금내역" },
+  { key: "insight", label: "인스타그램 인사이트 캡처", short: "인사이트" },
 ] as const;
 export type SupportFileKind = (typeof SUPPORT_FILE_KINDS)[number]["key"];
 
@@ -46,9 +46,23 @@ export type SupportApplication = {
   status: SupportStatus;
   admin_memo: string | null;
   pay_month: string | null;
+  acknowledged_at?: string | null;   // 지점이 지급완료를 확인한 시각(배너 숨김 기준)
   created_at: string;
   updated_at: string;
 };
+
+/** 관리자 미리보기(시뮬레이션)용 가상 신청 — 저장하지 않고 화면에서만 쓴다. 상태가 올바르지 않으면 null. */
+export function makeSampleApplication(campaignId: number, storeId: number, status: string | undefined): SupportApplication | null {
+  if (!status || !(SUPPORT_STATUSES as readonly string[]).includes(status)) return null;
+  const st = status as SupportStatus;
+  return {
+    id: -1, campaign_id: campaignId, store_id: storeId, influencer_handle: "workup_influencer", followers: 31000, cost: 350000,
+    reels_url: "https://www.instagram.com/reel/sample/", contact_name: "홍길동", contact_phone: "010-1234-5678", files: [], status: st,
+    admin_memo: st === "보완요청" ? "입금내역에 입금자명이 보이지 않습니다. 다시 확인해 주세요." : st === "반려" ? "팔로워 1만명 미만입니다." : null,
+    pay_month: st === "승인" || st === "지급완료" ? "2027-02" : null,
+    created_at: new Date().toISOString(), updated_at: new Date().toISOString(),
+  };
+}
 
 export function extOf(name: string): string {
   const i = name.lastIndexOf(".");

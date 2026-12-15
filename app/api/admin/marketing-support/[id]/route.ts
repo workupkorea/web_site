@@ -26,7 +26,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   }
 
   const sb = createAdminClient();
-  const { data, error } = await sb.from("branch_support_applications").update(patch).eq("id", id).select("*, stores(name, store_code)").single();
+  const { data, error } = await sb.from("branch_support_applications").update(patch).eq("id", id).select("*, stores(name, store_code, pass_link_token)").single();
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   await logAudit({
     action: "update", resource: "branch_support_applications", resourceLabel: "지점 마케팅 지원 신청",

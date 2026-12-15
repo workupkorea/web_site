@@ -25,6 +25,12 @@ export async function getOpenCampaign(): Promise<SupportCampaign | null> {
   return (data as SupportCampaign[]).find((c) => isWithinPeriod(c)) ?? null;
 }
 
+/** 관리자 미리보기용 — 기간·노출 설정과 무관하게 가장 최근 회차 */
+export async function getLatestCampaign(): Promise<SupportCampaign | null> {
+  const { data } = await createAdminClient().from("branch_support_campaigns").select("*").order("start_date", { ascending: false }).limit(1);
+  return (data?.[0] as SupportCampaign | undefined) ?? null;
+}
+
 /** 지점의 해당 회차 신청(반려 건보다 진행 중인 건을 우선, 없으면 가장 최근 건) */
 export async function getStoreApplication(campaignId: number, storeId: number): Promise<SupportApplication | null> {
   const sb = createAdminClient();
@@ -48,7 +54,7 @@ export async function submitApplication(campaign: SupportCampaign, storeId: numb
   const handle = normalizeHandle(input.handle);
   if (!handle) throw new Error("인스타그램 계정을 올바르게 입력해 주세요.");
   const reelsUrl = input.reelsUrl.trim();
-  if (reelsUrl && !/^https?:\/\//i.test(reelsUrl)) throw new Error("릴스 URL은 http(s)://로 시작해야 합니다.");
+  if (!/^https?:\/\//i.test(reelsUrl)) throw new Error("업로드된 릴스 주소를 https://로 시작하는 주소로 입력해 주세요.");
 
   // 파일: 이 지점 폴더(apply/<storeId>/…)에 올린 것만 허용 + 개수·형식·종류 검증
   const prefix = `apply/${storeId}/`;

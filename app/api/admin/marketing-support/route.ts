@@ -5,7 +5,7 @@ import { logAudit } from "@/lib/audit-server";
 
 export const dynamic = "force-dynamic";
 
-// GET → 회차 목록 + (선택 회차의) 신청 목록 + 활성 지점 목록(미신청 지점 계산용)
+// GET → 회차 목록 + (선택 회차의) 신청 목록
 export async function GET(req: Request) {
   if (!(await isAdmin())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const sb = createAdminClient();
@@ -17,17 +17,19 @@ export async function GET(req: Request) {
   const want = Number(new URL(req.url).searchParams.get("campaignId"));
   const campaign = (campaigns ?? []).find((c) => c.id === want) ?? campaigns?.[0] ?? null;
 
-  const [apps, stores] = await Promise.all([
-    campaign
-      ? sb.from("branch_support_applications").select("*, stores(name, store_code)").eq("campaign_id", campaign.id).order("created_at", { ascending: false })
-      : Promise.resolve({ data: [] as unknown[] }),
-    sb.from("stores").select("id, name").eq("is_active", true).order("name"),
-  ]);
+  const apps = campaign
+    ? await sb.from("branch_support_applications").select("*, stores(name, store_code, pass_link_token)").eq("campaign_id", campaign.id).order("created_at", { ascending: false })
+    : { data: [] as unknown[] };
+  // 지점 화면 미리보기용: 활성 지점 하나의 출고패스 토큰(미리보기 모드는 읽기 전용이라 어느 지점이든 무방)
+  // 샘플 데이터에 쓸 실제 지점(미리보기 전용, 저장하지 않음)
+  const { data: sampleStores } = await sb.from("stores").select("id, name, pass_link_token").eq("is_active", true).order("name").limit(5);
+  const { data: st } = await sb.from("stores").select("pass_link_token").eq("is_active", true).not("pass_link_token", "is", null).limit(1);
   return NextResponse.json({
+    previewToken: st?.[0]?.pass_link_token ?? null,
+    sampleStores: sampleStores ?? [],
     campaigns: campaigns ?? [],
     campaignId: campaign?.id ?? null,
     applications: apps.data ?? [],
-    stores: stores.data ?? [],
   });
 }
 
