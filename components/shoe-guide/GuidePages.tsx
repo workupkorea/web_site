@@ -32,7 +32,7 @@ export const GUIDE_CSS = `
 .sg-side em{display:block;margin-top:3.3mm;font-style:normal;font-size:7.4pt;line-height:3.4mm;font-weight:800}
 .sg-grids{display:flex;gap:9mm}
 .sg-grid{display:grid;gap:0;align-content:start}
-.sg-chip{box-sizing:border-box;border-right:.2mm solid #d3d2ce;border-bottom:.2mm solid #d3d2ce;height:var(--rowh,${CHIP.rowH}mm);background:var(--chip);overflow:hidden;padding:0 3mm}
+.sg-chip{position:relative;box-sizing:border-box;border-right:.2mm solid #d3d2ce;border-bottom:.2mm solid #d3d2ce;height:var(--rowh,${CHIP.rowH}mm);background:var(--chip);overflow:hidden;padding:0 3mm}
 .sg-chip .ph{position:relative;height:var(--phh,22.5mm);margin:0 -3mm;background:#fff;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:2.6mm 4mm}
 .sg-chip .ph img{max-width:100%;max-height:100%;object-fit:contain}
 .sg-chip .tx{padding:0}
@@ -43,6 +43,11 @@ export const GUIDE_CSS = `
 .sg-chip .pr span{font-size:6.4pt;font-weight:500;color:#444;letter-spacing:0}
 .sg-chip .s1{margin-top:1.3mm;min-height:3.4mm;line-height:3.4mm;font-size:6.6pt;font-weight:700;word-break:keep-all;overflow-wrap:anywhere}
 .sg-chip .s2{margin-top:.3mm;min-height:3.5mm;line-height:3.5mm;font-size:6.4pt;color:#3a3a3a;word-break:keep-all;overflow-wrap:anywhere}
+.sg-chip .memo{display:none;position:absolute;left:1.6mm;right:1.6mm;bottom:1.6mm;z-index:3;padding:1.4mm 1.8mm;border-radius:1mm;background:#ffe36e;color:#3b2f00;font-size:7pt;line-height:3.4mm;white-space:pre-wrap;word-break:keep-all;box-shadow:0 .4mm 1.2mm rgba(0,0,0,.25)}
+.sg-preview .sg-chip .memo{display:block}
+.sg-chip .memo label{display:flex;gap:1.2mm;align-items:flex-start;cursor:pointer;font-weight:600}
+.sg-chip .memo input{margin-top:.8mm;flex:none}
+.sg-chip .memo input:disabled{cursor:not-allowed}
 .sg-chip .badge{position:absolute;top:2mm;right:2.2mm;z-index:1;padding:.4mm 1.5mm;border-radius:2mm;background:#ecebe7;color:#444;font-size:5.8pt;font-weight:600;line-height:2.6mm;letter-spacing:0;white-space:nowrap}
 .sg-chip ul{margin-top:.6mm;list-style:none;font-size:6.4pt;color:#161616}
 .sg-chip li{min-height:3.7mm;line-height:3.7mm;word-break:keep-all;overflow-wrap:anywhere}
@@ -88,10 +93,11 @@ export const GUIDE_CSS = `
 .sg-br p{font-weight:500;word-break:keep-all}
 `;
 
-function Chip({ it, color, k, rowH, phH, ts, lf }: { it: ShoeItem; color: string; k: number; rowH: number; phH: number; ts: number; lf: boolean }) {
+function Chip({ it, color, k, rowH, phH, ts, lf, onMemo, memoLock }: { it: ShoeItem; color: string; k: number; rowH: number; phH: number; ts: number; lf: boolean; onMemo?: (id: string) => void; memoLock?: boolean }) {
   return (
     <div className={`sg-chip${lf ? " lf" : ""}`} style={{ ...(k < 1 ? { zoom: k } : {}), ["--rowh" as string]: `${rowH}mm`, ["--phh" as string]: `${phH}mm` }}>
       <div className="ph">{it.image && <img src={it.image} alt={`${it.brand} ${it.model}`} />}<span className="badge">{it.sizes}</span></div>
+      {onMemo && it.memo && <div className="memo"><label><input type="checkbox" disabled={memoLock} title={memoLock ? "수정 요청 링크를 보낸 사람만 확인할 수 있습니다" : undefined} onChange={() => onMemo(it.id)} /><span>{it.memo}</span></label></div>}
       <div className="tx" style={ts !== 1 ? { width: `${100 / ts}%`, transform: `scale(${ts})`, transformOrigin: "0 0" } : undefined}>
       <div className="br"><i style={{ background: color }} />{it.brand}</div>
       <div className="md">{it.model}</div>
@@ -112,7 +118,7 @@ function Chip({ it, color, k, rowH, phH, ts, lf }: { it: ShoeItem; color: string
 // 원본 시안(A3) 실측: 칸 피치 33.3mm(단독 페이지)·30mm(두 가격대 공유), 칩 간격 2.4mm, 가격대 사이 9mm, 사이드바 39.9mm
 const CHIP_GAP = 0, TIER_GAP = 9, SIDE_W = 39.9, OUTER_MARGIN = 6, INNER_MARGIN = 3, TITLE_MM = 16.23;
 
-function ProductPage({ lp, c, no, first, counts }: { lp: LaidPage; c: GuideConfig; no: number; first: boolean; counts: ReturnType<typeof countGuide> }) {
+function ProductPage({ lp, c, no, first, counts, onMemo, memoLock }: { lp: LaidPage; c: GuideConfig; no: number; first: boolean; counts: ReturnType<typeof countGuide>; onMemo?: (id: string) => void; memoLock?: boolean }) {
   const colorOf = (b: string) => c.brandColors[b.toUpperCase()] ?? c.brandColors[b] ?? "#8a8a85";
   // 2·3쪽은 펼침면: 가운데(안쪽) 여백은 최소로, 바깥쪽은 조금 더 둔다. 짝수쪽은 오른쪽이 안쪽, 홀수쪽은 왼쪽이 안쪽.
   const left = no % 2 === 0 ? OUTER_MARGIN : INNER_MARGIN;
@@ -157,7 +163,7 @@ function ProductPage({ lp, c, no, first, counts }: { lp: LaidPage; c: GuideConfi
               <div className="sg-grids" style={{ marginLeft: `${sideW}mm`, gap: `${TIER_GAP}mm` }}>
                 {lp.tiers.map((t, ti) => (
                   <div key={t.tier.key} className="sg-grid" style={{ width: `${gridW(t.tier.cols)}mm`, gridTemplateColumns: `repeat(${t.tier.cols}, 1fr)` }}>
-                    {s.cells[ti].map((it, ci) => <Chip key={it.id} lf={ci % t.tier.cols === 0} it={it} color={colorOf(it.brand)} k={lp.scale} rowH={lp.rowH + lp.extra} phH={lp.phH} ts={lp.ts} />)}
+                    {s.cells[ti].map((it, ci) => <Chip key={it.id} lf={ci % t.tier.cols === 0} it={it} color={colorOf(it.brand)} k={lp.scale} rowH={lp.rowH + lp.extra} phH={lp.phH} ts={lp.ts} onMemo={onMemo} memoLock={memoLock} />)}
                   </div>
                 ))}
               </div>
@@ -225,13 +231,14 @@ function Glossary({ c }: { c: GuideConfig }) {
 
 export const DEFAULT_LOGO_SRC = "/images/logo_black.png";
 
-export function GuidePages({ config, logoSrc = DEFAULT_LOGO_SRC }: { config: GuideConfig; logoSrc?: string }): ReactNode {
+// onMemo를 넘기면(미리보기 전용) 메모가 칩에 노란 쪽지로 뜬다. 인쇄에서는 넘기지 않으므로 나오지 않는다.
+export function GuidePages({ config, logoSrc = DEFAULT_LOGO_SRC, onMemo, memoLock }: { config: GuideConfig; logoSrc?: string; onMemo?: (id: string) => void; memoLock?: boolean }): ReactNode {
   const counts = countGuide(config);
   const pages = layoutProducts(config);
   return (
     <div className="sg-root">
       <Cover c={config} counts={counts} logo={logoSrc} />
-      {pages.map((lp, i) => <ProductPage key={i} lp={lp} c={config} no={i + 2} first={i === 0} counts={counts} />)}
+      {pages.map((lp, i) => <ProductPage key={i} lp={lp} c={config} no={i + 2} first={i === 0} counts={counts} onMemo={onMemo} memoLock={memoLock} />)}
       <Glossary c={config} />
     </div>
   );

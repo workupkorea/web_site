@@ -18,6 +18,7 @@ export type ShoeItem = {
   tags: string[]; // "[SRC] 미끄럼방지" 처럼 "+" 없이 입력
   image: string;
   hidden?: boolean;
+  memo?: string; // 검토 메모(미리보기에만 표시, 인쇄 제외). 체크하면 지워진다.
 };
 
 export type Tier = { key: string; name: string; sub: string; range: string; min: number; cols: number };
@@ -139,6 +140,7 @@ export function normalizeGuide(raw: unknown): GuideConfig {
       tags: arr<unknown>(o.tags, []).filter((t): t is string => typeof t === "string").map((t) => t.slice(0, 40)).slice(0, 8),
       image: typeof o.image === "string" && /^(https?:\/\/|\/)/.test(o.image) ? o.image.slice(0, 600) : "",
       hidden: o.hidden === true,
+      memo: str(o.memo, 400),
     } satisfies ShoeItem;
   });
   const colors: Record<string, string> = {};
@@ -372,4 +374,72 @@ export function blankItem(): ShoeItem {
     id: `i${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
     brand: "", model: "", price: 0, sizes: "230~300", grade: "보통작업용", inch: 4, closure: "끈", material: "스틸캡 · 케블라", tags: [], image: "",
   };
+}
+
+// ───────── 수정 내역(저장 전후 비교) ─────────
+const ITEM_FIELD_LABEL: Record<string, string> = {
+  brand: "브랜드", model: "모델명", price: "가격", sizes: "사이즈", grade: "작업 등급", inch: "인치", closure: "결속",
+  material: "소재", tags: "특징", image: "사진", hidden: "숨김", memo: "메모",
+};
+const CONFIG_LABEL: Record<string, string> = {
+  headLabel: "상단 라벨", mapLabel: "표지 문구", coverTitle: "표지 제목", coverIntro: "표지 소개문", footnote: "하단 안내문",
+  legend: "KEY 범례", tiers: "가격대 설정", groups: "높이 구간 설정", pageGroups: "페이지 구성", brandColors: "브랜드 색상",
+  glossaryTitle: "용어 정의 제목", glossary: "용어 정의 내용", specTitle: "소재 스펙 제목", specDesc: "소재 스펙 설명", specBoxes: "소재 스펙 내용",
+};
+const MAX_DIFF_LINES = 80;
+
+function showValue(key: string, v: unknown): string {
+  if (key === "price" && typeof v === "number") return `${v.toLocaleString("ko-KR")}원`;
+  if (key === "inch") return `${v}인치`;
+  if (key === "image") return v ? "변경됨" : "없음";
+  if (key === "hidden") return v ? "숨김" : "표시";
+  if (Array.isArray(v)) return v.join(", ") || "없음";
+  return v === "" || v == null ? "없음" : String(v);
+}
+
+// 이전 저장본과 새 저장본을 비교해 사람이 읽을 수 있는 변경 목록을 만든다. 변경이 없으면 빈 배열.
+export function diffGuide(prev: GuideConfig, next: GuideConfig): string[] {
+  const lines: string[] = [];
+  const name = (i: ShoeItem) => `${i.brand} ${i.model}`.trim();
+  const prevById = new Map(prev.items.map((i) => [i.id, i]));
+  const nextById = new Map(next.items.map((i) => [i.id, i]));
+  for (const i of next.items) if (!prevById.has(i.id)) lines.push(`제품 추가: ${name(i)} (${formatPrice(i.price)})`);
+  for (const i of prev.items) if (!nextById.has(i.id)) lines.push(`제품 삭제: ${name(i)}`);
+  for (const n of next.items) {
+    const p = prevById.get(n.id);
+    if (!p) continue;
+    for (const key of Object.keys(ITEM_FIELD_LABEL)) {
+      const a = (p as Record<string, unknown>)[key], b = (n as Record<string, unknown>)[key];
+      if (JSON.stringify(a ?? "") === JSON.stringify(b ?? "")) continue;
+      lines.push(key === "image" ? `${name(n)}: 사진 변경` : `${name(n)}: ${ITEM_FIELD_LABEL[key]} ${showValue(key, a)} → ${showValue(key, b)}`);
+    }
+  }
+  const common = next.items.filter((i) => prevById.has(i.id)).map((i) => i.id).join("|");
+  const before = prev.items.filter((i) => nextById.has(i.id)).map((i) => i.id).join("|");
+  if (common !== before) lines.push("제품 순서 변경");
+  for (const key of Object.keys(CONFIG_LABEL)) {
+    const a = (prev as Record<string, unknown>)[key], b = (next as Record<string, unknown>)[key];
+    if (JSON.stringify(a) !== JSON.stringify(b)) lines.push(`${CONFIG_LABEL[key]} 수정`);
+  }
+  if (prev.textScale !== next.textScale) lines.push(`칩 글자 크기 ${prev.textScale}% → ${next.textScale}%`);
+  return lines.length > MAX_DIFF_LINES ? [...lines.slice(0, MAX_DIFF_LINES), `외 ${lines.length - MAX_DIFF_LINES}건`] : lines;
+}
+
+// 제품별 변경 요약(제품 id → 변경 문구). 수정 요청 링크로 들어온 사람이 저장하면 칩 메모로 남기는 데 쓴다.
+export function itemChangeNotes(prev: GuideConfig, next: GuideConfig): Record<string, string[]> {
+  const out: Record<string, string[]> = {};
+  const prevById = new Map(prev.items.map((i) => [i.id, i]));
+  for (const n of next.items) {
+    const p = prevById.get(n.id);
+    if (!p) { out[n.id] = ["새로 추가됨"]; continue; }
+    const notes: string[] = [];
+    for (const key of Object.keys(ITEM_FIELD_LABEL)) {
+      if (key === "memo") continue;
+      const a = (p as Record<string, unknown>)[key], b = (n as Record<string, unknown>)[key];
+      if (JSON.stringify(a ?? "") === JSON.stringify(b ?? "")) continue;
+      notes.push(key === "image" ? "사진 변경" : `${ITEM_FIELD_LABEL[key]} ${showValue(key, a)} → ${showValue(key, b)}`);
+    }
+    if (notes.length) out[n.id] = notes;
+  }
+  return out;
 }

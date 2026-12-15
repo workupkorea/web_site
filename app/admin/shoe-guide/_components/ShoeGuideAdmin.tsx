@@ -14,6 +14,7 @@ const TABS = [
   { id: "items", label: "제품" },
   { id: "layout", label: "구성·문구" },
   { id: "glossary", label: "용어·스펙" },
+  { id: "history", label: "수정 내역" },
 ] as const;
 type TabId = (typeof TABS)[number]["id"];
 
@@ -94,7 +95,7 @@ export default function ShoeGuideAdmin({ embedded = false, logoSrc = DEFAULT_LOG
     setSaving(true); setError(""); setMessage("");
     try {
       const data = await readJson(await fetch("/api/admin/shoe-guide", {
-        method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ config: next, updatedAt }),
+        method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ config: next, updatedAt, trackChanges: reqId !== "" }),
       }));
       setConfig(data.config); setUpdatedAt(data.updatedAt); setDirty(false); setMessage("저장했습니다.");
       return true;
@@ -146,6 +147,39 @@ export default function ShoeGuideAdmin({ embedded = false, logoSrc = DEFAULT_LOG
     finally { setVBusy(false); }
   }
 
+  // ───── 수정 요청 링크 · 수정 내역 ─────
+  type HistoryEntry = { id: string; savedAt: string; savedBy: string; lines: string[] };
+  type EditRequest = { id: string; createdAt: string; createdBy: string; memo: string };
+  const [log, setLog] = useState<{ history: HistoryEntry[]; requests: EditRequest[]; me?: string } | null>(null);
+  const [reqLink, setReqLink] = useState("");
+  const [reqId] = useState(() => (typeof window === "undefined" ? "" : new URLSearchParams(window.location.search).get("req") ?? ""));
+  useEffect(() => {
+    let alive = true;
+    fetch("/api/admin/shoe-guide/log").then(readJson)
+      .then((d) => { if (alive) setLog(d); })
+      .catch((e) => { if (alive) setError(e instanceof Error ? e.message : "수정 내역을 불러오지 못했습니다."); });
+    return () => { alive = false; };
+  }, [tab]);
+  async function makeRequestLink() {
+    const memo = prompt("수정을 요청할 내용을 적어 주세요. 링크를 여는 사람에게 안내로 보입니다. (비워도 됩니다)", "");
+    if (memo === null) return;
+    try {
+      const data = await readJson(await fetch("/api/admin/shoe-guide/log", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ memo }) }));
+      const url = `${window.location.origin}/flyer-studio?guideReq=${encodeURIComponent(data.request.id)}`;
+      setReqLink(url);
+      try { await navigator.clipboard.writeText(url); setMessage("수정 요청 링크를 복사했습니다."); } catch { setMessage("수정 요청 링크를 만들었습니다. 아래 링크를 복사해 보내 주세요."); }
+    } catch (e) { setError(e instanceof Error ? e.message : "링크를 만들지 못했습니다."); }
+  }
+  // 쪽지 확인(승인)은 수정 요청 링크를 보낸 사람만. 링크로 들어온 화면이거나 보낸 사람이 아니면 잠근다(요청이 아직 없으면 누구나).
+  const memoLock = !!reqId || !!(log && log.requests.length > 0 && !log.requests.some((r) => r.createdBy === log.me));
+  const fmt = (iso: string) => new Date(iso).toLocaleString("ko-KR");
+  const historyList = (list: HistoryEntry[]) => list.length ? list.map((h) => (
+    <div key={h.id} className="rounded border p-3">
+      <p className="text-xs text-slate-500">{fmt(h.savedAt)} · {h.savedBy}</p>
+      <ul className="mt-1 list-disc space-y-0.5 pl-5 text-sm text-slate-800">{h.lines.map((l, i) => <li key={i}>{l}</li>)}</ul>
+    </div>
+  )) : <p className="text-sm text-slate-500">아직 수정 내역이 없습니다.</p>;
+
   // 스튜디오 상단의 "인쇄 / PDF"·"작업 저장"·"서버 저장" 버튼이 이 화면의 인쇄·저장으로 연결된다(편집기 오버레이가 메시지를 보낸다).
   const latest = useRef({ config, logoSrc, save });
   useEffect(() => { latest.current = { config, logoSrc, save }; });
@@ -175,11 +209,19 @@ export default function ShoeGuideAdmin({ embedded = false, logoSrc = DEFAULT_LOG
           <button className={btn} onClick={() => { if (!dirty || confirm("저장하지 않은 수정을 버리고 저장본을 다시 불러올까요?")) void load(); }}>되돌리기</button>
           <button className={btn} onClick={() => void saveAs()} disabled={vBusy}>다른 이름으로 저장</button>
           <button className={btn} onClick={() => { setVOpen(true); void refreshVersions(); }}>버전 목록</button>
+          <button className={btn} onClick={() => void makeRequestLink()}>수정 요청 링크</button>
           {!embedded && <button className={btn} onClick={() => { const m = openPrint(config, logoSrc); if (m) setError(m); }}>PDF 저장 · 인쇄</button>}
           {!embedded && <button className={btnDark} onClick={() => void save()} disabled={saving || !dirty}>{saving ? "저장 중…" : "저장"}</button>}
           {embedded && saving && <span className="text-sm text-slate-500">저장 중…</span>}
         </div>
       </div>
+      {reqLink && (
+        <div className="flex items-center gap-2 border-b border-emerald-200 bg-emerald-50 px-4 py-2 text-sm">
+          <input readOnly value={reqLink} className={`${field} flex-1`} onFocus={(e) => e.currentTarget.select()} />
+          <button className={btn} onClick={async () => { try { await navigator.clipboard.writeText(reqLink); setMessage("링크를 복사했습니다."); } catch { setError("복사하지 못했습니다. 주소창을 눌러 직접 복사해 주세요."); } }}>복사</button>
+          <button className={btn} onClick={() => setReqLink("")}>닫기</button>
+        </div>
+      )}
       {vOpen && (
         <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/40 p-6" onClick={() => setVOpen(false)}>
           <div className="mt-10 w-full max-w-xl rounded-lg bg-white shadow-xl" onClick={(e) => e.stopPropagation()}>
@@ -208,18 +250,30 @@ export default function ShoeGuideAdmin({ embedded = false, logoSrc = DEFAULT_LOG
       <div className="flex min-h-0 flex-1">
         <div className="flex w-[520px] shrink-0 flex-col border-r border-slate-200 bg-slate-50">
           <div className="flex border-b border-slate-200 bg-white">
-            {TABS.map((t) => (
+            {TABS.filter((t) => !(reqId && t.id === "layout")).map((t) => ( // 수정 요청 링크로 들어온 경우 구성·문구는 수정 불가
               <button key={t.id} onClick={() => setTab(t.id)}
                 className={`flex-1 px-3 py-2.5 text-sm font-semibold ${tab === t.id ? "border-b-2 border-slate-900 text-slate-900" : "text-slate-500"}`}>{t.label}</button>
             ))}
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto p-3">
             {tab === "items" && <ItemsTab config={config} update={update} saveWith={save} />}
-            {tab === "layout" && <LayoutTab config={config} update={update} />}
+            {tab === "layout" && !reqId && <LayoutTab config={config} update={update} />}
+            {tab === "history" && (
+              <div className="space-y-2">
+                <p className="text-xs text-slate-500">가이드 저장 때마다 기록됩니다 · 최근 200건</p>
+                {log && log.requests.length > 0 && (
+                  <details className="rounded border bg-amber-50 p-3 text-sm">
+                    <summary className="cursor-pointer font-semibold">보낸 수정 요청 {log.requests.length}건</summary>
+                    <ul className="mt-2 space-y-1">{log.requests.map((r) => <li key={r.id}>{fmt(r.createdAt)} · {r.createdBy}{r.memo ? ` — ${r.memo}` : ""}</li>)}</ul>
+                  </details>
+                )}
+                {log ? historyList(log.history) : <p className="text-sm text-slate-500">불러오는 중…</p>}
+              </div>
+            )}
             {tab === "glossary" && <GlossaryTab config={config} update={update} />}
           </div>
         </div>
-        <Preview config={config} logoSrc={logoSrc} />
+        <Preview config={config} logoSrc={logoSrc} memoLock={memoLock} onMemo={(id) => void save((c) => ({ ...c, items: c.items.map((i) => (i.id === id ? { ...i, memo: "" } : i)) }))} />
       </div>
     </div>
   );
@@ -228,15 +282,20 @@ export default function ShoeGuideAdmin({ embedded = false, logoSrc = DEFAULT_LOG
 type TabProps = { config: GuideConfig; update: (fn: (c: GuideConfig) => GuideConfig) => void };
 
 // ───────── 미리보기 ─────────
-function Preview({ config, logoSrc }: { config: GuideConfig; logoSrc: string }) {
+function Preview({ config, logoSrc, onMemo, memoLock }: { config: GuideConfig; logoSrc: string; onMemo: (id: string) => void; memoLock: boolean }) {
   const box = useRef<HTMLDivElement>(null);
-  const [scale, setScale] = useState(0.5);
+  const [fitScale, setFitScale] = useState(0.5);
+  const [zoom, setZoom] = useState<number | null>(null); // null = 폭에 맞춤
+  const scale = zoom ?? fitScale;
+  const [showMemos, setShowMemos] = useState(false); // 수정 내역·메모 쪽지 전체 보기(기본 끔)
+  const memoCount = config.items.filter((i) => i.memo).length;
+  const zoomBy = (d: number) => setZoom(Math.min(2, Math.max(0.2, Math.round(((zoom ?? fitScale) + d) * 100) / 100)));
   const [overflow, setOverflow] = useState(false);
   const pages = pageCount(config);
   useEffect(() => {
     const el = box.current;
     if (!el) return;
-    const fit = () => setScale(Math.max(0.2, Math.min(1, (el.clientWidth - 32) / ((PAGE.w + 2 * BLEED) * MM))));
+    const fit = () => setFitScale(Math.max(0.2, Math.min(1, (el.clientWidth - 32) / ((PAGE.w + 2 * BLEED) * MM))));
     fit();
     const ro = new ResizeObserver(fit);
     ro.observe(el);
@@ -250,11 +309,18 @@ function Preview({ config, logoSrc }: { config: GuideConfig; logoSrc: string }) 
   const h = pages * ((PAGE.h + 2 * BLEED) * MM + 24) * scale;
   return (
     <div ref={box} className="min-w-0 flex-1 overflow-auto bg-slate-300">
+      <div className="sticky top-0 z-20 flex justify-end gap-1 p-1.5">
+        <button className={`${btn} !px-2.5 !py-1 shadow`} onClick={() => zoomBy(-0.1)} aria-label="축소">축소</button>
+        <button className={`${btn} !px-2.5 !py-1 min-w-14 shadow`} onClick={() => setZoom(1)} title="실제 크기(100%)">{Math.round(scale * 100)}%</button>
+        <button className={`${btn} !px-2.5 !py-1 shadow`} onClick={() => zoomBy(0.1)} aria-label="확대">확대</button>
+        <button className={`${btn} !px-2.5 !py-1 shadow`} onClick={() => setZoom(null)}>맞춤</button>
+        <button className={`${btn} !px-2.5 !py-1 shadow ${showMemos ? "!border-amber-400 !bg-amber-100" : ""}`} aria-pressed={showMemos} onClick={() => setShowMemos((v) => !v)}>{showMemos ? "수정 메모 끄기" : "수정 메모 켜기"}{memoCount ? ` (${memoCount})` : ""}</button>
+      </div>
       {overflow && <div className="sticky top-0 z-10 bg-amber-100 px-3 py-1.5 text-sm text-amber-900">용어 정의 페이지 내용이 A3 한 장을 넘어 아래가 잘립니다. 문구를 줄여 주세요.</div>}
-      <div style={{ height: h, paddingTop: 16 }}>
+      <div style={{ height: h, paddingTop: 16, width: (PAGE.w + 2 * BLEED) * MM * scale + 32 }}>
         <div style={{ width: (PAGE.w + 2 * BLEED) * MM, transform: `scale(${scale})`, transformOrigin: "top left", marginLeft: 16 }}>
-          <style>{GUIDE_CSS}{`.sg-preview .sg-root{display:flex;flex-direction:column;gap:24px}.sg-preview .sg-guide{display:block}.sg-preview .sg-page{box-shadow:0 2px 12px rgba(0,0,0,.25);will-change:transform}`}</style>
-          <div className="sg-preview"><GuidePages config={config} logoSrc={logoSrc} /></div>
+          <style>{GUIDE_CSS}{`.sg-preview .sg-root{display:flex;flex-direction:column;gap:24px}.sg-preview .sg-guide{display:block}.sg-preview .sg-page{box-shadow:0 2px 12px rgba(0,0,0,.25)}`}</style>
+          <div className="sg-preview"><GuidePages config={config} logoSrc={logoSrc} onMemo={showMemos ? onMemo : undefined} memoLock={memoLock} /></div>
         </div>
       </div>
     </div>
@@ -436,17 +502,23 @@ function ItemForm({ it: saved, onSave, onDup, onDel }: { it: ShoeItem; onSave: (
           </div>
         </Labeled>
         {err && <p className="mt-1 text-xs text-red-600">{err}</p>}
-        <ul className="mt-1.5 list-disc space-y-0.5 rounded bg-slate-50 p-2 pl-5 text-xs text-slate-600">
+        <details className="mt-1.5 rounded bg-slate-50 text-xs text-slate-600">
+        <summary className="cursor-pointer select-none p-2 font-semibold">사진 가이드 보기</summary>
+        <ul className="list-disc space-y-0.5 p-2 pt-0 pl-7">
           <li><b>배경은 순백(#FFFFFF)</b> — 회색·그림자·바닥 반사 없이 (인쇄 칸이 흰색이라 배경이 떠 보입니다)</li>
           <li>제품 한 켤레(또는 한 짝)만, 앞코가 <b>왼쪽</b>을 향한 측면 컷 · 로고·문구·워터마크 삽입 금지</li>
           <li>가로형 약 4:3 비율, 가로 1200px 이상 권장 (A3 인쇄 선명도) · JPG/PNG · 4MB 이하</li>
           <li>제품이 프레임의 약 80%를 채우고 사방 여백을 비슷하게 · 다른 제품과 크기감을 맞춰 주세요</li>
         </ul>
+        </details>
       </div>
       <p className="col-span-2 text-xs text-slate-500">칩 표시: {chipLine1(it)}</p>
+      <div className="col-span-2">
+        <Labeled label="메모 (미리보기에만 노란 쪽지로 표시 · 인쇄 제외 · 체크하면 사라짐)"><textarea className={field} rows={2} maxLength={200} placeholder="예: 사진 교체 필요, 가격 확인" value={it.memo ?? ""} onChange={(e) => patch({ memo: e.target.value })} /></Labeled>
+      </div>
       <div className="col-span-2 flex items-center gap-2">
-        <label className="mr-auto flex items-center gap-1.5 text-sm"><input type="checkbox" checked={!!it.hidden} onChange={(e) => patch({ hidden: e.target.checked })} />인쇄에서 숨김(삭제 없이 제외)</label>
-        <button className={btnDark} disabled={!changed || saving} onClick={async () => { setSaving(true); await onSave(it); setSaving(false); }}>{saving ? "저장 중…" : changed ? "이 제품 저장" : "저장됨"}</button>
+        <label className="mr-auto flex items-center gap-1.5 whitespace-nowrap text-xs"><input type="checkbox" checked={!!it.hidden} onChange={(e) => patch({ hidden: e.target.checked })} />인쇄에서 숨김(삭제 없이 제외)</label>
+        <button className={btnDark} disabled={!changed || saving} onClick={async () => { setSaving(true); await onSave(it); setSaving(false); }}>{saving ? "저장 중…" : changed ? "저장" : "저장됨"}</button>
         <button className={btn} onClick={onDup}>복제</button>
         <button className={`${btn} text-red-600`} onClick={onDel}>삭제</button>
       </div>
@@ -480,7 +552,7 @@ function LayoutTab({ config, update }: TabProps) {
             <Labeled label="부제"><input className={field} value={t.sub} onChange={(e) => setTier(i, { sub: e.target.value })} /></Labeled>
             <Labeled label="가격 표기"><input className={field} value={t.range} onChange={(e) => setTier(i, { range: e.target.value })} /></Labeled>
             <Labeled label="이 가격 이상부터(원)"><input className={field} inputMode="numeric" value={t.min.toLocaleString("ko-KR")} onChange={(e) => setTier(i, { min: Number(e.target.value.replace(/[^0-9]/g, "")) || 0 })} /></Labeled>
-            <Labeled label="가로 칸 수"><input className={field} type="number" min={1} max={12} value={t.cols} onChange={(e) => setTier(i, { cols: Math.min(12, Math.max(1, Number(e.target.value) || 1)) })} /></Labeled>
+            <Labeled label="가로 칸 수"><input className={field} type="number" onWheel={(e) => e.currentTarget.blur()} min={1} max={12} value={t.cols} onChange={(e) => setTier(i, { cols: Math.min(12, Math.max(1, Number(e.target.value) || 1)) })} /></Labeled>
             <Labeled label="인쇄 페이지 묶음 (같은 번호 = 한 페이지에 나란히)">
               <select className={field} value={pageOf(t.key)} onChange={(e) => setPageOf(t.key, Number(e.target.value))}>
                 {Array.from({ length: config.tiers.length }, (_, n) => <option key={n} value={n}>묶음 {n + 1}</option>)}
@@ -500,8 +572,8 @@ function LayoutTab({ config, update }: TabProps) {
             <Labeled label="큰 표기(예: 5–6)"><input className={field} value={g.mark} onChange={(e) => setGroup(i, { mark: e.target.value })} /></Labeled>
             <Labeled label="설명 1줄"><input className={field} value={g.line1} onChange={(e) => setGroup(i, { line1: e.target.value })} /></Labeled>
             <Labeled label="설명 2줄"><input className={field} value={g.line2} onChange={(e) => setGroup(i, { line2: e.target.value })} /></Labeled>
-            <Labeled label="최소 인치"><input className={field} type="number" value={g.minInch} onChange={(e) => setGroup(i, { minInch: Number(e.target.value) })} /></Labeled>
-            <Labeled label="최대 인치"><input className={field} type="number" value={g.maxInch} onChange={(e) => setGroup(i, { maxInch: Number(e.target.value) })} /></Labeled>
+            <Labeled label="최소 인치"><input className={field} type="number" onWheel={(e) => e.currentTarget.blur()} value={g.minInch} onChange={(e) => setGroup(i, { minInch: Number(e.target.value) })} /></Labeled>
+            <Labeled label="최대 인치"><input className={field} type="number" onWheel={(e) => e.currentTarget.blur()} value={g.maxInch} onChange={(e) => setGroup(i, { maxInch: Number(e.target.value) })} /></Labeled>
             <p className="col-span-2 text-xs text-slate-500">현재 {counts.byGroup[g.key] ?? 0}개 제품</p>
           </div>
         ))}
