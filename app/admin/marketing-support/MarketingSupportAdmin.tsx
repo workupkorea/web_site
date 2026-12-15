@@ -110,7 +110,7 @@ export default function MarketingSupportAdmin() {
       {/* 회차 선택·설정 */}
       <section className="rounded-lg border border-slate-200 bg-white p-4">
         <div className="flex flex-wrap items-center gap-2">
-          <select className="rounded-md border border-slate-300 px-2.5 py-1.5 text-sm" value={campaignId ?? ""} onChange={(e) => load(Number(e.target.value))}>
+          <select className="w-auto min-w-[22rem] max-w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-sm" value={campaignId ?? ""} onChange={(e) => load(Number(e.target.value))}>
             {campaigns.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
           </select>
           {campaign && (
@@ -119,16 +119,18 @@ export default function MarketingSupportAdmin() {
               <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${campaign.is_active && isWithinPeriod(campaign) ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500"}`}>
                 {!campaign.is_active ? "비노출" : isWithinPeriod(campaign) ? "지점 화면 노출 중" : "기간 외(비노출)"}
               </span>
+            </>
+          )}
+          {/* 버튼은 오른쪽 끝으로 붙여서 정렬 */}
+          <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+            {campaign && (
               <button className={BTN} onClick={() => setEditing({ ...EMPTY_CAMPAIGN, ...campaign, intro_text: campaign.intro_text ?? "", contact_text: campaign.contact_text ?? "" })}>설정 수정</button>
-            </>
-          )}
-          <button className={BTN} onClick={() => setEditing({ ...EMPTY_CAMPAIGN })}>새 회차 만들기</button>
-          {previewToken && (
-            <>
-              <a className={BTN} href={`/b/${previewToken}?preview=1`} target="_blank" rel="noreferrer">지점 화면 미리보기(배너)</a>
-              <a className={BTN} href={`/b/${previewToken}/support?preview=1`} target="_blank" rel="noreferrer">지점 신청 페이지 미리보기</a>
-            </>
-          )}
+            )}
+            <button className={BTN} onClick={() => setEditing({ ...EMPTY_CAMPAIGN })}>새 회차 만들기</button>
+            {previewToken && (
+              <a className={BTN} href={`/b/${previewToken}?preview=1`} target="_blank" rel="noreferrer">지점 신청 화면 보기</a>
+            )}
+          </div>
         </div>
 
         {editing && (
