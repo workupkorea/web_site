@@ -47,8 +47,7 @@ export default function DescriptionField({ value, onChange, grow }: { value: str
   return (
     <div className={grow ? "flex flex-col flex-1 min-h-0" : ""}>
       <RichTextEditor value={value} onChange={onChange} grow={grow} />
-      <div className="flex items-center justify-between mt-1.5">
-        <p className="text-[12px] text-gray-400">자주 쓰는 문구는 저장해두고 다시 골라 쓸 수 있습니다.</p>
+      <div className="flex items-center justify-end mt-1.5">
         <button
           type="button"
           onClick={saveCurrentAsTemplate}

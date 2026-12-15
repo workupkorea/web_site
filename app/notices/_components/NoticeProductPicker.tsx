@@ -178,6 +178,9 @@ export default function NoticeProductPicker({ onCreated }: { onCreated?: (id: st
                   coverHint=""
                   coverButtonPosition="below"
                 />
+                <div style={{ maxWidth: 260 }}>
+                  <NoticeTimeFields compact openTime={times.openTime} closeTime={times.closeTime} onChange={setTimes} />
+                </div>
               </div>
               <div className="flex-1 sm:min-w-[200px] flex flex-col gap-4 min-h-0">
                 <div className="flex-shrink-0">
@@ -203,7 +206,6 @@ export default function NoticeProductPicker({ onCreated }: { onCreated?: (id: st
             <h2 className="text-lg font-bold text-gray-800">공지 상품에서 선택</h2>
             <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
               <NoticeDateField value={noticeDate} onChange={setNoticeDate} />
-              <NoticeTimeFields openTime={times.openTime} closeTime={times.closeTime} onChange={setTimes} />
             </div>
           </div>
           <div className="flex flex-col bg-white border border-gray-200 rounded-xl shadow-sm overflow-hidden">

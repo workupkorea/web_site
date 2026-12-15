@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { createAdminClient } from "./supabase-server";
-import { MATE_REGION_PREFIXES, mateAddressRegion, mateRoundStatus, seoulDate, type MateApplication, type MateApplicationFilters, type MateRound } from "./mate";
+import { MATE_MERGED_GWANGJU_DISTRICTS, MATE_MERGED_JEONNAM_GWANGJU, MATE_REGION_PREFIXES, mateAddressRegion, mateRoundStatus, seoulDate, type MateApplication, type MateApplicationFilters, type MateRound } from "./mate";
 import { readMatePreview, writeMatePreview } from "./mate-preview-store";
 import type { MateImportMate } from "./mate-import";
 
@@ -41,9 +41,15 @@ export async function listMateApplications(round: number, status: string, offset
   if (filters.gender) query = query.eq("gender", filters.gender);
   if (filters.region) {
     const prefixes = MATE_REGION_PREFIXES[filters.region];
-    query = query.or(prefixes.flatMap((prefix) => [
-      `address.eq.${prefix}`, `address.ilike.${prefix} %`, `address.ilike._____ ${prefix} %`, `address.ilike."(_____) ${prefix} %"`,
-    ]).join(","));
+    query = query.or(prefixes.flatMap((prefix) => {
+      const patterns = [`address.eq.${prefix}`, `address.ilike.${prefix} %`, `address.ilike._____ ${prefix} %`, `address.ilike."(_____) ${prefix} %"`];
+      if (prefix !== MATE_MERGED_JEONNAM_GWANGJU) return patterns;
+      // 통합특별시 아래 광주 5개 구는 전남에서 제외
+      const notGwangju = MATE_MERGED_GWANGJU_DISTRICTS.flatMap((district) => [
+        `not.address.ilike.${district} %`, `not.address.ilike._____ ${district} %`, `not.address.ilike."(_____) ${district} %"`,
+      ]).join(",");
+      return patterns.map((pattern) => `and(${pattern},${notGwangju})`);
+    }).join(","));
   }
   const { data, error, count } = await query.order("submitted_at", { ascending: false }).order("id", { ascending: false })
     .range(offset, offset + limit - 1);

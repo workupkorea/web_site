@@ -6,6 +6,7 @@ import RefreshButton from "./_components/RefreshButton";
 import NoticeViewToggle, { type NoticeItem } from "./_components/NoticeViewToggle";
 import PassPageShell from "./_components/PassPageShell";
 import DatePickerButton from "./_components/DatePickerButton";
+import { getOpenCampaign, getStoreApplication } from "@/lib/branch-support-server";
 
 type Props = { params: Promise<{ token: string }>; searchParams: Promise<{ date?: string }> };
 
@@ -34,6 +35,10 @@ export default async function BranchPassPage({ params, searchParams }: Props) {
   if (!ctx) notFound();
 
   const dateCounts = await getNoticeDateCounts(ctx.store.id);
+
+  // 본사 SNS(릴스) 마케팅 비용 지원 공지 — 운영기간 중인 회차가 있을 때만 배너 노출
+  const supportCampaign = await getOpenCampaign();
+  const supportApp = supportCampaign ? await getStoreApplication(supportCampaign.id, ctx.store.id) : null;
 
   const items: NoticeItem[] = ctx.notices.map((card) => ({
     noticeId: card.notice.id,
@@ -73,6 +78,22 @@ export default async function BranchPassPage({ params, searchParams }: Props) {
             <RefreshButton />
           </div>
         </div>
+
+        {supportCampaign && (
+          <a
+            href={`/b/${token}/support`}
+            className="mb-3 flex min-h-[56px] items-center justify-between gap-3 rounded-2xl border border-[#E5541B]/30 bg-[#FFF4EE] px-4 py-3"
+          >
+            <span className="min-w-0">
+              <span className="block text-[11px] font-bold text-[#E5541B]">본사 공지 · ~{supportCampaign.end_date.slice(5).replace("-", "/")}</span>
+              <span className="block truncate text-[14px] font-bold text-[#303236]">{supportCampaign.title}</span>
+              <span className="block text-[12px] text-gray-500">지점당 {supportCampaign.support_amount.toLocaleString()}원 지원</span>
+            </span>
+            <span className="flex-shrink-0 rounded-full bg-[#E5541B] px-3 py-1.5 text-[12.5px] font-bold text-white">
+              {supportApp && supportApp.status !== "반려" ? supportApp.status : "신청하기"}
+            </span>
+          </a>
+        )}
 
         {/* 달력 — 항상 펼쳐져 상단에 고정 */}
         <div className="bg-white rounded-2xl shadow-sm border border-gray-100 px-3 py-2.5 mb-4">

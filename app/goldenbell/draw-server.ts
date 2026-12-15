@@ -2,7 +2,7 @@
 import { createAdminClient } from "@/lib/supabase-server";
 import type { PromotionEvent } from "@/app/admin/promotions/entries/events";
 import { saveQuota } from "./events-server";
-import { buildRounds, MAX_QUOTA, blockedPhones, parseExcludedRows, parsePhones, pickWinners, summarizeEntries, type DrawRound } from "./draw";
+import { buildRounds, formatPhone, MAX_QUOTA, blockedPhones, parseExcludedRows, parsePhones, pickWinners, summarizeEntries, type DrawRound } from "./draw";
 
 const ENTRIES = "goldenbell_entries";
 const WINNERS = "goldenbell_winners";
@@ -174,7 +174,7 @@ export async function winnerSheetRows(event: PromotionEvent, round: DrawRound) {
   return [
     ["이름", "휴대폰번호", "방문 매장", "추첨일시", "검수 상태", "제외번호 여부"],
     ...winners.filter((row) => row.prize === round.prize && row.round === round.round && !row.canceled_at).map((row) => [
-      row.name, row.phone, row.store,
+      row.name, formatPhone(row.phone), row.store,
       new Date(row.drawn_at).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", hour12: false }),
       REVIEW_LABELS[row.review],
       row.excluded ? "제외번호 등록됨" : "",

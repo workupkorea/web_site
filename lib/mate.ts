@@ -119,12 +119,16 @@ export function formatMatePhone(value: string) {
   return [phone.slice(0, 3), subscriber.slice(0, middleLength), subscriber.slice(middleLength)].filter(Boolean).join("-");
 }
 
+/** 2026 행정통합 명칭: "전남광주통합특별시" 아래 구(區)는 광주, 시·군은 전남으로 분류한다. */
+export const MATE_MERGED_JEONNAM_GWANGJU = "전남광주통합특별시";
+export const MATE_MERGED_GWANGJU_DISTRICTS = ["동구", "서구", "남구", "북구", "광산구"].map((district) => `${MATE_MERGED_JEONNAM_GWANGJU} ${district}`);
+
 export const MATE_REGION_PREFIXES = {
   서울: ["서울특별시", "서울시", "서울"], 부산: ["부산광역시", "부산시", "부산"], 대구: ["대구광역시", "대구시", "대구"],
-  인천: ["인천광역시", "인천시", "인천"], 광주: ["광주광역시", "광주시", "광주"], 대전: ["대전광역시", "대전시", "대전"],
+  인천: ["인천광역시", "인천시", "인천"], 광주: ["광주광역시", "광주시", "광주", ...MATE_MERGED_GWANGJU_DISTRICTS], 대전: ["대전광역시", "대전시", "대전"],
   울산: ["울산광역시", "울산시", "울산"], 세종: ["세종특별자치시", "세종시", "세종"], 경기: ["경기도", "경기"],
   강원: ["강원특별자치도", "강원도", "강원"], 충북: ["충청북도", "충북"], 충남: ["충청남도", "충남"],
-  전북: ["전북특별자치도", "전라북도", "전북"], 전남: ["전라남도", "전남"],
+  전북: ["전북특별자치도", "전라북도", "전북"], 전남: ["전라남도", "전남", MATE_MERGED_JEONNAM_GWANGJU],
   경북: ["경상북도", "경북"], 경남: ["경상남도", "경남"], 제주: ["제주특별자치도", "제주도", "제주시", "제주"],
 } as const;
 

@@ -13,7 +13,7 @@ import { ADMIN_HTML, INDEX_HTML, INTERNAL_PREVIEW_HTML, PREVIEW_ADMIN_HTML, PREV
 import { GOLDENBELL_PROMO_SECTION, renderPromoHtml } from "../promo";
 import * as localPreviewDb from "../preview-draw";
 import * as internalPreviewDb from "../internal-preview-db";
-import { findRound, normalizePhone } from "../draw";
+import { findRound, formatPhone, normalizePhone } from "../draw";
 import * as draws from "../draw-server";
 import { adminEvent, currentEntryEvent, testEventFor } from "../events-server";
 import { eventPhase, isTestId, type PromotionEvent } from "@/app/admin/promotions/entries/events";
@@ -413,7 +413,7 @@ async function exportExcel(url: URL, previewRows?: Row[], eventId = "") {
     접수번호: code(r.id),
     응모일시: new Date(r.created_at).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", hour12: false }),
     이름: r.name,
-    휴대폰: r.phone.replace(/^(010)(\d{4})(\d{4})$/, "$1-$2-$3"),
+    휴대폰: formatPhone(r.phone),
     "방문 매장": r.store,
     "검수 상태": STATUS_LABELS[r.status],
     "반려 사유": r.reject_reason || "",
@@ -441,7 +441,7 @@ function listCouponWinners(url: URL, rows: Row[]) {
 }
 function exportCouponRecipients(url: URL, rows: Row[]) {
   const recipients = couponRecipients(couponWinners(url, rows));
-  const sheet = XLSX.utils.aoa_to_sheet([["이름", "휴대폰번호"], ...recipients.map((row) => [row.name, row.phone])]);
+  const sheet = XLSX.utils.aoa_to_sheet([["이름", "휴대폰번호"], ...recipients.map((row) => [row.name, formatPhone(row.phone)])]);
   sheet["!cols"] = [{ wch: 18 }, { wch: 16 }];
   return downloadWorkbook(sheet, "쿠폰 발송 대상", "goldenbell-v2-coupon");
 }

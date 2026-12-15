@@ -33,6 +33,11 @@ export function normalizePhone(input: unknown): string | null {
   return /^010\d{8}$/.test(value) ? value : null;
 }
 
+/** 엑셀 출력용 표기: 01012345678 → 010-1234-5678 (형식이 다르면 그대로). */
+export function formatPhone(phone: string) {
+  return phone.replace(/^(010)(\d{4})(\d{4})$/, "$1-$2-$3");
+}
+
 /** 줄바꿈·쉼표로 구분해 붙여 넣은 번호 목록. 엑셀에서 앞자리 0 이 빠진 번호도 받는다. */
 export function parsePhones(text: string) {
   const phones = new Set<string>();
