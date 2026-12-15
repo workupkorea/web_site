@@ -1,3 +1,4 @@
+import { isSuperAdmin } from "@/lib/admin-auth";
 import { getLunchMonth } from "@/lib/lunch-duty-server";
 import { addMonths, isMonthKey, monthKey, pendingNewMembers } from "@/lib/lunch-duty";
 import LunchDutyBoard from "./LunchDutyBoard";
@@ -18,6 +19,7 @@ export default async function LunchDutyPage({ searchParams }: { searchParams: Pr
   const { month: raw } = await searchParams;
   const month = raw && isMonthKey(raw) ? raw : currentMonthKey();
   const { data, result, roster } = await getLunchMonth(month);
+  const superAdmin = await isSuperAdmin();
 
   return (
     <LunchDutyBoard
@@ -32,7 +34,8 @@ export default async function LunchDutyPage({ searchParams }: { searchParams: Pr
       leaves={data.leaves}
       counts={result.counts}
       newMembers={pendingNewMembers(roster, data, todayKey())}
-      log={data.log.slice(-15).reverse()}
+      initial={data.initial}
+      log={superAdmin ? data.log.slice(-15).reverse() : []} // 변경 이력은 S관리자만(비S관리자에게는 데이터도 내려보내지 않는다)
     />
   );
 }

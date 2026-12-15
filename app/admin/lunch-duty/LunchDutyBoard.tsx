@@ -8,7 +8,7 @@ import LeaveDialog from "./LeaveDialog";
 import SwapDialog from "./SwapDialog";
 import { MAX_SUPPORT_SLOTS, STORE_HEADCOUNT, staffOf, storeOf, worksOn } from "@/lib/lunch-duty";
 import {
-  addExtras, addLeaves, assignNewMembers, bulkLeave, clearOverride, setHoliday, removeExtra, removeLeave, replaceCell, reshuffle, resetAssignments, setSlots, swapCells,
+  addExtras, addLeaves, assignNewMembers, bulkLeave, clearOverride, setHoliday, removeExtra, removeLeave, replaceCell, recordInitial, reshuffle, resetAssignments, setSlots, swapCells,
   type CellRef, type DutyResult,
 } from "./actions";
 
@@ -25,13 +25,15 @@ type Props = {
   today: string;
   token?: string; // 단독 페이지 공유 토큰(관리자 화면에서는 단독 페이지 링크용)
   basePath?: string; // 이 화면의 경로(기본: 관리자 화면, 단독 페이지는 /lunch-duty)
+  initial?: { at: string; days: Record<string, (string | null)[]> }; // 초기 배정 현황(관리자 화면에서만 표시)
   log: { at: string; by: string; text: string }[];
 };
 
 const WEEKDAY_LABELS = ["일", "월", "화", "수", "목", "금", "토"];
 const SUPPORT_LABELS = ["1차", "2차"];
 
-export default function LunchDutyBoard({ month, prevMonth, nextMonth, roster, extras, days, leaves, counts, newMembers = [], today, log, basePath = "/admin/lunch-duty", token }: Props) {
+export default function LunchDutyBoard({ month, prevMonth, nextMonth, roster, extras, days, leaves, counts, newMembers = [], today, initial, log, basePath = "/admin/lunch-duty", token }: Props) {
+  const [changedOnly, setChangedOnly] = useState(true); // 초기 배정 비교: 변경된 날만 보기
   const [pending, startTransition] = useTransition();
   const isAdminView = basePath === "/admin/lunch-duty"; // 단독(외부) 페이지에서는 관리 기능을 숨긴다
   const [notice, setNotice] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
@@ -412,6 +414,53 @@ export default function LunchDutyBoard({ month, prevMonth, nextMonth, roster, ex
           onReplace={(name) => { const from = menu; setMenu(null); exec(() => replaceCell(month, from, name, token)); }}
         />
       )}
+
+      {isAdminView && (() => {
+        const fmt = (s: (string | null)[] | undefined) => (s && s.length > 0 ? s.map((n, i) => `${SUPPORT_LABELS[i]} ${n ?? "-"}`).join(" · ") : "배정 없음");
+        const rows = days
+          .filter((d) => !d.holiday)
+          .map((d) => {
+            const before = initial?.days[d.date];
+            const now = d.full ? undefined : d.support;
+            const changed = (before ?? []).join("|") !== (now ?? []).join("|");
+            return { d, before, now, changed };
+          });
+        const changedRows = rows.filter((r) => r.changed);
+        const shown = changedOnly ? changedRows : rows;
+        return (
+          <details className="rounded border border-slate-200 bg-white p-3 text-sm" open={!!initial && changedRows.length > 0}>
+            <summary className="cursor-pointer font-semibold">
+              초기 배정 현황{initial ? ` (${new Date(initial.at).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })} 기준, ${changedRows.length}일 변경)` : ""}
+            </summary>
+            {!initial ? (
+              <div className="mt-2 flex flex-wrap items-center gap-2 text-slate-600">
+                <span>이 달은 초기 배정 기록이 없습니다. 랜덤 배정·배정 초기화 시 자동 기록됩니다.</span>
+                <button type="button" disabled={pending} onClick={() => { if (window.confirm("지금 배정을 초기 배정으로 기록할까요? 이후 변경만 비교됩니다.")) exec(() => recordInitial(month)); }} className="min-h-11 rounded border border-slate-300 bg-white px-3 font-semibold disabled:opacity-40">현재 배정을 초기 배정으로 기록</button>
+              </div>
+            ) : (
+              <div className="mt-2 space-y-2">
+                <label className="flex min-h-11 items-center gap-2 text-slate-700">
+                  <input type="checkbox" checked={changedOnly} onChange={(e) => setChangedOnly(e.target.checked)} className="size-4" />
+                  변경된 날만 보기
+                </label>
+                {shown.length === 0 ? (
+                  <p className="text-slate-500">초기 배정 이후 변경된 날이 없습니다.</p>
+                ) : (
+                  <ul className="divide-y divide-slate-100">
+                    {shown.map(({ d, before, now, changed }) => (
+                      <li key={d.date} className={`grid gap-x-3 gap-y-0.5 py-1.5 sm:grid-cols-[5.5rem_1fr_1fr] ${changed ? "bg-amber-50" : ""}`}>
+                        <span className="font-semibold">{Number(d.date.slice(5, 7))}/{Number(d.date.slice(8))} ({WEEKDAY_LABELS[d.weekday]})</span>
+                        <span className="text-slate-500">초기: {fmt(before)}</span>
+                        <span className={changed ? "font-semibold text-amber-800" : "text-slate-700"}>현재: {fmt(now)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
+          </details>
+        );
+      })()}
 
       {isAdminView && log.length > 0 && (
         <details className="rounded border border-slate-200 bg-white p-3 text-sm">

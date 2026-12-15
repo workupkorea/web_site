@@ -2,9 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import { getAdminMember } from "@/lib/admin-auth";
-import { getLunchMonth, getLunchRoster, isValidShareToken, mutateLunchMonth, saveLunchRoster } from "@/lib/lunch-duty-server";
+import { freezeMonths, getLunchMonth, getLunchRoster, liveCarry, isValidShareToken, mutateLunchMonth, saveLunchRoster } from "@/lib/lunch-duty-server";
 import {
-  JUNIOR_WEIGHT, MAX_SUPPORT_SLOTS, autoSupportCount, pendingNewMembers, isDateKey, isExcluded, isMonthKey, staffOf, storeOf, type LunchMember, type LunchRole,
+  JUNIOR_WEIGHT, MAX_SUPPORT_SLOTS, autoSupportCount, computeMonth, snapshotOf, pendingNewMembers, isDateKey, isExcluded, isMonthKey, staffOf, storeOf, type LunchMember, type LunchRole,
 } from "@/lib/lunch-duty";
 
 export type DutyResult = { ok: true; message?: string } | { ok: false; error: string };
@@ -187,23 +187,44 @@ export async function clearOverride(month: string, date: string, token?: string)
 
 /** 배정 초기화 — 교환·대체, 지원 인원 직접 지정, 랜덤 시드를 모두 지우고 기본 자동 배정으로 되돌린다(연차 기록은 유지). */
 export async function resetAssignments(month: string): Promise<DutyResult> {
+  const roster = await getLunchRoster();
+  const carry = await liveCarry(month, roster); // 전월 근무 횟수를 이어받아 새로 배정
   return run(month, (d) => {
     d.overrides = {};
     d.slots = {};
     delete d.seed;
+    delete d.frozen;
+    d.carry = carry;
     d.assignedAt = new Date().toISOString();
     delete d.included;
+    d.initial = { at: d.assignedAt, days: snapshotOf(computeMonth(month, roster, d)) };
     return null;
   }, "배정 초기화", "교환·대체와 직접 지정한 인원을 지우고 기본 배정으로 되돌렸습니다. 연차 기록은 그대로입니다.");
 }
 
+/** 현재 배정을 '초기 배정'으로 기록한다(초기 배정 기록이 없는 달에서 기준을 잡을 때). */
+export async function recordInitial(month: string): Promise<DutyResult> {
+  const admin = await getAdminMember();
+  if (!admin) return denied;
+  const roster = await getLunchRoster();
+  return run(month, (d) => {
+    d.initial = { at: new Date().toISOString(), days: snapshotOf(computeMonth(month, roster, d)) };
+    return null;
+  }, "초기 배정 기록", "현재 배정을 초기 배정으로 기록했습니다. 이후 변경 사항이 비교됩니다.");
+}
+
 /** 랜덤 배정 — 새 시드로 이 달 사무실 직원 배치를 다시 만든다(교환 기록은 초기화). */
 export async function reshuffle(month: string): Promise<DutyResult> {
+  const roster = await getLunchRoster();
+  const carry = await liveCarry(month, roster); // 전월 근무 횟수를 이어받아 새로 배정
   return run(month, (d) => {
     d.seed = Math.floor(Math.random() * 2_000_000_000) + 1;
+    delete d.frozen;
+    d.carry = carry;
     d.assignedAt = new Date().toISOString();
     delete d.included;
     d.overrides = {};
+    d.initial = { at: d.assignedAt, days: snapshotOf(computeMonth(month, roster, d)) };
     return null;
   }, "랜덤 배정", "인원별 근무 횟수가 비슷하도록 새로 배정했습니다.");
 }
@@ -265,6 +286,7 @@ async function mutateRoster(change: (list: LunchMember[]) => string | null, mess
   const admin = await getAdminMember();
   if (!admin) return denied;
   const list = await getLunchRoster();
+  await freezeMonths(list); // 명단 변경 전 배정을 고정해 기존 스케줄이 바뀌지 않게 한다
   const err = change(list);
   if (err) return { ok: false, error: err };
   if (!(await saveLunchRoster(list))) return { ok: false, error: "저장하지 못했습니다. 잠시 후 다시 시도해 주세요." };

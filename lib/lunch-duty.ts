@@ -10,7 +10,8 @@
 //  - 날짜별로 지원 인원을 직접 지정할 수 있다(0 = "매장 4명" 확정일, 지원 없음).
 //  - 사무실 직원은 한 달 동안 인원별 근무 횟수가 비슷하도록(차이 최대 1회) 랜덤으로 배정한다.
 //    1년 미만 직원은 근무 횟수를 JUNIOR_WEIGHT 배로 계산해 조금 더 많이 투입한다.
-//    같은 사람이 연속 평일에 몰리지 않게 하고, 연차자는 그 날 제외한다.
+//    같은 사람의 근무 사이에 MIN_GAP_DAYS 평일 이상 간격을 두고, 같은 요일 반복·1차/2차 쏠림을 피한다.
+//    연차자와 배제 기간 직원은 그 날 제외하며, 배제가 끝난 직원은 부족한 횟수만큼 먼저 투입된다.
 //  - 매니저가 연차를 내면 지원 인원이 늘어난다(최대 2명).
 //  - 랜덤 결과는 seed 로 재현되며, seed 를 바꾸면 새로 배정된다.
 //  - 직접 교환한 날은 overrides 로 고정한다.
@@ -26,14 +27,29 @@ export const isStoreManager = (m: LunchMember) => m.role === "store";
 export const worksOn = (m: LunchMember, weekday: number) => !m.workdays || m.workdays.includes(weekday);
 /** 사무실 직원이 그 날짜에 배정 제외 기간인지. */
 export const isExcluded = (m: LunchMember | undefined, date: string) => !!m?.absences?.some((a) => a.from <= date && date <= a.to);
-/** 이 달 배정 대상 직원 — 명단 추가 뒤 배정 버튼을 누르기 전에는 새 직원을 넣지 않는다(기존 배정 유지). */
-export const poolOf = (roster: LunchMember[], data: LunchMonthData) =>
-  roster.filter((m) => !isStoreManager(m) && (!m.joinedAt || (!!data.assignedAt && data.assignedAt >= m.joinedAt)));
+/**
+ * 이 직원이 자동 배정에 들어오는 시점. "" = 처음부터, "YYYY-MM-DD" = 그 날짜 '이후'부터, null = 자동 배정 제외.
+ * 명단 추가 뒤 배정 버튼을 누르기 전에는 새 직원을 넣지 않는다(기존 배정 유지).
+ * 단, 배제 기간이 등록된 신규 직원은 마지막 배제 기간이 끝난 다음 날부터 자동으로 배정에 합류한다.
+ */
+export function availableFrom(m: LunchMember, data: LunchMonthData): string | null {
+  if (isStoreManager(m)) return null;
+  if (!m.joinedAt || (!!data.assignedAt && data.assignedAt >= m.joinedAt)) return "";
+  if (data.included?.includes(m.name)) return null; // '새 인원 배정'으로 이미 끼워 넣음(교환 기록으로 반영)
+  const lastEnd = (m.absences ?? []).reduce((mx, a) => (a.to > mx ? a.to : mx), "");
+  return lastEnd || null;
+}
+/** 이 달 자동 배정 대상 직원 */
+export const poolOf = (roster: LunchMember[], data: LunchMonthData) => roster.filter((m) => availableFrom(m, data) !== null);
 /** 명단에 추가됐지만 이 달 배정에 아직 반영되지 않은 사무실 직원(today를 주면 배제 기간이 남아 있는 직원은 뺀다). */
-export const pendingNewMembers = (roster: LunchMember[], data: LunchMonthData, today?: string) => {
-  const inPool = new Set(poolOf(roster, data).map((m) => m.name));
-  return roster.filter((m) => !isStoreManager(m) && !inPool.has(m.name) && !data.included?.includes(m.name) && !(today && m.absences?.some((a) => a.to >= today))).map((m) => m.name);
-};
+export const pendingNewMembers = (roster: LunchMember[], data: LunchMonthData, today?: string) =>
+  roster
+    .filter((m) => {
+      if (isStoreManager(m) || data.included?.includes(m.name)) return false;
+      const inBase = !m.joinedAt || (!!data.assignedAt && data.assignedAt >= m.joinedAt); // 이 달 최초 배정에 포함된 직원
+      return !inBase && !(today && m.absences?.some((a) => a.to >= today));
+    })
+    .map((m) => m.name);
 export const storeOf = (roster: LunchMember[]) => roster.filter(isStoreManager);
 export const staffOf = (roster: LunchMember[]) => roster.filter((m) => !isStoreManager(m));
 
@@ -48,6 +64,9 @@ export type LunchMonthData = {
   overrides: Record<string, { s: (string | null)[] }>;
   holidays?: Record<string, boolean>; // 날짜별 휴일 지정(true=휴일, false=근무일). 없으면 기본 공휴일표를 따른다
   extras?: Record<string, string[]>; // 날짜별 추가 투입 매니저(인원 부족 시 근무 요일 외 등록)
+  carry?: LunchCarry; // 전월에서 이어받은 근무 횟수 편차·마지막 근무 후 경과일(이 달을 처음 저장·배정할 때 기록되어 이후 고정)
+  frozen?: Record<string, (string | null)[]>; // 명단 변경 직전 배정을 날짜별로 고정한 값 — 사무실·매장 인원이 바뀌어도 기존 칸은 유지(랜덤 배정·배정 초기화 시 해제)
+  initial?: { at: string; days: Record<string, (string | null)[]> }; // 초기 배정 현황(랜덤 배정·배정 초기화 시점의 날짜별 1차·2차) — 이후 변경 비교용
   log: { at: string; by: string; text: string }[];
 };
 
@@ -64,12 +83,39 @@ export type LunchDay = {
   warnings: string[];
 };
 
+/** 전월에서 이어받는 값: offset = 전월 근무 횟수(가중 반영)의 평균 대비 편차(+면 많이 근무), since = 전월 마지막 근무 이후 지난 평일 수 */
+export type LunchCarry = { offset: Record<string, number>; since: Record<string, number> };
+
 export type LunchMonthResult = {
   days: LunchDay[];
   counts: Record<string, number>; // 사무실 직원별 이 달 근무 횟수
 };
 
+/** 계산 결과에서 날짜별 사무실 지원자(휴일·매장 4명 확정일 제외)만 뽑아 초기 배정으로 저장할 형태로 만든다. */
+export const snapshotOf = (result: LunchMonthResult): Record<string, (string | null)[]> =>
+  Object.fromEntries(result.days.filter((d) => !d.holiday && !d.full).map((d) => [d.date, [...d.support]]));
+
+const CARRY_LIMIT = 1.5; // 전월 편차가 이번 달 배정을 지나치게 좌우하지 않도록 제한
+
+/** 전월 결과에서 이번 달로 이어받을 값을 만든다 — 전월에 적게 근무한 직원이 이번 달에 먼저 배정된다. */
+export function carryFrom(prev: LunchMonthResult, roster: LunchMember[]): LunchCarry {
+  const byName = new Map(staffOf(roster).map((m) => [m.name, m]));
+  const ratios = Object.entries(prev.counts)
+    .filter(([n]) => byName.has(n))
+    .map(([n, c]) => [n, c / (byName.get(n)!.junior ? JUNIOR_WEIGHT : 1)] as const);
+  const mean = ratios.length ? ratios.reduce((s, [, r]) => s + r, 0) / ratios.length : 0;
+  const offset: Record<string, number> = {};
+  for (const [n, r] of ratios) offset[n] = Math.max(-CARRY_LIMIT, Math.min(CARRY_LIMIT, r - mean));
+  const since: Record<string, number> = {};
+  prev.days.forEach((d, idx) => {
+    for (const n of d.support) if (n) since[n] = prev.days.length - 1 - idx;
+  });
+  return { offset, since };
+}
+
 export const STORE_HEADCOUNT = 4;
+// 같은 직원의 근무 사이에 두려는 최소 평일 간격(가능한 한 이보다 가깝게 배정하지 않는다)
+export const MIN_GAP_DAYS = 5;
 // 1년 미만 직원의 목표 근무 횟수 배수(1.3 = 다른 직원보다 약 30% 더 투입)
 export const JUNIOR_WEIGHT = 1.3;
 export const MAX_SUPPORT_SLOTS = 2; // 사무실 지원은 최대 1차·2차까지
@@ -171,6 +217,14 @@ function computeBase(key: string, roster: LunchMember[], data: LunchMonthData): 
   const counts: Record<string, number> = Object.fromEntries(staffNames.map((n) => [n, 0]));
   if (staffNames.length === 0) return { days: [], counts };
   const weightOf = new Map(pool.map((r) => [r.name, r.junior ? JUNIOR_WEIGHT : 1]));
+  const memberOf = new Map(pool.map((r) => [r.name, r]));
+  const allStaff = new Map(staffOf(roster).map((r) => [r.name, r])); // 고정된 칸 검증용(현재 명단의 사무실 직원)
+  const fromOf = new Map(pool.map((r) => [r.name, availableFrom(r, data) ?? ""])); // 이 날짜 '이후'부터 배정 가능
+  // 직원별 마지막 근무 평일 순번(간격 계산용) — 전월 마지막 근무는 이번 달 1일 이전 순번으로 이어받는다
+  const lastDayNo = new Map<string, number>(Object.entries(data.carry?.since ?? {}).filter(([n]) => weightOf.has(n)).map(([n, s]) => [n, -s]));
+  const offsetOf = (n: string) => data.carry?.offset[n] ?? 0;
+  const slotCnt = new Map(staffNames.map((n) => [n, [0, 0]])); // 직원별 1차·2차 횟수
+  const weekdayCnt = new Map(staffNames.map((n) => [n, [0, 0, 0, 0, 0, 0, 0]])); // 직원별 요일별 횟수
   const storeNames = storeOf(roster).map((r) => r.name);
   const rand = seededRandom((data.seed ?? 0) ^ hashString(key));
 
@@ -181,11 +235,11 @@ function computeBase(key: string, roster: LunchMember[], data: LunchMonthData): 
   }
 
   const days: LunchDay[] = [];
-  let prevWorked = new Set<string>();
+  let dayNo = 0;
   for (const { date, weekday } of weekdaysOf(key)) {
+    dayNo++;
     if (isHolidayDate(date, data.holidays)) {
       days.push({ date, weekday, holiday: true, full: false, store: [], support: [], base: [], leaves: [], overridden: false, warnings: [] });
-      prevWorked = new Set<string>();
       continue;
     }
     const onLeave = leaveByDate.get(date) ?? new Set<string>();
@@ -205,13 +259,40 @@ function computeBase(key: string, roster: LunchMember[], data: LunchMonthData): 
     const worked = new Set<string>();
     if (!full) {
       for (let i = 0; i < need; i++) {
-        const pool = staffNames
-          .filter((n) => !onLeave.has(n) && !worked.has(n))
-          .map((n) => ({ n, c: counts[n], y: prevWorked.has(n) ? 1 : 0, r: rand() }))
-          .sort((a, b) => a.c / weightOf.get(a.n)! - b.c / weightOf.get(b.n)! || a.y - b.y || a.r - b.r);
-        const name = pool[0]?.n ?? null;
+        // 명단 변경 전에 고정된 칸은 그대로 유지한다(연차·배제·삭제 등으로 못 쓰게 된 칸만 새로 채운다)
+        const fz = data.frozen?.[date]?.[i];
+        const keep = !!fz && allStaff.has(fz) && !onLeave.has(fz) && !worked.has(fz) && !isExcluded(allStaff.get(fz), date);
+        // 후보: 연차·배제 기간·배정 합류 전·오늘 이미 배정된 사람을 뺀 직원
+        const rows = keep ? [] : staffNames
+          .filter((n) => !onLeave.has(n) && !worked.has(n) && !isExcluded(memberOf.get(n), date) && date > fromOf.get(n)!)
+          .map((n) => ({
+            n,
+            ratio: counts[n] / weightOf.get(n)! + offsetOf(n), // 전월 누적 편차 반영
+            gap: lastDayNo.has(n) ? dayNo - lastDayNo.get(n)! : 99, // 마지막 근무 이후 지난 평일 수
+            sameDay: weekdayCnt.get(n)![weekday], // 이 달 같은 요일 근무 횟수
+            tilt: slotCnt.get(n)![i % 2] - slotCnt.get(n)![1 - (i % 2)], // 이 차수를 더 많이 맡았을수록 +
+            r: rand(),
+          }));
+        let name: string | null = keep ? fz! : null;
+        if (rows.length > 0) {
+          const min = Math.min(...rows.map((r) => r.ratio));
+          // 횟수 균형(최소 대비 1회 이내)을 지키면서 간격이 충분한 사람 → 부족하면 허용 폭을 넓힌다
+          let chosen: (typeof rows)[number] | undefined;
+          for (const w of [1, 2, 3]) {
+            const ok = rows.filter((r) => r.ratio < min + w && r.gap >= MIN_GAP_DAYS);
+            if (ok.length > 0) { chosen = ok.sort((a, b) => a.sameDay - b.sameDay || a.tilt - b.tilt || a.ratio - b.ratio || a.r - b.r)[0]; break; }
+          }
+          // 간격을 지킬 수 없으면 가장 오래 쉰 사람
+          chosen ??= rows.filter((r) => r.ratio < min + 1).sort((a, b) => b.gap - a.gap || a.sameDay - b.sameDay || a.tilt - b.tilt || a.ratio - b.ratio || a.r - b.r)[0];
+          name = chosen.n;
+        }
         day.support.push(name);
-        if (name) { worked.add(name); counts[name]++; }
+        if (name) {
+          worked.add(name); counts[name] = (counts[name] ?? 0) + 1;
+          lastDayNo.set(name, dayNo);
+          const sc = slotCnt.get(name); if (sc) sc[i % 2]++;
+          const wc = weekdayCnt.get(name); if (wc) wc[weekday]++;
+        }
       }
 
       day.base = [...day.support];
@@ -230,7 +311,6 @@ function computeBase(key: string, roster: LunchMember[], data: LunchMonthData): 
       for (const n of filled) if (onLeave.has(n)) day.warnings.push(`${n} 연차일에 배정됨`);
       if (new Set(filled).size !== filled.length) day.warnings.push("같은 사람이 중복 배정됨");
     }
-    prevWorked = worked;
     days.push(day);
   }
 
