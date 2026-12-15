@@ -19,11 +19,14 @@ async function run(
   logText: string,
   message: string,
   token?: string, // 단독(외부) 페이지 공유 링크 토큰 — 관리자 로그인 대신 허용
+  freeze = false, // true: 변경 직전 배정을 고정해 두고, 변경으로 생긴 공백 칸만 근무 횟수가 적은 사람으로 채운다
 ): Promise<DutyResult> {
   const admin = await getAdminMember();
   if (!admin && !(await isValidShareToken(token))) return denied;
   if (!isMonthKey(month)) return bad;
-  const res = await mutateLunchMonth(month, admin ? admin.name : "외부 링크", change, logText);
+  const roster = freeze ? await getLunchRoster() : [];
+  const guarded: typeof change = freeze ? (d) => { d.frozen = snapshotOf(computeMonth(month, roster, d)); return change(d); } : change;
+  const res = await mutateLunchMonth(month, admin ? admin.name : "외부 링크", guarded, logText);
   if (!res.ok) return res;
   revalidatePath("/admin/lunch-duty");
   revalidatePath("/lunch-duty");
@@ -54,7 +57,7 @@ export async function addLeaves(month: string, date: string, names: string[], re
     if (added === 0) return "이미 모두 등록되어 있습니다.";
     delete d.overrides[date]; // 인원이 바뀌므로 고정(교환)된 칸은 자동 배정으로 되돌린다
     return null;
-  }, `${note || "연차"} 등록: ${names.join(", ")} ${date}`, "", token);
+  }, `${note || "연차"} 등록: ${names.join(", ")} ${date}`, "", token, true);
   if (!res.ok) return res;
   return { ok: true, message: `${names.join(", ")}님 ${date} ${note || "연차"} ${added}건을 등록했습니다. 사무실 직원이 자동으로 더 투입됩니다.` };
 }
@@ -67,7 +70,7 @@ export async function removeLeave(month: string, id: string, token?: string): Pr
     d.leaves = d.leaves.filter((l) => l.id !== id);
     delete d.overrides[found.date];
     return null;
-  }, "연차 취소", "연차를 취소했습니다. 배정이 원래 순서로 돌아왔습니다.", token);
+  }, "연차 취소", "연차를 취소했습니다.", token, true);
 }
 
 /** 인원 부족 시 매니저 추가 투입 — 근무 요일이 아닌 매니저를 그 날만 매장에 등록한다(사무실 지원이 그만큼 줄어든다). */
@@ -84,7 +87,7 @@ export async function addExtras(month: string, date: string, names: string[], to
     delete d.slots[date]; // 인원이 바뀌므로 직접 지정한 지원 인원과 교환 칸은 자동 배정으로 되돌린다
     delete d.overrides[date];
     return null;
-  }, `인원 추가: ${names.join(", ")} ${date}`, `${names.join(", ")}님을 ${date} 추가 근무로 등록했습니다.`, token);
+  }, `인원 추가: ${names.join(", ")} ${date}`, `${names.join(", ")}님을 ${date} 추가 근무로 등록했습니다.`, token, true);
 }
 
 export async function removeExtra(month: string, date: string, name: string, token?: string): Promise<DutyResult> {
@@ -97,7 +100,7 @@ export async function removeExtra(month: string, date: string, name: string, tok
     delete d.slots[date];
     delete d.overrides[date];
     return null;
-  }, `인원 추가 취소: ${name} ${date}`, `${name}님의 추가 근무를 취소했습니다.`, token);
+  }, `인원 추가 취소: ${name} ${date}`, `${name}님의 추가 근무를 취소했습니다.`, token, true);
 }
 
 /** 날짜별 사무실 지원 인원(0=매장 4명 확정일). 자동값(매장 매니저 출근 수 기준)과 같으면 설정을 지운다. */
@@ -113,7 +116,7 @@ export async function setSlots(month: string, date: string, count: number, token
     if (count === autoSupportCount(roster, weekday, onLeave, d.extras?.[date])) delete d.slots[date]; else d.slots[date] = count;
     delete d.overrides[date];
     return null;
-  }, `지원 인원 변경: ${date} → ${count}명`, count === 0 ? `${date}을 '매장 4명' 확정일로 지정했습니다.` : `${date} 사무실 지원을 ${count}명으로 변경했습니다.`, token);
+  }, `지원 인원 변경: ${date} → ${count}명`, count === 0 ? `${date}을 '매장 4명' 확정일로 지정했습니다.` : `${date} 사무실 지원을 ${count}명으로 변경했습니다.`, token, true);
 }
 
 /** 두 칸의 사무실 직원을 서로 교환한다. 교환한 날짜는 고정되며 다른 날짜 순번은 그대로다. */
@@ -177,7 +180,7 @@ export async function setHoliday(month: string, date: string, holiday: boolean |
     if (holiday === null) delete d.holidays[date]; else d.holidays[date] = holiday;
     delete d.overrides[date];
     return null;
-  }, `${holiday === false ? "근무일 지정" : holiday ? "휴일 지정" : "휴일 지정 삭제"}: ${date}`, holiday ? `${date}을(를) 휴일로 지정했습니다.` : `${date}을(를) 근무일로 되돌렸습니다.`);
+  }, `${holiday === false ? "근무일 지정" : holiday ? "휴일 지정" : "휴일 지정 삭제"}: ${date}`, holiday ? `${date}을(를) 휴일로 지정했습니다.` : `${date}을(를) 근무일로 되돌렸습니다.`, undefined, true);
 }
 
 export async function clearOverride(month: string, date: string, token?: string): Promise<DutyResult> {
@@ -434,7 +437,7 @@ export async function bulkLeave(
         }
       }
       return null;
-    }, `${mode === "add" ? "일괄 등록" : "일괄 취소"}: ${name} ${from}~${to}${note ? ` (${note})` : ""}`, "");
+    }, `${mode === "add" ? "일괄 등록" : "일괄 취소"}: ${name} ${from}~${to}${note ? ` (${note})` : ""}`, "", undefined, true);
     if (!res.ok) return res;
   }
   if (changed === 0) return { ok: false, error: mode === "add" ? "이미 모두 등록되어 있습니다." : "취소할 기록이 없습니다." };

@@ -223,6 +223,10 @@ function computeBase(key: string, roster: LunchMember[], data: LunchMonthData): 
   // 직원별 마지막 근무 평일 순번(간격 계산용) — 전월 마지막 근무는 이번 달 1일 이전 순번으로 이어받는다
   const lastDayNo = new Map<string, number>(Object.entries(data.carry?.since ?? {}).filter(([n]) => weightOf.has(n)).map(([n, s]) => [n, -s]));
   const offsetOf = (n: string) => data.carry?.offset[n] ?? 0;
+  // 고정된 배정에서 직원별 근무 날짜 — 공백을 채울 때 '이 달 전체 횟수'(앞으로 예정된 근무 포함)를 비교하기 위함
+  const frozenDates = new Map<string, string[]>();
+  for (const [d, names] of Object.entries(data.frozen ?? {})) for (const n of names) if (n) frozenDates.set(n, [...(frozenDates.get(n) ?? []), d]);
+  const upcoming = (n: string, date: string) => (frozenDates.get(n) ?? []).filter((d) => d > date).length;
   const slotCnt = new Map(staffNames.map((n) => [n, [0, 0]])); // 직원별 1차·2차 횟수
   const weekdayCnt = new Map(staffNames.map((n) => [n, [0, 0, 0, 0, 0, 0, 0]])); // 직원별 요일별 횟수
   const storeNames = storeOf(roster).map((r) => r.name);
@@ -268,13 +272,21 @@ function computeBase(key: string, roster: LunchMember[], data: LunchMonthData): 
           .map((n) => ({
             n,
             ratio: counts[n] / weightOf.get(n)! + offsetOf(n), // 전월 누적 편차 반영
+            total: (counts[n] + upcoming(n, date)) / weightOf.get(n)! + offsetOf(n), // 이 달 전체(예정 포함) 횟수
             gap: lastDayNo.has(n) ? dayNo - lastDayNo.get(n)! : 99, // 마지막 근무 이후 지난 평일 수
             sameDay: weekdayCnt.get(n)![weekday], // 이 달 같은 요일 근무 횟수
             tilt: slotCnt.get(n)![i % 2] - slotCnt.get(n)![1 - (i % 2)], // 이 차수를 더 많이 맡았을수록 +
             r: rand(),
           }));
         let name: string | null = keep ? fz! : null;
-        if (rows.length > 0) {
+        // 연차·인원 변경 등으로 생긴 공백(고정된 배정이 있는 날의 빈 칸)은 이 달 전체 근무 횟수가 가장 적은 사람을 우선한다
+        const gapFill = !keep && !!data.frozen?.[date];
+        if (gapFill && rows.length > 0) {
+          const taken = new Set(data.frozen![date]);
+          const pickRows = rows.filter((r) => !taken.has(r.n));
+          name = (pickRows.length > 0 ? pickRows : rows)
+            .sort((a, b) => a.total - b.total || (b.gap >= MIN_GAP_DAYS ? 1 : 0) - (a.gap >= MIN_GAP_DAYS ? 1 : 0) || a.sameDay - b.sameDay || a.tilt - b.tilt || a.r - b.r)[0].n;
+        } else if (rows.length > 0) {
           const min = Math.min(...rows.map((r) => r.ratio));
           // 횟수 균형(최소 대비 1회 이내)을 지키면서 간격이 충분한 사람 → 부족하면 허용 폭을 넓힌다
           let chosen: (typeof rows)[number] | undefined;
