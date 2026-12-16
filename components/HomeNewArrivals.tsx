@@ -1,9 +1,6 @@
 "use client";
 import { useRef, useState, useEffect, useMemo } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useCart } from "@/contexts/CartContext";
-import LoginPromptModal from "@/components/LoginPromptModal";
 import { productDisplayName, type Product } from "@/data/products";
 import { ikSrc } from "@/lib/imageSrc";
 import {
@@ -39,10 +36,6 @@ export default function HomeNewArrivals() {
   // 가로 리스트를 천천히 자동 스크롤 — 마우스 오버(PC)·터치 중(모바일)에는 멈춘다.
   const [pcAutoPaused, setPcAutoPaused] = useState(false);
   const [mobileAutoPaused, setMobileAutoPaused] = useState(false);
-  const router = useRouter();
-  const { hasProduct, toggleProduct } = useCart();
-  const [memberSession, setMemberSession] = useState<{ name: string; grade: string } | null>(null);
-  const [loginPromptOpen, setLoginPromptOpen] = useState(false);
 
   useEffect(() => {
     Promise.all([
@@ -54,36 +47,6 @@ export default function HomeNewArrivals() {
       setLoading(false);
     }).catch(() => setLoading(false));
   }, []);
-
-  // 회원 로그인 세션 — 찜(카드 하트) 게이팅용
-  useEffect(() => {
-    fetch("/api/member/me")
-      .then((r) => r.json())
-      .then((d) => setMemberSession(d ?? null))
-      .catch(() => setMemberSession(null));
-  }, []);
-
-  // 카드 하트 = 찜(피팅 리스트) 토글. 로그인 필요 — 제품 리스트와 동일 정책.
-  const toggleFav = (p: Product) => {
-    if (!memberSession) {
-      setLoginPromptOpen(true);
-      return;
-    }
-    toggleProduct({
-      productId: p.id,
-      name: productDisplayName(p),
-      sku: p.sku,
-      line: p.line,
-      price: p.price,
-      size: "",
-      color: p.colors?.[0]?.name ?? "",
-      colorHex: p.colors?.[0]?.hex ?? "#000",
-      bg: p.bg,
-      imageUrl: p.imageUrl,
-      allSizes: p.sizes,
-      allColors: p.colors,
-    });
-  };
 
   // 관리자 "신상품 영역" 설정을 반영해 노출 상품 선정 (수동선택·자동·정렬·카테고리·품절숨김)
   const basePool = useMemo(() => selectNewArrivalsPool(products, cfg), [products, cfg]);
@@ -225,19 +188,6 @@ export default function HomeNewArrivals() {
                   ) : (
                     <span className="text-[#303236]/10 text-6xl font-black select-none">WU</span>
                   )}
-                  <button
-                    onClick={(e) => { e.preventDefault(); toggleFav(p); }}
-                    className="absolute bottom-2 right-2 w-9 h-9 flex items-center justify-center z-10"
-                    aria-label="찜하기"
-                  >
-                    <svg className="w-7 h-7 transition-colors duration-150"
-                      fill={hasProduct(p.id) ? "#E5541B" : "none"}
-                      stroke={hasProduct(p.id) ? "#E5541B" : "white"}
-                      strokeWidth={1.5} viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round"
-                        d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
-                    </svg>
-                  </button>
                 </div>
                 <div className="pt-3">
                   {p.isNew && (
@@ -273,19 +223,6 @@ export default function HomeNewArrivals() {
                   ) : (
                     <span className="text-[#303236]/10 text-5xl font-black select-none">WU</span>
                   )}
-                  <button
-                    onClick={(e) => { e.preventDefault(); toggleFav(p); }}
-                    className="absolute bottom-2 right-2 w-9 h-9 flex items-center justify-center z-10"
-                    aria-label="찜하기"
-                  >
-                    <svg className="w-7 h-7 transition-colors duration-150"
-                      fill={hasProduct(p.id) ? "#E5541B" : "none"}
-                      stroke={hasProduct(p.id) ? "#E5541B" : "white"}
-                      strokeWidth={1.5} viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round"
-                        d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
-                    </svg>
-                  </button>
                 </div>
                 <div className="pt-2.5">
                   {p.isNew && (
@@ -302,11 +239,6 @@ export default function HomeNewArrivals() {
       </div>
 
       {/* 비로그인 시 로그인 유도 모달 */}
-      <LoginPromptModal
-        open={loginPromptOpen}
-        onCancel={() => setLoginPromptOpen(false)}
-        onConfirm={() => router.push("/member/login?from=cart")}
-      />
     </section>
   );
 }

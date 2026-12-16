@@ -1,12 +1,9 @@
 "use client";
 import { useState, useRef, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
-import { useCart } from "@/contexts/CartContext";
 
 export default function MobileProductNav() {
   const router = useRouter();
-  const { count } = useCart();
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
@@ -77,16 +74,6 @@ export default function MobileProductNav() {
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
               </svg>
             </button>
-            <Link href="/cart" aria-label="찜 목록" className="relative text-gray-700 hover:text-[#303236] transition-colors">
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" />
-              </svg>
-              {count > 0 && (
-                <span className="absolute -top-1.5 -right-1.5 w-4 h-4 bg-[#E5541B] text-white text-[9px] font-bold rounded-full flex items-center justify-center">
-                  {count > 9 ? "9+" : count}
-                </span>
-              )}
-            </Link>
           </>
         )}
       </div>

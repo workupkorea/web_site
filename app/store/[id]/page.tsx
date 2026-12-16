@@ -29,14 +29,6 @@ type Store = {
   kakao_channel_url: string;
   store_url: string;
   product_ids: string[] | null;
-  store_jobs: Array<{
-    id: number;
-    title: string;
-    employment_type: string;
-    salary_info: string;
-    deadline: string | null;
-    is_active: boolean;
-  }>;
 };
 
 type StoreProduct = {
@@ -51,7 +43,7 @@ async function getStore(id: string): Promise<Store | null> {
   const supabase = createAdminClient();
   const { data, error } = await supabase
     .from("stores")
-    .select("*, store_jobs(id, title, employment_type, salary_info, deadline, is_active)")
+    .select("*")
     .eq("id", id)
     .eq("is_active", true)
     .single();
@@ -97,24 +89,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   });
 }
 
-const ET_COLOR: Record<string, string> = {
-  정규직: "bg-blue-100 text-blue-700",
-  계약직: "bg-purple-100 text-purple-700",
-  파트타임: "bg-amber-100 text-amber-700",
-  아르바이트: "bg-orange-100 text-orange-700",
-  인턴: "bg-pink-100 text-pink-700",
-};
-
-function fmtDate(s: string | null) {
-  if (!s) return "상시 모집";
-  return s.slice(0, 10).replace(/-/g, ". ");
-}
-
-function isExpired(deadline: string | null) {
-  if (!deadline) return false;
-  return deadline < new Date().toISOString().slice(0, 10);
-}
-
 export default async function StoreDetailPage({ params }: Props) {
   const { id } = await params;
   const store = await getStore(id);
@@ -130,10 +104,6 @@ export default async function StoreDetailPage({ params }: Props) {
   const naverMapUrl = store.lat && store.lng
     ? `https://map.naver.com/p/directions/-/${store.lng},${store.lat},${encodeURIComponent(store.name)}/-/car`
     : `https://map.naver.com/p/search/${encodeURIComponent(store.address)}`;
-
-  const activeJobs = (store.store_jobs ?? []).filter(
-    (j) => j.is_active && !isExpired(j.deadline)
-  );
 
   // 로컬 SEO 구조화 데이터(ClothingStore = LocalBusiness 하위) —
   // 구글이 매장 주소·전화·좌표를 지도/리치 결과에 표시하도록 돕는다. 오프라인 방문 유도 핵심.
@@ -333,34 +303,6 @@ export default async function StoreDetailPage({ params }: Props) {
               {store.image_urls.map((url, i) => (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img key={i} src={ikSrc(url, 1200)} alt={`${store.name} 매장 사진`} className="w-full object-cover" />
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* 채용공고 */}
-        {activeJobs.length > 0 && (
-          <div className="px-5 py-5 border-b border-gray-100">
-            <div className="flex items-center justify-between mb-3">
-              <p className="text-sm font-bold text-gray-900">채용공고</p>
-              <Link href="/careers" className="text-xs text-[#3A6DF0] hover:underline">전체 보기</Link>
-            </div>
-            <div className="space-y-2">
-              {activeJobs.map((job) => (
-                <div key={job.id} className="flex items-center justify-between p-3 bg-gray-50 rounded-xl">
-                  <div>
-                    <p className="text-sm font-semibold text-gray-900">{job.title}</p>
-                    <div className="flex items-center gap-2 mt-0.5">
-                      <span className={`px-2 py-0.5 text-xs font-semibold rounded-full ${ET_COLOR[job.employment_type] ?? "bg-gray-100 text-gray-600"}`}>
-                        {job.employment_type}
-                      </span>
-                      {job.salary_info && <span className="text-xs text-gray-500">{job.salary_info}</span>}
-                    </div>
-                  </div>
-                  <div className="text-right">
-                    <p className="text-xs text-gray-400">{fmtDate(job.deadline)}</p>
-                  </div>
-                </div>
               ))}
             </div>
           </div>

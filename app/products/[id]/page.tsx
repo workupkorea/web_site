@@ -10,7 +10,6 @@ import ProductImageGallery from "@/components/ProductImageGallery";
 import ProductTabs from "@/components/ProductTabs";
 import StickyAside from "@/components/StickyAside";
 import MobileProductNav from "@/components/MobileProductNav";
-import InstagramFeed from "@/components/InstagramFeed";
 import JsonLd from "@/components/JsonLd";
 import { absoluteUrl } from "@/lib/site";
 import { getHeaderNavConfig } from "@/lib/header-nav-server";
@@ -215,9 +214,6 @@ export default async function ProductDetailPage({ params }: Props) {
       {/* === 신규 레이아웃 섹션 === */}
       {isNewLayout && (
         <>
-          {/* 인스타 피드 — 신규 레이아웃은 탭이 없으므로 상세 섹션 시작 전에 노출 */}
-          <InstagramFeed posts={product.instagramPosts} contained />
-
           {/* S2: 이런 분께 추천합니다 */}
           {product.recommendedFor && product.recommendedFor.length > 0 && (
             <section className="border-t border-gray-100 py-16 md:py-20 bg-[#fafafa]">

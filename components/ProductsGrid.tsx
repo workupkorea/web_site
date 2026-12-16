@@ -3,8 +3,6 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useSearchParams, useRouter } from "next/navigation";
-import { useCart } from "@/contexts/CartContext";
-import LoginPromptModal from "@/components/LoginPromptModal";
 import {
   products as staticProducts,
   productDisplayName,
@@ -100,9 +98,6 @@ export default function ProductsGrid({ initialCats = [] }: { initialCats?: CatIt
   const [selectedSizes, setSelectedSizes] = useState<string[]>([]);
   const [selectedBrands, setSelectedBrands] = useState<string[]>([]);
   const [filtersCfg, setFiltersCfg] = useState<ProductFiltersConfig>(DEFAULT_PRODUCT_FILTERS);
-  const { count, hasProduct, toggleProduct } = useCart();
-  const [memberSession, setMemberSession] = useState<{ name: string; grade: string } | null>(null);
-  const [loginPromptOpen, setLoginPromptOpen] = useState(false);
   const searchQuery = searchParams.get("q") ?? "";
   // 브랜드명(영문) → 한글 검색명 매핑 — 검색 시 "노스페이스"로도 "NORTH FACE" 상품이 찾아지도록
   const [brandAliasMap, setBrandAliasMap] = useState<Record<string, string>>({});
@@ -174,14 +169,6 @@ export default function ProductsGrid({ initialCats = [] }: { initialCats?: CatIt
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => { if (d) setFiltersCfg(normalizeProductFilters(d)); })
       .catch(() => {});
-  }, []);
-
-  // 회원 로그인 세션 — 카드 하트(찜) 게이팅용
-  useEffect(() => {
-    fetch("/api/member/me")
-      .then((r) => r.json())
-      .then((d) => setMemberSession(d ?? null))
-      .catch(() => setMemberSession(null));
   }, []);
 
   // 카테고리·서브카테고리 선택을 주소창 URL(?cat=&sub=)에도 반영 — 배너 등에서 특정 카테고리로 바로 연결하는 링크를 만들 수 있도록.
@@ -370,28 +357,6 @@ export default function ProductsGrid({ initialCats = [] }: { initialCats?: CatIt
     </div>
   );
 
-  // 카드 하트 = 찜(피팅 리스트) 토글. 로그인 필요 — "피팅 리스트에 담기" 정책과 동일.
-  const toggleFav = (product: typeof products[0]) => {
-    if (!memberSession) {
-      setLoginPromptOpen(true);
-      return;
-    }
-    toggleProduct({
-      productId: product.id,
-      name: productDisplayName(product),
-      sku: product.sku,
-      line: product.line,
-      price: product.price,
-      size: "",
-      color: product.colors?.[0]?.name ?? "",
-      colorHex: product.colors?.[0]?.hex ?? "#000",
-      bg: product.bg,
-      imageUrl: product.imageUrl,
-      allSizes: product.sizes,
-      allColors: product.colors,
-    });
-  };
-
   // ── Product card (shared) ─────────────────────────────
   const ProductCard = ({ product, mobile }: { product: typeof products[0]; mobile?: boolean }) => (
     <div className={`flex flex-col ${mobile ? "w-[calc(50%-5px)]" : "w-full"}`}>
@@ -408,22 +373,6 @@ export default function ProductsGrid({ initialCats = [] }: { initialCats?: CatIt
         {product.isNew && (
           <span className="absolute top-2 left-2 bg-white/90 text-[#E5541B] text-[10px] tracking-[0.2em] px-2 py-0.5 z-10">NEW</span>
         )}
-        <button
-          onClick={(e) => { e.preventDefault(); toggleFav(product); }}
-          className="absolute bottom-2 right-2 w-9 h-9 flex items-center justify-center z-10"
-          aria-label="찜하기"
-        >
-          <svg
-            className="w-7 h-7 transition-colors duration-150"
-            fill={hasProduct(product.id) ? "#E5541B" : "none"}
-            stroke={hasProduct(product.id) ? "#E5541B" : "white"}
-            strokeWidth={1.5}
-            viewBox="0 0 24 24"
-          >
-            <path strokeLinecap="round" strokeLinejoin="round"
-              d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
-          </svg>
-        </button>
       </Link>
       <div className={mobile ? "pt-2.5" : "pt-3"}>
         {product.colors?.length > 0 && (
@@ -455,7 +404,7 @@ export default function ProductsGrid({ initialCats = [] }: { initialCats?: CatIt
           style={{ top: "var(--wu-topbar-h, 36px)" }}
         >
 
-        {/* Top bar: ← Title Cart */}
+        {/* Top bar: ← Title */}
         <div className="flex items-center justify-between px-[15px] py-3 border-b border-gray-200">
           <button
             onClick={() => {
@@ -475,17 +424,8 @@ export default function ProductsGrid({ initialCats = [] }: { initialCats?: CatIt
 
           <h1 className="text-[16px] font-bold text-[#303236] tracking-tight">{currentTitle}</h1>
 
-          <Link href="/cart" className="relative p-1 text-[#303236]" aria-label="찜 목록">
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8}
-                d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4zM3 6h18M16 10a4 4 0 0 1-8 0" />
-            </svg>
-            {count > 0 && (
-              <span className="absolute -top-0.5 -right-0.5 min-w-[15px] h-[15px] bg-[#E5541B] text-white text-[9px] font-bold flex items-center justify-center rounded-full px-0.5">
-                {count}
-              </span>
-            )}
-          </Link>
+          {/* 제목 가운데 정렬용 빈 칸 (뒤로가기 버튼과 같은 폭) */}
+          <span className="w-7" aria-hidden="true" />
         </div>
 
         {/* ── Main category strip ── */}
@@ -777,12 +717,6 @@ export default function ProductsGrid({ initialCats = [] }: { initialCats?: CatIt
         </div>
       </div>
 
-      {/* 비로그인 시 로그인 유도 모달 */}
-      <LoginPromptModal
-        open={loginPromptOpen}
-        onCancel={() => setLoginPromptOpen(false)}
-        onConfirm={() => router.push("/member/login?from=cart")}
-      />
-    </section>
+      {/* 비로그인 시 로그인 유도 모달 */}    </section>
   );
 }

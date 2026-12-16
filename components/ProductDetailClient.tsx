@@ -2,13 +2,8 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { useRouter } from "next/navigation";
-import { useCart } from "@/contexts/CartContext";
-import LoginPromptModal from "@/components/LoginPromptModal";
-import { normalizeProductBanners, type ProductBanner } from "@/lib/product-banners";
 import { useStores } from "@/lib/useStores";
 import { productDisplayName, displaySku, type Product } from "@/data/products";
-import { ikSrc } from "@/lib/imageSrc";
 
 function haversine(lat1: number, lng1: number, lat2: number, lng2: number) {
   const R = 6371;
@@ -37,35 +32,10 @@ export default function ProductDetailClient({
   relatedProducts?: Product[];
   isNewLayout?: boolean;
 }) {
-  const { hasProduct, toggleProduct } = useCart();
-  const router = useRouter();
   const stores = useStores();
   const [selectedSize, setSelectedSize] = useState("");
   const [selectedColor, setSelectedColor] = useState(product.colors[0]);
-  // 사이즈별 가격 — 화면에는 표시하지 않지만 찜(피팅 리스트) 데이터에는 유지
-  const sizePriceMap = new Map((product.sizePrices ?? []).filter((sp) => sp.price?.trim()).map((sp) => [sp.size, sp.price]));
-  const displayPrice = (selectedSize && sizePriceMap.get(selectedSize)) || product.price;
-  // 회원 로그인 세션 — 피팅 리스트 담기 게이팅용 (null = 비로그인)
-  const [memberSession, setMemberSession] = useState<{ name: string; grade: string } | null>(null);
-  const [loginPromptOpen, setLoginPromptOpen] = useState(false);
   const [shareCopied, setShareCopied] = useState(false);
-  const [banners, setBanners] = useState<ProductBanner[]>([]);
-
-  useEffect(() => {
-    fetch("/api/member/me")
-      .then((r) => r.json())
-      .then((data) => setMemberSession(data ?? null))
-      .catch(() => setMemberSession(null));
-  }, []);
-
-  // "가까운 매장 찾기" 하단 배너 (관리자 설정) — 이미지 있는 배너만
-  useEffect(() => {
-    fetch("/api/admin/site-settings/product_detail_banners")
-      .then((r) => r.json())
-      .then((d) => setBanners(normalizeProductBanners(d).banners.filter((b) => b.imageUrl)))
-      .catch(() => {});
-  }, []);
-
   const [showStorePanel, setShowStorePanel] = useState(false);
   const [nearStores, setNearStores] = useState<NearStore[]>([]);
   const [locStatus, setLocStatus] = useState<"idle" | "loading" | "success" | "error">("idle");
@@ -135,15 +105,6 @@ export default function ProductDetailClient({
       setShareCopied(true);
       setTimeout(() => setShareCopied(false), 2000);
     } catch { /* noop */ }
-  };
-
-  // 찜(하트) — 피팅 리스트 토글. 선택한 사이즈/컬러가 있으면 함께 담김. 로그인 필요.
-  const toggleFav = () => {
-    if (!memberSession) {
-      setLoginPromptOpen(true);
-      return;
-    }
-    toggleProduct({ productId: product.id, name: productDisplayName(product), sku: product.sku, line: product.line, price: displayPrice, size: selectedSize, color: selectedColor?.name ?? "", colorHex: selectedColor?.hex ?? "#000", bg: product.bg, imageUrl: product.imageUrl, allSizes: product.sizes, allColors: product.colors });
   };
 
   const StoreList = () => (
@@ -236,12 +197,6 @@ export default function ProductDetailClient({
               </li>
             ))}
           </ul>
-          {product.fieldTest && (
-            <div className="flex items-start gap-2.5 bg-orange-50 px-4 py-3 border-l-2 border-[#E5541B]">
-              <span className="text-[#E5541B] text-xs font-bold mt-0.5 flex-shrink-0">✓</span>
-              <p className="text-xs text-gray-600 leading-relaxed">{product.fieldTest}</p>
-            </div>
-          )}
           <div className="h-px bg-gray-100" />
         </>
       )}
@@ -305,7 +260,7 @@ export default function ProductDetailClient({
 
       <div className="h-px bg-gray-100" />
 
-      {/* CTA: 가까운 매장 찾기 + 찜·공유 (1줄) → 피팅 리스트 안내 */}
+      {/* CTA: 가까운 매장 찾기 + 공유 (1줄) */}
       <div className="space-y-2.5">
         <div className="flex gap-2.5">
           {/* 가까운 매장 찾기 — 모바일: 바텀시트 / 데스크탑: 인라인 */}
@@ -317,18 +272,6 @@ export default function ProductDetailClient({
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/>
             </svg>
             가까운 매장 찾기
-          </button>
-
-          {/* 찜(하트) — 피팅 리스트 담기 */}
-          <button onClick={toggleFav} aria-label="찜하기" title="찜하기"
-            className="flex-shrink-0 w-[52px] flex items-center justify-center border border-gray-300 hover:border-[#E5541B] transition-colors">
-            <svg className="w-5 h-5 transition-colors"
-              fill={hasProduct(product.id) ? "#E5541B" : "none"}
-              stroke={hasProduct(product.id) ? "#E5541B" : "#9ca3af"}
-              strokeWidth={1.6} viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round"
-                d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
-            </svg>
           </button>
 
           {/* 공유 */}
@@ -345,34 +288,7 @@ export default function ProductDetailClient({
             )}
           </button>
         </div>
-
-        {/* 피팅 리스트 안내 — 버튼 바로 아래, 한 줄로 간략히 */}
-        <Link
-          href="/cart"
-          className="hidden md:block bg-gray-50 px-3 py-2 border-l-2 border-gray-200 text-[11px] text-gray-500 hover:text-[#E5541B] transition-colors truncate"
-        >
-          <span className="text-[#E5541B]">♥</span> 피팅 리스트 : 원하는 제품을 담아두고 매장 방문 시 활용해 보세요.
-        </Link>
       </div>
-
-      {/* 가까운 매장 찾기 하단 배너 (관리자 설정) */}
-      {banners.length > 0 && (
-        <div className="space-y-3">
-          {banners.map((b, i) => (
-            b.link ? (
-              <a key={i} href={b.link} target={b.link.startsWith("/") ? undefined : "_blank"} rel="noopener noreferrer" className="block overflow-hidden rounded-lg">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={ikSrc(b.imageUrl, 1200)} alt={`상세 배너 ${i + 1}`} className="w-full h-auto block" />
-              </a>
-            ) : (
-              <div key={i} className="overflow-hidden rounded-lg">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={ikSrc(b.imageUrl, 1200)} alt={`상세 배너 ${i + 1}`} className="w-full h-auto block" />
-              </div>
-            )
-          ))}
-        </div>
-      )}
 
       {/* 데스크탑 인라인 매장 패널 */}
       {showStorePanel && (
@@ -428,13 +344,6 @@ export default function ProductDetailClient({
         </div>
       </div>
     )}
-
-    {/* 비로그인 시 로그인 유도 모달 */}
-    <LoginPromptModal
-      open={loginPromptOpen}
-      onCancel={() => setLoginPromptOpen(false)}
-      onConfirm={() => router.push("/member/login?from=cart")}
-    />
     </>
   );
 }

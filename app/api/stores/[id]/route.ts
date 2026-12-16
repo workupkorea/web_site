@@ -8,7 +8,7 @@ export async function GET(_req: Request, { params }: Params) {
   const supabase = createAdminClient();
   const { data, error } = await supabase
     .from("stores")
-    .select("*, store_jobs(id, title, employment_type, salary_info, deadline, is_active)")
+    .select("*")
     .eq("id", id)
     .eq("is_active", true)
     .single();

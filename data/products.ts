@@ -40,8 +40,6 @@ export function getSizeGuides(p: { sizeGuides?: SizeGuide[]; sizeGuide?: SizeGui
   if (Array.isArray(p.sizeGuides) && p.sizeGuides.length > 0) return p.sizeGuides;
   return p.sizeGuide ? [p.sizeGuide] : [];
 }
-// 인스타 피드 — 상품별 등록 미디어 (업로드한 대표 이미지 + 선택적 인스타 게시물 링크)
-export type InstagramMedia = { image: string; url?: string };
 export type MainCategory = "공용" | "남성" | "여성" | "소품" | "현장" | "일상";
 export type SubCategory =
   // 공용
@@ -85,7 +83,6 @@ export type Product = {
   promoStart?: string;
   promoEnd?: string;
   mainExpose?: MainExpose[];
-  fieldTest?: string;
   wearerQuote?: { job: string; years: string; text: string };
   bg: string;
   colors: { name: string; hex: string }[];
@@ -96,7 +93,6 @@ export type Product = {
   imageUrl?: string;
   subImages?: string[];
   videoUrl?: string;   // 갤러리 영상 (YouTube·Vimeo 링크 또는 mp4 등 직접 URL)
-  instagramPosts?: InstagramMedia[];   // 이 상품 관련 인스타 미디어(이미지+링크) — 상세페이지 노출
   detailBlocks?: DetailBlock[];
   registrationStatus?: "임시등록" | "정식등록";   // MD 빠른 등록(임시등록) 지원 — 지점 출고 패스 공지에서 사용
   relatedIds?: string[];
@@ -163,7 +159,6 @@ export const products: Product[] = [
     price: "39,000원",
     features: ["11개 포켓", "무릎 이중 보강", "스트레치율 35%"],
     jobTypes: ["건설·현장", "물류·배달"],
-    fieldTest: "카고 팬츠 내구성 1,000회 테스트 통과",
     wearerQuote: {
       job: "건설 현장직",
       years: "경력 15년",
@@ -190,7 +185,6 @@ export const products: Product[] = [
     price: "59,000원",
     features: ["방풍 100%", "발수 가공", "무게 360g"],
     jobTypes: ["건설·현장", "아웃도어"],
-    fieldTest: "폭우 8시간 방수 테스트 통과",
     wearerQuote: {
       job: "새벽 배달기사",
       years: "경력 4년",
@@ -262,7 +256,6 @@ export const products: Product[] = [
     price: "19,000원",
     features: ["흡한속건 20분 건조", "UPF 50+ 자외선 차단", "항균 처리"],
     jobTypes: ["건설·현장", "물류·배달", "매장·서비스"],
-    fieldTest: "35도 현장 8시간 체온 측정 테스트 통과",
     wearerQuote: {
       job: "물류센터 팀장",
       years: "경력 8년",

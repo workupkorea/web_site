@@ -2,7 +2,6 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { getSizeGuides, SIZE_NOTE_DEFAULT, type Product, type SizeGuide } from "@/data/products";
 import ProductInquiryModal from "./ProductInquiryModal";
-import InstagramFeed from "./InstagramFeed";
 import SizeGuideLinesOverlay from "./SizeGuideLinesOverlay";
 import { ikSrc } from "@/lib/imageSrc";
 
@@ -153,17 +152,6 @@ export default function ProductTabs({ product }: { product: Product }) {
       <div className="max-w-screen-xl mx-auto">
         {/* ── 상세 정보 ── */}
         <div ref={detailRef} data-tab="상세 정보" className={sectionClass}>
-          {/* 인스타 피드 — 이 상품 등록 게시물 (상세 이미지 시작 전, 미등록 시 자동 숨김) */}
-          <InstagramFeed posts={product.instagramPosts} />
-
-          {/* 필드 테스트 */}
-          {product.fieldTest && (
-            <div className="flex items-start gap-2.5 bg-amber-50 px-4 py-3 border-l-2 border-[#E5541B] mb-8">
-              <span className="text-[#E5541B] text-xs font-bold mt-0.5 flex-shrink-0">✓</span>
-              <p className="text-xs text-gray-600 leading-relaxed">{product.fieldTest}</p>
-            </div>
-          )}
-
           {/* 착용자 후기 */}
           {product.wearerQuote && (
             <div className="bg-gray-50 px-5 md:px-8 py-6 md:py-8 mb-8">

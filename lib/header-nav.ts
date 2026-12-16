@@ -23,7 +23,6 @@ export const DEFAULT_HEADER_NAV: HeaderNavConfig = {
     { id: "nav-store",      label: "STORE",      labelKo: "매장안내",      href: "/store" },
     { id: "nav-story",      label: "STORY",      labelKo: "브랜드 스토리", href: "/story" },
     { id: "nav-mate",       label: "MATE",       labelKo: "일하는 사람들", href: "/people" },
-    { id: "nav-field-test", label: "FIELD TEST", labelKo: "기능성 테스트", href: "/field-test" },
   ],
 };
 
@@ -61,7 +60,7 @@ export function normalizeHeaderNav(raw: Partial<HeaderNavConfig> | null | undefi
             isVisible: it.isVisible !== false,
           };
         })
-        .filter((it) => it.label !== "" && it.href !== "")
+        .filter((it) => it.label !== "" && it.href !== "" && !["/field-test", "/careers"].includes(it.href)) // 삭제된 페이지 링크는 저장본에 남아 있어도 숨김
     : DEFAULT_HEADER_NAV.items;
 
   return { items: items.length ? items : DEFAULT_HEADER_NAV.items };

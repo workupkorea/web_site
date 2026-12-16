@@ -6,7 +6,7 @@ import { printOwnerKey } from "@/lib/print-studio";
 export const dynamic = "force-dynamic";
 export async function GET() {
   const member = await getPrintStudioMember();
-  if (!member) return new Response("로그인 후 전단 스튜디오를 다시 열어 주세요.", { status: 401 });
+  if (!member) return new Response("로그인 후 홍보물 제작를 다시 열어 주세요.", { status: 401 });
   const source = await readFile(path.join(process.cwd(),"data/print-studio/editor.html"), "utf8");
   // 관리자에게만 모드 전환 옆에 "안전화 가이드" 탭을 끼워 넣는다. 누르면 이 화면 안에서 편집 화면이 열린다.
   // 편집기 원본(editor.html)은 외부 소스에서 생성되므로 서빙 시점에 주입한다.

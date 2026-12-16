@@ -704,7 +704,7 @@ export default function StoreForm({
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={closeDelete} role="dialog" aria-modal="true" aria-label="매장 삭제 확인">
           <div className="bg-white rounded-xl shadow-xl w-full max-w-sm p-6" onClick={(e) => e.stopPropagation()}>
             <h3 className="text-base font-bold text-gray-900">&quot;{form.name}&quot; 삭제</h3>
-            <p className="mt-2 text-sm text-gray-500">채용공고도 함께 삭제되며 되돌릴 수 없습니다. 내 비밀번호를 입력하면 삭제됩니다.</p>
+            <p className="mt-2 text-sm text-gray-500">삭제하면 되돌릴 수 없습니다. 내 비밀번호를 입력하면 삭제됩니다.</p>
             <input
               type="password"
               value={deletePw}

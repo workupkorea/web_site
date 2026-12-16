@@ -5,7 +5,7 @@ const FONT_URL='https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/packag
 const original=path.resolve(process.argv[2]||'../workup-print-studio'),out='public/print-studio',privateDir='data/print-studio';
 fs.mkdirSync(out,{recursive:true});fs.mkdirSync(privateDir+'/photos',{recursive:true});
 let html=fs.readFileSync(original+'/dist/index.html','utf8');
-html=html.replace('<html lang="ko">','<html lang="ko" data-owner="__PRINT_OWNER__">').replace('전단 스튜디오 9','전단 스튜디오 WEB');
+html=html.replace('<html lang="ko">','<html lang="ko" data-owner="__PRINT_OWNER__">').replace('전단 스튜디오 9','홍보물 제작 WEB').replace('전단 스튜디오 도움말','홍보물 제작 도움말');
 html=html.replace('href="style.css"','href="/print-studio/style.css"');
 html=html.replace('<div class="top-actions">','<div class="top-actions"><span id="cloudStatus" class="cloud-status">서버 미저장</span><button id="cloudOpen">내 전단</button><button id="cloudSave">서버 저장</button>');
 html=html.replace('<button id="openCatalog" class="primary">발주 상품 불러오기</button>', '<button id="openWjumun" class="primary">W주문 상품 검색</button><button id="openCatalog" class="subtle">저장된 상품 자료</button>');

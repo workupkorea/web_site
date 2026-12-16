@@ -2,9 +2,8 @@
 import { useState, useRef, useEffect } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import type { Product, DetailBlock, MainExpose, Season, SizeGuide, SizeGuideLine, DetailInfoItem, InstagramMedia } from "@/data/products";
+import type { Product, DetailBlock, MainExpose, Season, SizeGuide, SizeGuideLine, DetailInfoItem } from "@/data/products";
 import { SIZE_NOTE_DEFAULT } from "@/data/products";
-import { parseInstagramUrl } from "@/lib/instagram-feed";
 import { resizeImageToMaxWidth } from "@/lib/imageResize";
 import { generateSubThumbnail } from "@/lib/thumbnailGenerator";
 import SizeGuideLinesOverlay from "@/components/SizeGuideLinesOverlay";
@@ -14,7 +13,7 @@ const SIZE_GUIDE_MAX_WIDTH = 800;
 
 // 업로드 에러를 어느 섹션 근처에 표시할지 구분하는 태그 — 폼이 길어서 에러가
 // 엉뚱한(예: 상세 설명에서 난 에러가 추가 이미지 밑에 뜨는) 위치에 나오는 걸 방지한다.
-type UploadZone = "main" | "sub" | "detail" | "sizeGuide" | "instagram" | "folder";
+type UploadZone = "main" | "sub" | "detail" | "sizeGuide" | "folder";
 
 // 숫자·범위(예: 88-92) 값에 "cm" 단위 붙임. 빈 값·비숫자·이미 cm면 원본 그대로.
 function appendCmUnit(v: string): string {
@@ -125,7 +124,6 @@ type FormData = {
   imageUrl: string;
   subImages: string[];
   videoUrl: string;
-  instagramPosts: InstagramMedia[];
   detailBlocks: (Omit<DetailBlock, "id"> & { id: string })[];
   features: string;
   featureTags: string[];
@@ -144,7 +142,6 @@ type FormData = {
   relatedIds: string[];
   metaTitle: string;
   metaDesc: string;
-  fieldTest: string;
   isNew: boolean;
   registrationStatus: "임시등록" | "정식등록";
 };
@@ -179,7 +176,6 @@ function toForm(p?: Product): FormData {
     imageUrl: p?.imageUrl ?? "",
     subImages: p?.subImages ?? [],
     videoUrl: p?.videoUrl ?? "",
-    instagramPosts: p?.instagramPosts ?? [],
     detailBlocks: p?.detailBlocks ?? [],
     features: (p?.features ?? []).join("\n"),
     featureTags: p?.featureTags ?? [],
@@ -205,7 +201,6 @@ function toForm(p?: Product): FormData {
     relatedIds: p?.relatedIds ?? [],
     metaTitle: p?.metaTitle ?? "",
     metaDesc: p?.metaDesc ?? "",
-    fieldTest: p?.fieldTest ?? "",
     isNew: p?.isNew ?? false,
     registrationStatus: p?.registrationStatus ?? "정식등록",
   };
@@ -283,7 +278,6 @@ export default function ProductForm({ initial, isEdit }: { initial?: Product; is
   const [relatedOpen, setRelatedOpen] = useState(false);
   const [seoOpen, setSeoOpen] = useState(false);
   const [detailInfoOpen, setDetailInfoOpen] = useState(false);
-  const [instagramFeedOpen, setInstagramFeedOpen] = useState(false);
   const [folderHelpOpen, setFolderHelpOpen] = useState(false); // 폴더 일괄 업로드 규칙 안내 ? 아이콘
   const [videoHelpOpen, setVideoHelpOpen] = useState(false); // 동영상 URL 안내 ? 아이콘
   const [detailBlocksHelpOpen, setDetailBlocksHelpOpen] = useState(false); // 상세 설명 안내 ? 아이콘
@@ -292,7 +286,6 @@ export default function ProductForm({ initial, isEdit }: { initial?: Product; is
   const [sgImageResized, setSgImageResized] = useState(false);
   const [sgDiagramDim, setSgDiagramDim] = useState<{ w: number; h: number } | null>(null);
   const [sgDiagramResized, setSgDiagramResized] = useState(false);
-  const [uploadingIgIdx, setUploadingIgIdx] = useState<number | null>(null);
   const [ocrBusy, setOcrBusy] = useState(false);   // 사이즈표 무료 OCR 진행 상태
   const [ocrProgress, setOcrProgress] = useState(0);
   const [bulkColInput, setBulkColInput] = useState("");  // 사이즈 가이드 열 일괄 추가 입력
@@ -884,30 +877,6 @@ export default function ProductForm({ initial, isEdit }: { initial?: Product; is
     set("detailInfo", []);
   };
 
-  // ── 인스타 피드 (이 상품 미디어: 이미지 업로드 + 선택적 인스타 링크) ──────────
-  const igAdd = () => set("instagramPosts", [...form.instagramPosts, { image: "", url: "" }]);
-  const igSetUrl = (i: number, url: string) =>
-    set("instagramPosts", form.instagramPosts.map((p, idx) => (idx === i ? { ...p, url } : p)));
-  const igSetImage = (i: number, image: string) =>
-    set("instagramPosts", form.instagramPosts.map((p, idx) => (idx === i ? { ...p, image } : p)));
-  const igRemove = (i: number) =>
-    set("instagramPosts", form.instagramPosts.filter((_, idx) => idx !== i));
-  const igMove = (i: number, dir: -1 | 1) => {
-    const j = i + dir;
-    if (j < 0 || j >= form.instagramPosts.length) return;
-    const next = [...form.instagramPosts];
-    [next[i], next[j]] = [next[j], next[i]];
-    set("instagramPosts", next);
-  };
-  const handleIgImage = async (e: React.ChangeEvent<HTMLInputElement>, i: number) => {
-    const file = e.target.files?.[0]; if (!file) return;
-    setUploadError(null); setUploadingIgIdx(i);
-    const url = await uploadFile(file, "instagram");
-    setUploadingIgIdx(null);
-    if (url) igSetImage(i, url);
-    e.target.value = "";
-  };
-
   // ── 색상 ──────────────────────────────────────────────────────────────────
   const toggleColor = (preset: { name: string; hex: string }) => {
     const existing = form.colors.find((c) => c.name === preset.name);
@@ -999,9 +968,6 @@ export default function ProductForm({ initial, isEdit }: { initial?: Product; is
       imageUrl: form.imageUrl || undefined,
       subImages: form.subImages.filter(Boolean),
       videoUrl: form.videoUrl.trim() || undefined,
-      instagramPosts: form.instagramPosts
-        .filter((p) => (p.image ?? "").trim() !== "")
-        .map((p) => ({ image: p.image.trim(), url: (p.url ?? "").trim() || undefined })),
       // 착용 컷: content가 비어있는 것들은 저장하지 않음 (자동 추가 방지)
       detailBlocks: (form.detailBlocks as DetailBlock[]).filter((b) => {
         if (b.type === "착용 컷" && !b.content?.trim()) return false;
@@ -1014,7 +980,6 @@ export default function ProductForm({ initial, isEdit }: { initial?: Product; is
       wearerQuote: initial?.wearerQuote,   // 착용자 후기도 폼 밖 필드 — 보존
       mainExpose: form.mainExpose as MainExpose[],
       isNew: form.mainExpose.includes("신상품"),
-      fieldTest: form.fieldTest || undefined,
       bg: "bg-[#303236]",
       colors: form.colors,
       sizes: form.sizes,
@@ -1463,89 +1428,6 @@ export default function ProductForm({ initial, isEdit }: { initial?: Product; is
                   ))}
                 </div>
               )}
-            </div>
-            )}
-          </section>
-
-          {/* ── 인스타 피드 (이 상품 관련 이미지/영상) — 기본 접힘 ── */}
-          <section className="bg-white border border-gray-200 p-6 rounded-xl">
-            <button type="button" onClick={() => setInstagramFeedOpen((v) => !v)}
-              className="w-full flex items-center justify-between gap-2 text-left">
-              <h2 className="text-xs font-bold text-[#303236] uppercase tracking-widest">인스타 피드</h2>
-              <svg className={`w-4 h-4 text-gray-400 transition-transform flex-shrink-0 ${instagramFeedOpen ? "rotate-180" : ""}`} fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
-              </svg>
-            </button>
-            {instagramFeedOpen && (
-            <div className="mt-4 pt-4 border-t border-gray-100">
-            <div className="flex items-center justify-end mb-2 gap-2 flex-wrap">
-              <button type="button" onClick={igAdd}
-                className="px-3 py-1.5 text-xs border border-[#303236] text-[#303236] hover:bg-[#303236] hover:text-white rounded transition-colors">+ 항목 추가</button>
-            </div>
-            <p className="text-[11px] text-gray-400 leading-relaxed mb-4">
-              이 상품과 관련된 인스타 <b>이미지</b>를 올리면 <b>상세 정보 탭 상단</b>에 깔끔한 그리드로 노출됩니다. (인스타 게시물 <b>링크</b>를 함께 넣으면 클릭 시 인스타로 이동 · 릴스/영상 링크는 ▶ 배지 표시) 섹션 계정·열 수 등 공통 설정은 <a href="/admin/main/instagram" target="_blank" rel="noopener" className="text-[#303236] underline">인스타 피드 설정 ↗</a>에서.
-            </p>
-            {uploadError?.zone === "instagram" && <p className="text-xs text-red-500 mb-3">{uploadError.message}</p>}
-
-            {form.instagramPosts.length === 0 ? (
-              <p className="text-xs text-gray-400">등록된 항목이 없습니다. <b>+ 항목 추가</b>로 시작하세요. (미등록 시 상세페이지에 인스타 섹션이 표시되지 않습니다)</p>
-            ) : (
-              <div className="space-y-3">
-                {form.instagramPosts.map((item, i) => {
-                  const parsed = item.url ? parseInstagramUrl(item.url) : null;
-                  const isVideo = parsed?.type === "reel" || parsed?.type === "tv";
-                  return (
-                    <div key={i} className="flex items-start gap-3 border border-gray-100 rounded-lg p-3">
-                      <div className="flex flex-col items-center gap-1 pt-1">
-                        <button type="button" onClick={() => igMove(i, -1)} disabled={i === 0}
-                          className="text-gray-300 hover:text-[#303236] disabled:opacity-30 disabled:cursor-not-allowed leading-none">▲</button>
-                        <span className="text-[11px] text-gray-400 font-mono">{i + 1}</span>
-                        <button type="button" onClick={() => igMove(i, 1)} disabled={i === form.instagramPosts.length - 1}
-                          className="text-gray-300 hover:text-[#303236] disabled:opacity-30 disabled:cursor-not-allowed leading-none">▼</button>
-                      </div>
-
-                      {/* 이미지 업로드/미리보기 (9:16 세로 — 실제 노출 비율) */}
-                      <div className="w-[90px] h-[160px] flex-shrink-0 relative">
-                        {item.image ? (
-                          <div className="relative w-full h-full rounded overflow-hidden border border-gray-100 bg-[#fafafa]">
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img src={item.image} alt={`인스타 ${i + 1}`} className="w-full h-full object-cover" />
-                            {isVideo && <span className="absolute top-1 right-1 text-white drop-shadow"><svg className="w-4 h-4" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z" /></svg></span>}
-                            <button type="button" onClick={() => igSetImage(i, "")}
-                              className="absolute bottom-1 right-1 bg-black/60 text-white w-5 h-5 rounded-full text-[11px] leading-none">×</button>
-                          </div>
-                        ) : (
-                          <label className="w-full h-full flex flex-col items-center justify-center border-2 border-dashed border-gray-200 rounded cursor-pointer text-gray-400 hover:border-[#303236] hover:text-[#303236] transition-colors text-center">
-                            <input type="file" accept="image/*" className="hidden" onChange={(e) => handleIgImage(e, i)} disabled={uploadingIgIdx === i} />
-                            <span className="text-[11px] leading-tight px-1">{uploadingIgIdx === i ? "업로드 중…" : "＋ 이미지"}</span>
-                          </label>
-                        )}
-                      </div>
-
-                      {/* 인스타 링크(선택) */}
-                      <div className="flex-1 min-w-0">
-                        <label className="block text-[11px] text-gray-500 mb-1">인스타 링크 <span className="text-gray-300">(선택 · 클릭 시 이동)</span></label>
-                        <input value={item.url ?? ""} onChange={(e) => igSetUrl(i, e.target.value)}
-                          placeholder="https://www.instagram.com/p/XXXXXXXX/"
-                          className={`w-full border rounded px-3 py-2 text-sm font-mono focus:outline-none ${
-                            (item.url ?? "").trim() === "" ? "border-gray-200 focus:border-[#303236]"
-                              : parsed ? "border-green-300 focus:border-green-500 bg-green-50/40"
-                              : "border-red-300 focus:border-red-500 bg-red-50/40"
-                          }`} />
-                        <p className="text-[11px] mt-1">
-                          {(item.url ?? "").trim() === "" ? <span className="text-gray-400">비워두면 클릭 이동 없이 이미지만 노출됩니다.</span>
-                            : parsed ? <span className="text-green-600">✓ 인식됨 ({parsed.type}){isVideo ? " · 영상 ▶" : ""}</span>
-                            : <span className="text-red-500">✕ 올바른 인스타 게시물 URL이 아닙니다.</span>}
-                        </p>
-                      </div>
-
-                      <button type="button" onClick={() => igRemove(i)} title="삭제"
-                        className="flex-shrink-0 w-8 h-8 flex items-center justify-center text-gray-300 hover:text-red-500 border border-gray-200 rounded">×</button>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
             </div>
             )}
           </section>

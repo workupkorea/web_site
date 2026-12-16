@@ -5,7 +5,6 @@ import Topbar from "@/components/Topbar";
 import Footer from "@/components/Footer";
 import SideBanner from "@/components/SideBanner";
 import BottomNav from "@/components/BottomNav";
-import { CartProvider } from "@/contexts/CartContext";
 import PixelManager from "@/components/PixelManager";
 import { getTopbarConfig } from "@/lib/topbar-server";
 import type { TopbarItem } from "@/lib/topbar";
@@ -138,7 +137,6 @@ export default async function RootLayout({
         <HorizontalOverflowGuard />
         {!hideChrome && !excludeTracking && <PixelManager />}
         {!hideChrome && <ImageProtection />}
-        <CartProvider>
             {/* BottomNav는 position:fixed 로 화면 최하단 고정. scroll-root는 스크롤 컨테이너 */}
             <div
               id={hideChrome ? undefined : "scroll-root"}
@@ -162,7 +160,6 @@ export default async function RootLayout({
               {!hideChrome && footer && logo && <Footer config={footer} logo={logo} />}
             </div>
             {!hideChrome && headerNav && <BottomNav navItems={visibleNavItems} studioEnabled={studio?.enabled ?? true} />}
-        </CartProvider>
         {/* Vercel 방문/전환 분석 · Core Web Vitals 측정 (대시보드에서 활성화 필요) */}
         {!isMateParticipant && !excludeTracking && <Analytics />}
         {!isMateParticipant && !excludeTracking && <SpeedInsights />}

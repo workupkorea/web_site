@@ -25,10 +25,8 @@ const RESOURCES: { value: string; label: string }[] = [
   { value: "catalog",        label: "카탈로그" },
   { value: "brand-catalogs", label: "브랜드 카탈로그" },
   { value: "hero-slides",    label: "메인 비주얼" },
-  { value: "product-banners",label: "상세 배너" },
   { value: "site-settings",  label: "사이트 설정" },
   { value: "inquiries",      label: "문의" },
-  { value: "jobs",           label: "채용공고" },
   { value: "analytics",      label: "분석/픽셀" },
   { value: "fix-logs",       label: "오류 수정 내역" },
 ];

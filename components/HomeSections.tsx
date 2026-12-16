@@ -4,7 +4,6 @@ import HomeBrandLogos from "@/components/HomeBrandLogos";
 import HomeNewArrivals from "@/components/HomeNewArrivals";
 import HomeCategoryGrid from "@/components/HomeCategoryGrid";
 import HomeEditorial from "@/components/HomeEditorial";
-import HomeInstagramFeed from "@/components/HomeInstagramFeed";
 import HomeYoutubeLongform from "@/components/HomeYoutubeLongform";
 import StoreSearchBar from "@/components/StoreSearchBar";
 import HomeMagazine from "@/components/HomeMagazine";
@@ -28,7 +27,6 @@ const SECTION_RENDERERS: Record<HomeSectionKey, (ctx: RenderCtx) => ReactNode> =
   editorial: ({ editorialFilter }) => <HomeEditorial editorialFilter={editorialFilter} />,
   people: () => null, // 메이트 인터뷰 숨김(티저 컴포넌트는 HomePeopleTeaser)
   youtube: () => <HomeYoutubeLongform />,
-  instagram: () => <HomeInstagramFeed />,
 };
 
 // 클릭 분석(관리자 메뉴 분석)에 표시되는 섹션 이름
@@ -41,7 +39,6 @@ const SECTION_NAMES: Record<HomeSectionKey, string> = {
   editorial: HOME_SUB_EXHIBITION_LABEL,
   people: "피플",
   youtube: "유튜브",
-  instagram: "인스타그램",
 };
 
 export default function HomeSections({
