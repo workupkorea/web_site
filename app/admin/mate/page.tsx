@@ -174,12 +174,7 @@ export default async function AdminMatePage({ searchParams }: {
   let ratings: Awaited<ReturnType<typeof listMateRatings>> | null = null;
   let mates: MateApplication[] | null = null;
   let resultRecords: Awaited<ReturnType<typeof listMateResultRecords>> | null = null;
-  if (!creating && selected && stage === "recruitment") {
-    const result = await listMateApplications(selected.round, status, 0, page * pageSize, { feed, gender, region });
-    applications = result.data ?? [];
-    count = result.count ?? 0;
-    listFailed = Boolean(result.error);
-  } else if (!creating && selected) {
+  if (!creating && selected && stage !== "recruitment") {
     const [activities, progress] = await Promise.all([
       listMateActivities(selected.round),
       listMateActivityProgress(selected.round),
@@ -199,6 +194,15 @@ export default async function AdminMatePage({ searchParams }: {
   }
 
   const activities = activityList.data ?? [];
+  // 모집이 끝나 "운영 중"이 되어도, 첫 활동 회차를 등록하기 전까지는 지원자 심사를 이어간다.
+  const showApplicants = !creating && Boolean(selected)
+    && (stage === "recruitment" || (stage === "operations" && !activityList.error && !activities.length));
+  if (showApplicants) {
+    const result = await listMateApplications(selected.round, status, 0, page * pageSize, { feed, gender, region });
+    applications = result.data ?? [];
+    count = result.count ?? 0;
+    listFailed = Boolean(result.error);
+  }
   const requestedActivity = parseRound(search.activity);
   const latestActivity = activities.find((activity) => activity.published && !activity.closed_at) ?? activities[0];
   const currentActivity = activities.find((activity) => activity.activity_no === requestedActivity) ?? latestActivity;
@@ -254,7 +258,7 @@ export default async function AdminMatePage({ searchParams }: {
       <RoundForm create />
     </section>
   );
-  const applicantsSection = !creating && selected && stage === "recruitment" ? (
+  const applicantsSection = showApplicants ? (
     <section className={panel}>
     <MateApplicantsTable
       key={`${selected.round}:${stage}:${status}:${feed}:${gender}:${region}`}
@@ -414,6 +418,7 @@ export default async function AdminMatePage({ searchParams }: {
                 emptyText="선정 메이트가 없습니다." />
             </div>}
           </section>}
+          {stage === "operations" && applicantsSection}
           {!creating && selected && stage === "ended" && <>
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 py-2">
               {cohortSelector}
