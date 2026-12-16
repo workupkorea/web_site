@@ -16,7 +16,6 @@ const statusColors = {
 } satisfies Record<keyof typeof MATE_STATUSES, string>;
 const summaryCell = "inline-flex items-center gap-1 whitespace-nowrap rounded border px-2 py-1";
 const applicantColumns = ["지원자", "아이디", "피드 스타일", "연락처", "주소지 지역", "성별", "심사 상태"];
-const applicantColumnCount = applicantColumns.length + 1;
 
 type Row = {
   id: string;
@@ -29,9 +28,11 @@ type Row = {
   gender: string;
   reviewStatus: keyof typeof MATE_STATUSES;
   detail: ReactNode;
+  participantLink?: ReactNode;
+  manage?: ReactNode;
 };
 
-export default function MateApplicantsTable({ rows, round, title, quotas, paginated, filter, children }: {
+export default function MateApplicantsTable({ rows, round, title, quotas, paginated, filter, children, selectedView = false }: {
   rows: Row[];
   round: number;
   title: string;
@@ -39,7 +40,11 @@ export default function MateApplicantsTable({ rows, round, title, quotas, pagina
   paginated: boolean;
   filter: ReactNode;
   children?: ReactNode;
+  /** 운영 중 탭: 선정 메이트만 보여주고 개인 링크·선정 관리 열을 더한다. */
+  selectedView?: boolean;
 }) {
+  const columns = selectedView ? [...applicantColumns, "개인 링크", "선정 관리"] : applicantColumns;
+  const columnCount = columns.length + 1;
   const [expanded, setExpanded] = useState<string | null>(null);
   const [checked, setChecked] = useState<string[]>([]);
   const [message, setMessage] = useState("");
@@ -98,14 +103,14 @@ export default function MateApplicantsTable({ rows, round, title, quotas, pagina
                       onChange={() => setChecked(all ? [] : rows.map((row) => row.id))} />
                   </label>
                 </th>
-                {applicantColumns.map((label) => (
+                {columns.map((label) => (
                   <th key={label} scope="col" className="px-3 py-2 font-bold">{label}</th>
                 ))}
               </tr>
             </thead>
             {groups.map(({ style, label, members }) => <tbody key={label} className="divide-y divide-slate-200">
               <tr className="border-t border-slate-200 bg-blue-50/70">
-                <th scope="rowgroup" colSpan={applicantColumnCount} className="px-3 py-2 text-sm text-blue-950">
+                <th scope="rowgroup" colSpan={columnCount} className="px-3 py-2 text-sm text-blue-950">
                   <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
                     <span className="inline-flex items-center gap-1.5 font-bold">
                       {style && <span aria-hidden="true"><MateFeedStyleIcon style={style} /></span>}
@@ -116,15 +121,15 @@ export default function MateApplicantsTable({ rows, round, title, quotas, pagina
                         {style && <span className={`${summaryCell} border-slate-200 bg-white`}>
                           모집 <strong>{quotas[style] === null ? "미정" : `${quotas[style]}명`}</strong>
                         </span>}
-                        <span className={`${summaryCell} border-slate-200 bg-white`}>지원 <strong>{members.length}명</strong></span>
+                        <span className={`${summaryCell} border-slate-200 bg-white`}>{selectedView ? "선정" : "지원"} <strong>{members.length}명</strong></span>
                       </span>
-                      <span className="inline-flex gap-1 border-l border-slate-300 pl-2">
+                      {!selectedView && <span className="inline-flex gap-1 border-l border-slate-300 pl-2">
                         {(Object.keys(MATE_STATUSES) as Row["reviewStatus"][]).filter((status) => status !== "selected").map((status) => (
                           <span key={status} className={`${summaryCell} ${statusColors[status]}`}>
                             {MATE_STATUSES[status]} <strong>{members.filter((row) => row.reviewStatus === status).length}명</strong>
                           </span>
                         ))}
-                      </span>
+                      </span>}
                     </span>
                   </div>
                 </th>
@@ -170,12 +175,18 @@ export default function MateApplicantsTable({ rows, round, title, quotas, pagina
                       <td className="px-3 py-0.5">{row.region}</td>
                       <td className="px-3 py-0.5">{row.gender}</td>
                       <td className="whitespace-nowrap px-3 py-0.5">
-                        <span className="text-slate-700">
+                        <span className={row.reviewStatus === "selected" ? "rounded bg-blue-50 px-2 py-0.5 font-semibold text-blue-800" : "text-slate-700"}>
                           {MATE_STATUSES[row.reviewStatus]}
                         </span>
                       </td>
+                      {selectedView && <>
+                        <td className="px-3 py-1 [&>div]:justify-center [&_a]:whitespace-nowrap [&_a]:md:min-h-7 [&_a]:md:px-2 [&_a]:md:text-xs [&_button]:whitespace-nowrap [&_button]:min-h-11 [&_button]:md:min-h-7 [&_button]:md:px-2 [&_button]:md:text-xs">
+                          {row.participantLink}
+                        </td>
+                        <td className="whitespace-nowrap px-3 py-1">{row.manage}</td>
+                      </>}
                     </tr>
-                    {open && <tr id={detailId}><td colSpan={applicantColumnCount} className="bg-slate-50 p-2 text-left">{row.detail}</td></tr>}
+                    {open && <tr id={detailId}><td colSpan={columnCount} className="bg-slate-50 p-2 text-left">{row.detail}</td></tr>}
                   </Fragment>
                 );
               })}
