@@ -108,7 +108,7 @@ export default function MateActivityProductsField({ current, nextNumber, round, 
       successContent={inline && !current ? <p>회차 목록에서 등록한 회차를 열 수 있습니다.</p> : undefined}
       submitLeading={<>
         <label className="inline-flex min-h-10 items-center gap-2 whitespace-nowrap text-sm font-bold">
-          <input type="checkbox" name="published" value="yes" defaultChecked={current?.published} />선정 메이트 전체에게 공개
+          <input type="checkbox" name="published" value="yes" defaultChecked={current?.published} />공개 (제품을 지정한 메이트에게만)
         </label>
         <button type="button" className={button} disabled={products.length >= 20} onClick={() => {
           setProducts([...products, { id: crypto.randomUUID(), name: "", sizes: "", colors: "", url: "", showUrl: false, cost: "", code: "" }]);

@@ -63,7 +63,7 @@ export default function ActivityStatistics({ round, activities, progress, failed
             <tbody className="divide-y divide-slate-200">
               {rows.map(({ activity, progress: entry }) => {
                 const responded = entry.joined + entry.declined;
-                const expense = mateActivityCosts(activity, entry.joined);
+                const expense = mateActivityCosts(entry);
                 return <tr key={activity.activity_no}>
                   <th scope="row" className="min-w-48 px-3 py-2.5 text-left">
                     {archived ? <span>{activity.activity_no}회차 · {activity.product_name}</span> : <Link href={`${management}&activity=${activity.activity_no}`} className="font-semibold text-blue-900 underline-offset-2 hover:underline">
@@ -98,7 +98,7 @@ export default function ActivityStatistics({ round, activities, progress, failed
           </table>
         </div>
         <p className="text-xs leading-relaxed text-slate-600">
-          대상은 선정 메이트 기준이며 인원은 회차별로 합산합니다. 제출률은 참여자 중 결과물을 제출한 비율입니다.
+          대상은 회차별로 제품을 지정받은 선정 메이트이며 인원은 회차별로 합산합니다. 제출률은 참여자 중 결과물을 제출한 비율입니다.
           제품비는 참여자에게 제공하는 제품 원가를 합산하고, 택배비는 회차당 참여자 1인 {formatMateWon(MATE_SHIPPING_COST)}을 적용합니다.
         </p>
       </section>

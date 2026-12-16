@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { seoulDate, type MateApplication, type MateRound } from "./mate";
-import type { MateActivity, MateActivityProgress, MateResponse } from "./mate-activities";
+import type { MateActivity, MateActivityProgress, MateAssignment, MateResponse } from "./mate-activities";
 import type { MateComment, MateRating } from "./mate-ratings";
 
 const file = join(process.cwd(), "generated", "mate-preview.json");
@@ -12,6 +12,7 @@ type Preview = {
   applications: MateApplication[];
   activities: (MateActivity & { product_image_webp?: string | null })[];
   responses: MateResponse[];
+  assignments?: (MateAssignment & { round: number })[];
   ratings?: (MateRating & { round: number })[];
   comments?: (MateComment & { round: number })[];
   activityAnalyses?: (MateActivityProgress & { round: number })[];

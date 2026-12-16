@@ -3,8 +3,9 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { isAdmin } from "@/lib/admin-auth";
-import { MATE_STATUSES, parseRound, readMateField, seoulDate, type MateActionState } from "@/lib/mate";
-import { changeMateApplication, deleteMateApplications, importSelectedMates, listMateRounds, recordMateLinkIssuance, storeMateRound } from "@/lib/mate-server";
+import { MATE_GENDERS, MATE_STATUSES, MATE_STYLES, parseRound, readMateField, seoulDate, type MateActionState } from "@/lib/mate";
+import { changeMateApplication, changeMateApplications, deleteMateApplications, importSelectedMates, listMateRounds, recordMateLinkIssuance, storeMateRound, updateMateApplicationInfo, type MateApplicationInfo } from "@/lib/mate-server";
+import { mateProfilePatch } from "@/lib/mate-profile";
 import { MATE_IMPORT_LIMIT, parseMateImport, type MateImportRow } from "@/lib/mate-import";
 
 const denied = { error: "관리자 로그인이 필요합니다." };
@@ -63,6 +64,44 @@ export async function updateMateApplication(_: MateActionState, form: FormData):
   revalidatePath("/admin/mate");
   return { success: "심사 상태를 저장했습니다." };
 }
+export async function saveMateApplicationInfo(_: MateActionState, form: FormData): Promise<MateActionState> {
+  if (!(await isAdmin())) return denied;
+  const round = parseRound(form.get("round"));
+  const id = readMateField(form, "id");
+  if (!round || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id)) return failed;
+
+  const patch = mateProfilePatch(Object.fromEntries(["name", "sns_id", "phone", "address", "height_cm"]
+    .map((field) => [field, readMateField(form, field)])));
+  const gender = readMateField(form, "gender");
+  const styles = form.getAll("feed_styles").map(String).filter((style) => Object.hasOwn(MATE_STYLES, style));
+  const message = readMateField(form, "message");
+  if (!patch || !Object.hasOwn(MATE_GENDERS, gender)) return { error: "이름, 아이디, 연락처, 주소, 키를 확인해 주세요." };
+  if (!styles.length) return { error: "피드 스타일을 하나 이상 선택해 주세요." };
+  if (message.length > 1500) return { error: "지원 내용·비고는 1,500자까지 입력할 수 있습니다." };
+
+  const result = await updateMateApplicationInfo(round, id, {
+    ...(patch as Pick<MateApplicationInfo, "name" | "sns_id" | "phone" | "address" | "height_cm">),
+    gender: gender as MateApplicationInfo["gender"], feed_styles: styles as MateApplicationInfo["feed_styles"], message,
+  });
+  if (result === "duplicate") return { error: "같은 기수에서 사용 중인 인스타그램 아이디입니다." };
+  if (result !== "saved") return failed;
+  revalidatePath("/admin/mate");
+  revalidatePath("/admin/mate/activities/[round]/[activity]", "page");
+  return { success: "지원 정보를 저장했습니다." };
+}
+
+export async function setMateSelection(round: number, ids: string[], selected: boolean): Promise<MateActionState> {
+  if (!(await isAdmin())) return denied;
+  if (!parseRound(String(round)) || typeof selected !== "boolean" || !Array.isArray(ids) || !ids.length || ids.length > MATE_IMPORT_LIMIT
+    || ids.some((id) => typeof id !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id))) {
+    return { error: "지원자를 다시 선택해 주세요." };
+  }
+  const { count, error } = await changeMateApplications(round, [...new Set(ids)], selected ? "selected" : "reviewing");
+  if (error) return failed;
+  revalidatePath("/admin/mate");
+  return { success: selected ? `${count}명을 선정했습니다.` : `${count}명의 선정을 취소했습니다.` };
+}
+
 export async function importMates(round: number, rows: MateImportRow[]): Promise<MateActionState> {
   if (!(await isAdmin())) return denied;
   if (!parseRound(String(round)) || !Array.isArray(rows) || !rows.length || rows.length > MATE_IMPORT_LIMIT

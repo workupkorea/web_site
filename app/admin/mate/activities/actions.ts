@@ -7,7 +7,7 @@ import { isAdmin } from "@/lib/admin-auth";
 import { parseRound, readMateField, type MateActionState } from "@/lib/mate";
 import { mateSizeLabels, validMateProductUrl, type MateAdminActivityProduct, type MateInventoryProduct } from "@/lib/mate-activities";
 import { createAdminClient } from "@/lib/supabase-server";
-import { setMateActivityClosed, storeMateActivity, type MateActivityImageChange } from "@/lib/mate-activity-server";
+import { setMateActivityClosed, storeMateActivity, type MateActivityImageChange, setMateAssignments } from "@/lib/mate-activity-server";
 import { saveMateComment, saveMateRating } from "@/lib/mate-rating-server";
 import { MATE_COMMENT_MAX, validMateRating } from "@/lib/mate-ratings";
 
@@ -22,6 +22,8 @@ export async function searchMateInventory(value: string): Promise<{ items: MateI
   if (error) return { items: [], error: "입출고 리스트를 불러오지 못했습니다." };
   return { items: (data ?? []).map((item) => ({ ...item, cost_price: item.cost_price > 0 ? item.cost_price : null })) };
 }
+import { MATE_IMPORT_LIMIT } from "@/lib/mate-import";
+
 function parseOptions(value: string, sizes = false) {
   const options = sizes ? mateSizeLabels(value) : [...new Set(value.split(/[\n,]+/).map((entry) => entry.trim()).filter(Boolean))];
   return options.length <= 30 && options.every((entry) => entry.length <= 60) ? options : null;
@@ -116,7 +118,7 @@ async function saveActivity(form: FormData, inline: boolean): Promise<MateAction
   const path = `/admin/mate/activities/${round}/${activity}`;
   revalidatePath(path);
   if (create) redirect(inline ? `/admin/mate?round=${round}&activity=${activity}` : path);
-  return { success: published ? "저장했습니다. 이 회차가 선정 메이트에게 공개되었습니다." : "비공개 상태로 저장했습니다." };
+  return { success: published ? "저장했습니다. 제품을 지정한 메이트에게 이 회차가 보입니다." : "비공개 상태로 저장했습니다." };
 }
 export async function saveMateActivity(_: MateActionState, form: FormData): Promise<MateActionState> {
   return saveActivity(form, false);
@@ -124,6 +126,25 @@ export async function saveMateActivity(_: MateActionState, form: FormData): Prom
 
 export async function saveInlineMateActivity(_: MateActionState, form: FormData): Promise<MateActionState> {
   return saveActivity(form, true);
+}
+
+export async function assignMateProducts(round: number, activity: number, ids: string[], productIds: string[]): Promise<MateActionState> {
+  if (!(await isAdmin())) return { error: "관리자 로그인이 필요합니다." };
+  if (!parseRound(String(round)) || !parseRound(String(activity))
+    || !Array.isArray(ids) || !ids.length || ids.length > MATE_IMPORT_LIMIT
+    || ids.some((id) => typeof id !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id))
+    || !Array.isArray(productIds) || productIds.length > 20
+    || productIds.some((id) => typeof id !== "string" || !/^(main|[0-9a-f-]{36})$/.test(id))) {
+    return { error: "메이트와 제품을 다시 선택해 주세요." };
+  }
+  const result = await setMateAssignments(round, activity, [...new Set(ids)], [...new Set(productIds)]);
+  if (!result) return { error: "제품을 지정하지 못했습니다. 회차가 종료되었거나 제품이 바뀌었을 수 있습니다." };
+  revalidatePath("/admin/mate");
+  revalidatePath("/admin/mate/overview");
+  revalidatePath(`/admin/mate/activities/${round}/${activity}`);
+  const action = productIds.length ? "제품을 지정" : "대상에서 제외";
+  const skipped = result.skipped ? ` 결과물을 제출한 ${result.skipped}명은 그대로 두었습니다.` : "";
+  return { success: `${result.changed}명 ${action}했습니다.${skipped}` };
 }
 
 export async function changeMateActivityClosure(_: MateActionState, form: FormData): Promise<MateActionState> {

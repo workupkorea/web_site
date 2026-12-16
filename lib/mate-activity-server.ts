@@ -1,18 +1,20 @@
 import { createHash } from "node:crypto";
 import { createAdminClient } from "./supabase-server";
 import { seoulDate, type MateApplication } from "./mate";
-import type { MateActivity, MateActivityProgress, MatePortal, MatePortalResponse,
-  MateProductSelection, MateProductSelectionInput, MateProfile, MateResponse } from "./mate-activities";
+import { mateActivityFor, mateActivityProducts, type MateActivity, type MateActivityProgress, type MateAssignment, type MatePortal,
+  type MatePortalResponse, type MateProductSelection, type MateProductSelectionInput, type MateProfile, type MateResponse } from "./mate-activities";
 import { localMatePreview } from "./mate-server";
 import { readMatePreview, writeMatePreview } from "./mate-preview-store";
 import { verifyMateParticipant } from "./mate-participant-token";
 
 const ACTIVITIES = "mate_activities";
 const RESPONSES = "mate_activity_responses";
+const ASSIGNMENTS = "mate_activity_assignments";
 const APPLICATIONS = "mate_applications";
 const PROFILE_COLUMNS = "id,round,name,sns_id,phone,address,gender,height_cm,feed_styles,link_version";
 type Participant = MateProfile & Pick<MateApplication, "id" | "round"> & { link_version: number };
 type MateShipment = Pick<MateResponse, "choice" | "size" | "color" | "additional_selections"> & {
+  product_name: string;
   recipient: Pick<MateApplication, "name" | "sns_id" | "phone" | "address">;
 };
 
@@ -32,6 +34,59 @@ export async function listMateActivities(round: number, publishedOnly = false) {
   return { data: data as MateActivity[] | null, error };
 }
 
+/** 회차별 제품 지정. activity를 생략하면 기수 전체, applicationId를 주면 한 사람만 */
+export async function listMateAssignments(round: number, activity?: number, applicationId?: string): Promise<{ data: MateAssignment[]; error: unknown }> {
+  if (localMatePreview) {
+    return { data: (readMatePreview().assignments ?? []).filter((item) => item.round === round
+      && (activity === undefined || item.activity_no === activity)
+      && (applicationId === undefined || item.application_id === applicationId)), error: null };
+  }
+  const assignments: MateAssignment[] = [];
+  const batchSize = 1000;
+  for (let offset = 0; ; offset += batchSize) {
+    let query = createAdminClient().from(ASSIGNMENTS).select("activity_no,application_id,product_ids").eq("round", round);
+    if (activity !== undefined) query = query.eq("activity_no", activity);
+    if (applicationId !== undefined) query = query.eq("application_id", applicationId);
+    const { data, error } = await query.order("activity_no").order("application_id").range(offset, offset + batchSize - 1);
+    if (error) return { data: [], error };
+    assignments.push(...(data as MateAssignment[]));
+    if (data.length < batchSize) return { data: assignments, error: null };
+  }
+}
+
+/** 선정 메이트에게 제품을 지정한다(빈 목록은 대상 제외). 종료된 회차 등은 null */
+export async function setMateAssignments(round: number, activity: number, ids: string[], productIds: string[]) {
+  if (localMatePreview) {
+    const preview = readMatePreview();
+    const item = preview.activities.find((entry) => entry.round === round && entry.activity_no === activity);
+    if (!item || item.closed_at) return null;
+    const picked = mateActivityProducts(item).map((product) => product.id).filter((id) => productIds.includes(id));
+    if (picked.length !== productIds.length) return null;
+    let changed = 0;
+    let skipped = 0;
+    preview.assignments ??= [];
+    for (const app of preview.applications.filter((entry) => entry.round === round && entry.status === "selected" && ids.includes(entry.id))) {
+      const matches = (entry: { round: number; activity_no: number; application_id: string }) =>
+        entry.round === round && entry.activity_no === activity && entry.application_id === app.id;
+      if ((preview.assignments.find(matches)?.product_ids ?? []).join() === picked.join()) continue;
+      if (preview.responses.some((entry) => matches(entry) && entry.result_instagram_url)) {
+        skipped++;
+        continue;
+      }
+      preview.responses = preview.responses.filter((entry) => !matches(entry));
+      preview.assignments = preview.assignments.filter((entry) => !matches(entry));
+      if (picked.length) preview.assignments.push({ round, activity_no: activity, application_id: app.id, product_ids: picked });
+      changed++;
+    }
+    writeMatePreview(preview);
+    return { changed, skipped };
+  }
+  const { data, error } = await createAdminClient().rpc("set_mate_activity_assignments", {
+    p_round: round, p_activity_no: activity, p_application_ids: ids, p_product_ids: productIds,
+  });
+  return error ? null : data as { changed: number; skipped: number } | null;
+}
+
 export async function listMateActivityCohorts() {
   if (localMatePreview) {
     const rounds = readMatePreview().activities.filter((activity) => activity.published || activity.closed_at).map((activity) => activity.round);
@@ -47,14 +102,25 @@ export async function listMateActivityProgress(round: number) {
   if (localMatePreview) {
     const preview = readMatePreview();
     const roster = new Set(preview.applications.filter((app) => app.round === round && app.status === "selected").map((app) => app.id));
-    const progress = new Map(preview.activities.filter((activity) => activity.round === round)
-      .map(({ activity_no }) => [activity_no, { activity_no, eligible: roster.size, joined: 0, declined: 0, submitted: 0 }]));
-    for (const response of preview.responses) {
-      if (response.round !== round || !roster.has(response.application_id)) continue;
-      const row = progress.get(response.activity_no);
-      if (!row) continue;
-      row[response.choice === "yes" ? "joined" : "declined"]++;
-      if (response.choice === "yes" && response.result_instagram_url) row.submitted++;
+    const progress = new Map<number, MateActivityProgress>();
+    for (const activity of preview.activities.filter((item) => item.round === round)) {
+      const row = { activity_no: activity.activity_no, eligible: 0, joined: 0, declined: 0, submitted: 0, products_cost: 0 as number | null };
+      for (const assignment of preview.assignments ?? []) {
+        if (assignment.round !== round || assignment.activity_no !== activity.activity_no || !roster.has(assignment.application_id)) continue;
+        const own = mateActivityFor(activity, assignment.product_ids);
+        if (!own) continue;
+        row.eligible++;
+        const response = preview.responses.find((item) => item.round === round && item.activity_no === activity.activity_no
+          && item.application_id === assignment.application_id);
+        if (!response) continue;
+        row[response.choice === "yes" ? "joined" : "declined"]++;
+        if (response.choice !== "yes") continue;
+        if (response.result_instagram_url) row.submitted++;
+        const costs = mateActivityProducts(own).map((product) => product.unit_cost);
+        row.products_cost = row.products_cost === null || costs.some((cost) => cost === null)
+          ? null : costs.reduce<number>((sum, cost) => sum + (cost ?? 0), row.products_cost);
+      }
+      progress.set(activity.activity_no, row);
     }
     for (const { round: cohort, ...analysis } of preview.activityAnalyses ?? []) {
       if (cohort === round && progress.has(analysis.activity_no)) progress.set(analysis.activity_no, analysis);
@@ -158,14 +224,22 @@ export async function listMateShipments(round: number, activity: number): Promis
     const recipients = new Map(preview.applications
       .filter((app) => app.round === round && app.status === "selected" && app.retain_through >= today)
       .map(({ id, name, sns_id, phone, address }) => [id, { name, sns_id, phone, address }]));
+    const item = preview.activities.find((entry) => entry.round === round && entry.activity_no === activity);
     return preview.responses.flatMap((response) => {
       const recipient = recipients.get(response.application_id);
-      if (!recipient || response.round !== round || response.activity_no !== activity || response.choice !== "yes") return [];
-      return [{ choice: response.choice, size: response.size, color: response.color, additional_selections: response.additional_selections, recipient }];
+      if (!item || !recipient || response.round !== round || response.activity_no !== activity || response.choice !== "yes") return [];
+      const own = mateActivityFor(item, preview.assignments?.find((entry) => entry.round === round && entry.activity_no === activity
+        && entry.application_id === response.application_id)?.product_ids);
+      return own ? [{ choice: response.choice, size: response.size, color: response.color,
+        additional_selections: response.additional_selections, product_name: own.product_name, recipient }] : [];
     });
   }
 
   const db = createAdminClient();
+  const [activities, assignments] = await Promise.all([listMateActivities(round), listMateAssignments(round, activity)]);
+  if (activities.error || assignments.error) throw activities.error || assignments.error;
+  const item = activities.data?.find((entry) => entry.activity_no === activity);
+  const assigned = new Map(assignments.data.map((entry) => [entry.application_id, entry.product_ids]));
   const shipments: MateShipment[] = [];
   const batchSize = 500;
   let cursor: string | undefined;
@@ -175,9 +249,12 @@ export async function listMateShipments(round: number, activity: number): Promis
       .eq("recipient.status", "selected").gte("recipient.retain_through", today)
       .order("application_id").limit(batchSize);
     if (cursor) query = query.gt("application_id", cursor);
-    const { data, error } = await query.overrideTypes<(MateShipment & { application_id: string })[], { merge: false }>();
+    const { data, error } = await query.overrideTypes<(Omit<MateShipment, "product_name"> & { application_id: string })[], { merge: false }>();
     if (error) throw error;
-    shipments.push(...(data ?? []));
+    for (const row of data ?? []) {
+      const own = item && mateActivityFor(item, assigned.get(row.application_id));
+      if (own) shipments.push({ ...row, product_name: own.product_name });
+    }
     if (!data?.length || data.length < batchSize) return shipments;
     cursor = data[data.length - 1].application_id;
   }
@@ -258,7 +335,11 @@ export async function loadMatePortal(participant: Participant): Promise<MatePort
     result_instagram_url: item.result_instagram_url ?? null, result_submitted_at: item.result_submitted_at ?? null,
     additional_selections: item.additional_selections ?? [], updated_at: item.updated_at,
   }]));
-  const available = activities.data ?? [];
+  const assignments = await listMateAssignments(round, undefined, id);
+  if (assignments.error) throw assignments.error;
+  const assigned = new Map(assignments.data.map((item) => [item.activity_no, item.product_ids]));
+  // 제품을 지정받은 회차만 본인에게 보인다.
+  const available = (activities.data ?? []).flatMap((activity) => mateActivityFor(activity, assigned.get(activity.activity_no)) ?? []);
   const stamp = createHash("sha256").update("workup-mate-number:" + id).digest("hex").slice(0, 12);
   const number = (Number.parseInt(stamp, 16) % 10_000_000_000).toString().padStart(10, "0");
   return {
@@ -300,7 +381,9 @@ export async function saveMateResponse(participant: Participant, activity: numbe
   if (localMatePreview) {
     const preview = readMatePreview();
     if (!preview.applications.some((item) => activeParticipant(item, participant.id, participant.link_version))) return null;
-    const available = preview.activities.find((item) => item.round === participant.round && item.activity_no === activity && item.published);
+    const found = preview.activities.find((item) => item.round === participant.round && item.activity_no === activity && item.published);
+    const available = found && mateActivityFor(found, preview.assignments?.find((item) => item.round === participant.round
+      && item.activity_no === activity && item.application_id === participant.id)?.product_ids);
     if (!available) return null;
     if (available.closed_at) throw new MateActivityClosedError();
     const normalized: MateProductSelection[] = [];

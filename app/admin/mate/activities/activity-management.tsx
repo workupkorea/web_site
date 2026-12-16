@@ -9,9 +9,9 @@ import MateActivityProductsField from "@/components/MateActivityProductsField";
 import { issuedMateParticipantPath } from "@/components/MateParticipantLink";
 import { isAdmin } from "@/lib/admin-auth";
 import { MATE_GENDERS, MATE_STYLES, formatMateDateTime, formatMatePhone, formatMateShortDate, parseRound } from "@/lib/mate";
-import { listMateActivities, listMateActivityProgress, listMateActivityResponses } from "@/lib/mate-activity-server";
+import { listMateActivities, listMateActivityProgress, listMateActivityResponses, listMateAssignments } from "@/lib/mate-activity-server";
 import { formatMateWon, MATE_SHIPPING_COST, mateActivityCosts, mateActivityStatus,
-  mateInstagramResultUrl, mateResponseProducts, type MateActivity, type MateActivityProgress } from "@/lib/mate-activities";
+  mateActivityFor, mateActivityProducts, mateInstagramResultUrl, mateResponseProducts, type MateActivity, type MateActivityProgress } from "@/lib/mate-activities";
 import { listMateApplications, listMateRounds } from "@/lib/mate-server";
 import { listMateComments, listMateRatings } from "@/lib/mate-rating-server";
 import { mateRatingKey } from "@/lib/mate-ratings";
@@ -22,6 +22,7 @@ const panel = "min-w-0 py-3";
 const button = "inline-flex min-h-11 items-center justify-center rounded-md bg-slate-900 px-4 py-2 font-bold text-white disabled:opacity-60";
 const outline = "inline-flex min-h-11 items-center justify-center rounded-md border border-slate-300 px-4 py-2 font-bold hover:bg-slate-50";
 const pageSize = 25;
+const rosterLimit = 1000;
 
 export type ActivitySearch = { round?: string; activity?: string; create?: string; page?: string };
 
@@ -57,13 +58,20 @@ export default async function ActivityManagement({ search, direct = false, embed
     redirect(`/admin/mate/activities/${round}/${selected.activity_no}`);
   }
   const page = typeof search.page === "string" && /^\d{1,6}$/.test(search.page) ? Math.max(1, Number(search.page)) : 1;
-  const [roster, directProgress] = await Promise.all([
-    selected ? listMateApplications(round, "selected", (page - 1) * pageSize, pageSize) : null,
+  const [roster, directProgress, assignments] = await Promise.all([
+    selected ? listMateApplications(round, "selected", 0, rosterLimit) : null,
     selected && !embedded ? listMateActivityProgress(round) : null,
+    selected ? listMateAssignments(round, selected.activity_no) : null,
   ]);
   const progress = (embedded?.progress ?? directProgress?.data)?.find((entry) => entry.activity_no === selected?.activity_no);
-  const costs = selected && progress ? mateActivityCosts(selected, progress.joined) : null;
-  const applicants = roster?.data ?? [];
+  const costs = selected && progress ? mateActivityCosts(progress) : null;
+  // 응답표는 이 회차 제품을 지정받은 메이트만 보여준다.
+  const ownActivities = new Map((assignments?.data ?? []).flatMap((item) => {
+    const own = selected && mateActivityFor(selected, item.product_ids);
+    return own ? [[item.application_id, own] as const] : [];
+  }));
+  const targets = (roster?.data ?? []).filter((app) => ownActivities.has(app.id));
+  const applicants = targets.slice((page - 1) * pageSize, page * pageSize);
   const answers = selected && roster && !roster.error ? await listMateActivityResponses(round, selected.activity_no, applicants.map((app) => app.id)) : null;
   const byApplicant = new Map((answers?.data ?? []).map((answer) => [answer.application_id, answer]));
   const responseGroups = [
@@ -134,7 +142,7 @@ export default async function ActivityManagement({ search, direct = false, embed
         {selected && <section className={panel}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <h2 className="text-lg font-black">응답 · 선정 메이트 {(roster?.count ?? 0).toLocaleString("ko-KR")}명</h2>
+              <h2 className="text-lg font-black">응답 · 이번 회차 대상 {targets.length.toLocaleString("ko-KR")}명</h2>
               {selected.closed_at && <span className="rounded bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-700">
                 종료 <time dateTime={selected.closed_at} title={formatMateDateTime(selected.closed_at)}>{formatMateShortDate(selected.closed_at)}</time>
               </span>}
@@ -147,7 +155,7 @@ export default async function ActivityManagement({ search, direct = false, embed
               </ul>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              {!!(progress?.joined ?? responseGroups[0].members.length) && <a
+              {!!progress?.joined && <a
                 href={`/api/admin/mate/invoice?round=${round}&activity=${selected.activity_no}`}
                 className="inline-flex min-h-9 items-center rounded-md border border-emerald-200 bg-emerald-50 px-3 text-sm font-bold text-emerald-900 hover:bg-emerald-100">송장 다운로드</a>}
               <MateActionForm action={changeMateActivityClosure} className="flex flex-wrap items-center gap-2"
@@ -163,7 +171,7 @@ export default async function ActivityManagement({ search, direct = false, embed
           </div>
           {Boolean(ratings?.error) && <p role="alert" className="mt-2 text-sm text-red-700">평가결과를 불러오지 못했습니다. 평가결과 SQL 적용 상태를 확인해 주세요.</p>}
           {Boolean(comments?.error) && <p role="alert" className="mt-2 text-sm text-red-700">코멘트를 불러오지 못했습니다. 코멘트 SQL 적용 상태를 확인해 주세요.</p>}
-          {roster?.error || answers?.error ? <p role="alert" className="mt-4 text-sm text-red-700">응답을 불러오지 못했습니다.</p> : applicants.length ? (
+          {roster?.error || answers?.error || assignments?.error ? <p role="alert" className="mt-4 text-sm text-red-700">응답을 불러오지 못했습니다.</p> : applicants.length ? (
             <div role="region" aria-label="메이트 응답표 스크롤 영역" tabIndex={0} className="mt-4 overflow-x-auto border border-slate-200 bg-white focus-visible:outline-2 focus-visible:outline-blue-800">
               <table className="w-full min-w-[960px] border-collapse text-center text-sm [&_th]:border-r [&_th]:border-slate-200 [&_th]:px-2 [&_th]:align-middle [&_th]:last:border-r-0 [&_td]:border-r [&_td]:border-slate-200 [&_td]:px-2 [&_td]:align-middle [&_td]:last:border-r-0">
                 <thead className="bg-slate-100">
@@ -179,7 +187,8 @@ export default async function ActivityManagement({ search, direct = false, embed
                     const answer = byApplicant.get(app.id);
                     const participantHref = issuedMateParticipantPath(app);
                     const result = answer?.result_instagram_url && mateInstagramResultUrl(answer.result_instagram_url);
-                    const products = mateResponseProducts(selected.product_name, answer);
+                    const own = ownActivities.get(app.id)!;
+                    const products = mateResponseProducts(own.product_name, answer);
                     return <tr key={app.id}>
                       <th scope="row" className="whitespace-nowrap px-3 py-1 font-bold">
                         <span className="inline-flex items-center gap-1.5">
@@ -196,7 +205,7 @@ export default async function ActivityManagement({ search, direct = false, embed
                         {products.map((product, index) => <li key={index} className="break-keep">
                           {product.name} <span className="whitespace-nowrap font-semibold text-slate-600">· {product.size || "미입력"}</span>
                         </li>)}
-                      </ul> : "—"}</td>
+                      </ul> : <span className="text-slate-500">{mateActivityProducts(own).map((product) => product.name).join(", ")}</span>}</td>
                       <td className="whitespace-nowrap py-1 tabular-nums">{answer?.updated_at
                         ? <time dateTime={answer.updated_at} title={formatMateDateTime(answer.updated_at)}>{formatMateShortDate(answer.updated_at)}</time> : "—"}</td>
                       <td className="whitespace-nowrap px-3 py-1">{result
@@ -209,12 +218,13 @@ export default async function ActivityManagement({ search, direct = false, embed
                             comment={commentTexts.get(mateRatingKey(selected.activity_no, app.id)) ?? ""} />}
                         </span> : "—"}</td>
                       <td className="whitespace-nowrap py-1 tabular-nums">{answer?.result_submitted_at
-                        ? <time dateTime={answer.result_submitted_at} title={formatMateDateTime(answer.result_submitted_at)}>{formatMateShortDate(answer.result_submitted_at)}</time> : "—"}</td>                    </tr>;
+                        ? <time dateTime={answer.result_submitted_at} title={formatMateDateTime(answer.result_submitted_at)}>{formatMateShortDate(answer.result_submitted_at)}</time> : "—"}</td>
+                    </tr>;
                   })}
                 </tbody>)}
               </table>
             </div>
-          ) : <p className="mt-4 text-sm">이 페이지에 지원자가 없습니다.</p>}
+          ) : <p className="mt-4 text-sm">{targets.length ? "이 페이지에 대상이 없습니다." : "아직 대상이 없습니다. 메이트 관리의 운영 중 표에서 사람을 선택해 제품을 지정해 주세요."}</p>}
           {costs && progress && <div className="mt-3">
             <ActivitySummary label="회차 비용 합계" fields={[
               { label: "참여 인원", value: `${progress.joined.toLocaleString("ko-KR")}명` },
@@ -223,9 +233,9 @@ export default async function ActivityManagement({ search, direct = false, embed
               { label: "총비용", value: formatMateWon(costs.total), emphasize: true },
             ]} />
           </div>}
-          {(page > 1 || page * pageSize < (roster?.count ?? 0)) && <nav aria-label="응답 목록 페이지" className="mt-4 flex items-center gap-3">
+          {(page > 1 || page * pageSize < targets.length) && <nav aria-label="응답 목록 페이지" className="mt-4 flex items-center gap-3">
             {page > 1 && <Link className={outline} scroll={!embedded} prefetch={embedded ? false : undefined} href={detailPath(selected.activity_no, page - 1)}>이전</Link>}
-            {page * pageSize < (roster?.count ?? 0) && <Link className={outline} scroll={!embedded} prefetch={embedded ? false : undefined} href={detailPath(selected.activity_no, page + 1)}>다음</Link>}
+            {page * pageSize < targets.length && <Link className={outline} scroll={!embedded} prefetch={embedded ? false : undefined} href={detailPath(selected.activity_no, page + 1)}>다음</Link>}
           </nav>}
         </section>}
       </>}

@@ -12,9 +12,9 @@ import { getAdminMember, SUPER_ADMIN_GRADE } from "@/lib/admin-auth";
 import MarketingTabs from "../analytics/_tabs/MarketingTabs";
 import { MATE_APPLICATION_GENDERS, MATE_COHORT_STAGES, MATE_GENDERS, MATE_REGION_PREFIXES, MATE_STATUSES, MATE_STYLES, formatMateDate, formatMatePhone, mateAddressRegion, mateCohortStage, mateRoundStatus, parseRound, seoulDate, type MateApplication, type MateApplicationFilters, type MateCohortStage, type MateRound } from "@/lib/mate";
 import { listMateApplications, listMateRounds } from "@/lib/mate-server";
-import { saveMateRound, updateMateApplication } from "./actions";
-import { listMateActivities, listMateActivityCohorts, listMateActivityProgress } from "@/lib/mate-activity-server";
-import { type MateActivity, type MateActivityProgress } from "@/lib/mate-activities";
+import { saveMateRound, saveMateApplicationInfo, updateMateApplication } from "./actions";
+import { listMateActivities, listMateActivityCohorts, listMateActivityProgress, listMateAssignments } from "@/lib/mate-activity-server";
+import { mateActivityProducts, type MateActivity, type MateActivityProgress } from "@/lib/mate-activities";
 import ActivityManagement from "./activities/activity-management";
 import ActivityStatistics from "./activities/activity-statistics";
 import MateScoreSummary from "./activities/mate-score-summary";
@@ -137,7 +137,45 @@ function ApplicantDetail({ opened }: { opened: MateApplication }) {
           </table>
         ))}
       </div>
+      <details key={opened.id} className="mt-2 rounded-md border border-slate-200">
+        <summary className="flex min-h-11 cursor-pointer items-center px-2.5 text-sm font-bold hover:bg-slate-50 md:min-h-9">지원 정보 수정</summary>
+        <div className="border-t border-slate-200 p-2.5"><ApplicantEditForm application={opened} /></div>
+      </details>
     </section>
+  );
+}
+
+function ApplicantEditForm({ application }: { application: MateApplication }) {
+  const field = "min-h-10 w-full min-w-0 rounded-md border border-slate-300 bg-white px-2 font-normal";
+  const label = "grid gap-1 text-sm font-semibold";
+  return (
+    <MateActionForm action={saveMateApplicationInfo} submitLabel="지원 정보 저장" className="space-y-2"
+      buttonClassName="min-h-9 rounded-md bg-slate-900 px-3 text-sm font-semibold text-white disabled:opacity-60">
+      <input type="hidden" name="round" value={application.round} />
+      <input type="hidden" name="id" value={application.id} />
+      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
+        <label className={label}>이름<input className={field} name="name" defaultValue={application.name} maxLength={60} required /></label>
+        <label className={label}>인스타그램 아이디<input className={field} name="sns_id" defaultValue={application.sns_id} maxLength={31} required /></label>
+        <label className={label}>연락처<input className={field} name="phone" type="tel" defaultValue={formatMatePhone(application.phone)} maxLength={20} required /></label>
+        <label className={label}>성별
+          <select className={field} name="gender" defaultValue={application.gender}>
+            {Object.entries(MATE_GENDERS).map(([value, text]) => <option value={value} key={value}>{text}</option>)}
+          </select>
+        </label>
+        <label className={label}>키 (cm)<input className={field} name="height_cm" inputMode="decimal" defaultValue={application.height_cm} maxLength={5} required /></label>
+      </div>
+      <label className={label}>주소<input className={field} name="address" defaultValue={application.address} maxLength={240} required /></label>
+      <fieldset className="flex flex-wrap items-center gap-x-4 text-sm">
+        <legend className="sr-only">피드 스타일</legend>
+        <span className="font-semibold">피드 스타일</span>
+        {Object.entries(MATE_STYLES).map(([value, text]) => <label key={value} className="inline-flex min-h-11 items-center gap-2 md:min-h-9">
+          <input type="checkbox" name="feed_styles" value={value} defaultChecked={application.feed_styles.includes(value as keyof typeof MATE_STYLES)} />{text}
+        </label>)}
+      </fieldset>
+      <label className={label}>지원 내용·비고
+        <textarea className={field + " py-1.5"} name="message" rows={3} maxLength={1500} defaultValue={application.message} />
+      </label>
+    </MateActionForm>
   );
 }
 
@@ -225,6 +263,15 @@ export default async function AdminMatePage({ searchParams }: {
   const openedActivity = stage !== "operations" || creating ? null
     : search.activity === "new" ? "new" : currentActivity?.activity_no ?? null;
 
+  const assigningActivity = typeof openedActivity === "number" ? currentActivity : undefined;
+  const assignments = selected && assigningActivity ? await listMateAssignments(selected.round, assigningActivity.activity_no) : null;
+  const assignment = assigningActivity && assignments && !assignments.error ? {
+    activityNo: assigningActivity.activity_no,
+    closed: Boolean(assigningActivity.closed_at),
+    products: mateActivityProducts(assigningActivity).map(({ id, name }) => ({ id, name })),
+    byId: Object.fromEntries(assignments.data.map((item) => [item.application_id, item.product_ids])),
+  } : undefined;
+
   function overviewHref(pageNumber: number, activity: number | "new" | null = null, activityPage?: string) {
     const query = new URLSearchParams({ round: String(selected.round), stage });
     if (pageNumber > 1 || search.page !== undefined) query.set("page", String(pageNumber));
@@ -285,6 +332,7 @@ export default async function AdminMatePage({ searchParams }: {
       quotas={{ outdoor: selected.outdoor_quota, work: selected.work_quota, lifestyle: selected.lifestyle_quota }}
       paginated={count > applications.length}
       selectedView={operating}
+      assignment={assignment}
       filter={<>
       <MateFilterForm>
         <input type="hidden" name="round" value={selected.round} />
@@ -330,6 +378,7 @@ export default async function AdminMatePage({ searchParams }: {
       }))}
     >
     {listFailed && <p role="alert" className="mt-3 text-sm text-red-700">지원자 목록을 불러오지 못했습니다.</p>}
+    {Boolean(assignments?.error) && <p role="alert" className="mt-3 text-sm text-red-700">제품 지정 정보를 불러오지 못했습니다. 제품 지정 SQL 적용 상태를 확인해 주세요.</p>}
     {!listFailed && !applications.length && <p className="mt-3 rounded-md bg-slate-50 p-3 text-sm">이 조건에 맞는 {operating ? "선정 메이트가" : "지원서가"} 없습니다.</p>}
     {!listFailed && count > applications.length && <nav aria-label="지원자 목록 더보기" className="mt-4 flex items-center justify-center gap-3 text-sm">
       <Link href={overviewHref(page + 1)} scroll={false} prefetch={false} className={outlineClass}>

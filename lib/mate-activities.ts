@@ -54,16 +54,38 @@ export type MateActivityProgress = {
   joined: number;
   declined: number;
   submitted: number;
+  /** 참여자에게 나간 제품 원가 합계. 원가가 빠진 제품이 있으면 null */
+  products_cost: number | null;
 };
+
+export const MATE_MAIN_PRODUCT = "main";
+
+export type MateAssignment = { activity_no: number; application_id: string; product_ids: string[] };
+
+export function mateActivityProducts(activity: MateActivity): MateAdminActivityProduct[] {
+  return [
+    { id: MATE_MAIN_PRODUCT, name: activity.product_name, size_options: activity.size_options ?? [], color_options: activity.color_options ?? [],
+      product_url: activity.product_url, source_code: activity.source_code ?? null, unit_cost: activity.unit_cost ?? null },
+    ...(activity.additional_products ?? []),
+  ];
+}
+
+/** 한 사람에게 지정된 제품만 담은 회차. 첫 제품이 기본 제품 자리에 오며, 지정이 없으면 null */
+export function mateActivityFor(activity: MateActivity, productIds: string[] | undefined): MateActivity | null {
+  const [first, ...rest] = mateActivityProducts(activity).filter((product) => productIds?.includes(product.id));
+  if (!first) return null;
+  return {
+    ...activity, product_name: first.name, size_options: first.size_options, color_options: first.color_options,
+    product_url: first.product_url, source_code: first.source_code, unit_cost: first.unit_cost, additional_products: rest,
+    product_image_version: first.id === MATE_MAIN_PRODUCT ? activity.product_image_version : null,
+  };
+}
 
 export const MATE_SHIPPING_COST = 2600;
 
-export function mateActivityCosts(activity: MateActivity, participants: number) {
-  const unitCosts = [activity.unit_cost, ...(activity.additional_products ?? []).map((product) => product.unit_cost)];
-  const shipping = participants * MATE_SHIPPING_COST;
-  const products = participants === 0 ? 0 : unitCosts.every((cost) => typeof cost === "number")
-    ? unitCosts.reduce<number>((sum, cost) => sum + (cost ?? 0), 0) * participants
-    : null;
+export function mateActivityCosts({ joined, products_cost }: MateActivityProgress) {
+  const shipping = joined * MATE_SHIPPING_COST;
+  const products = joined === 0 ? 0 : products_cost;
   return { products, shipping, total: products === null ? null : products + shipping };
 }
 
@@ -78,13 +100,13 @@ export function mateActivityStatus(activity: MateActivity) {
 export function summarizeMateActivities(rows: { activity: MateActivity; progress: MateActivityProgress }[]) {
   const counts = { eligible: 0, joined: 0, declined: 0, submitted: 0 };
   const costs: ReturnType<typeof mateActivityCosts> = { products: 0, shipping: 0, total: 0 };
-  for (const { activity, progress } of rows) {
+  for (const { progress } of rows) {
     counts.eligible += progress.eligible;
     counts.joined += progress.joined;
     counts.declined += progress.declined;
     counts.submitted += progress.submitted;
 
-    const row = mateActivityCosts(activity, progress.joined);
+    const row = mateActivityCosts(progress);
     costs.products = costs.products === null || row.products === null ? null : costs.products + row.products;
     costs.shipping += row.shipping;
   }

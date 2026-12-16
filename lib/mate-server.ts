@@ -177,6 +177,35 @@ export async function changeMateApplication(round: number, id: string, status: M
   return !error && Boolean(data);
 }
 
+export type MateApplicationInfo = Pick<MateApplication, "name" | "sns_id" | "phone" | "address" | "gender" | "height_cm" | "feed_styles" | "message">;
+
+export async function updateMateApplicationInfo(round: number, id: string, info: MateApplicationInfo): Promise<"saved" | "duplicate" | "failed"> {
+  if (localMatePreview) {
+    const preview = readMatePreview();
+    const application = preview.applications.find((item) => item.round === round && item.id === id);
+    if (!application) return "failed";
+    if (preview.applications.some((item) => item.round === round && item.id !== id && item.sns_id === info.sns_id)) return "duplicate";
+    Object.assign(application, info);
+    writeMatePreview(preview);
+    return "saved";
+  }
+  const { data, error } = await createAdminClient().from(APPLICATION_TABLE).update(info)
+    .eq("round", round).eq("id", id).select("id").maybeSingle();
+  if (error?.code === "23505") return "duplicate";
+  return error || !data ? "failed" : "saved";
+}
+
+export async function changeMateApplications(round: number, ids: string[], status: MateApplication["status"]) {
+  if (localMatePreview) {
+    let count = 0;
+    for (const id of ids) if (await changeMateApplication(round, id, status)) count += 1;
+    return { count, error: null };
+  }
+  const { data, error } = await createAdminClient().from(APPLICATION_TABLE).update({ status })
+    .eq("round", round).in("id", ids).select("id");
+  return { count: data?.length ?? 0, error };
+}
+
 export async function recordMateLinkIssuance(round: number, id: string, expectedVersion: number, reissue: boolean) {
   if (localMatePreview) {
     const preview = readMatePreview();

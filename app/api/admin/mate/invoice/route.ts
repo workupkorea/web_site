@@ -59,7 +59,7 @@ export async function GET(request: Request) {
     for (const shipment of shipments) {
       const { name, sns_id, phone, address } = shipment.recipient;
       const phoneLabel = formatMatePhone(phone);
-      const items = mateResponseProducts(selected.product_name, shipment);
+      const items = mateResponseProducts(shipment.product_name, shipment);
       for (const product of items) {
         products.push([null, null, "@" + sns_id, name, phoneLabel, address, product.name, product.color, product.size, 1]);
       }

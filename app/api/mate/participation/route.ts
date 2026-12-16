@@ -1,5 +1,6 @@
-import { MATE_APPLICATION_GENDERS, MATE_STYLES, normalizeMatePhone, parseRound } from "@/lib/mate";
-import { mateInstagramResultUrl, type MateProductSelectionInput, type MateProfile } from "@/lib/mate-activities";
+import { parseRound } from "@/lib/mate";
+import { mateInstagramResultUrl, type MateProductSelectionInput } from "@/lib/mate-activities";
+import { mateProfilePatch } from "@/lib/mate-profile";
 import { loadMatePortal, MateActivityClosedError, mateParticipantForRequest, saveMateResponse, submitMateActivityResult, updateMateProfile } from "@/lib/mate-activity-server";
 
 function json(data: unknown, status = 200) {
@@ -17,51 +18,6 @@ export async function GET(request: Request) {
   } catch {
     return unavailable();
   }
-}
-
-function profilePatch(value: unknown): Partial<MateProfile> | null {
-  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
-  const patch: Partial<MateProfile> = {};
-  for (const [key, raw] of Object.entries(value)) {
-    const text = typeof raw === "string" ? raw.trim() : "";
-    switch (key) {
-      case "name":
-        if (!text || text.length > 60) return null;
-        patch.name = text;
-        break;
-      case "sns_id": {
-        const id = text.replace(/^@/, "").toLowerCase();
-        if (!/^[a-z0-9._]{1,30}$/.test(id)) return null;
-        patch.sns_id = id;
-        break;
-      }
-      case "phone": {
-        const phone = normalizeMatePhone(text);
-        if (!/^\d{8,15}$/.test(phone)) return null;
-        patch.phone = phone;
-        break;
-      }
-      case "address":
-        if (!text || text.length > 240) return null;
-        patch.address = text;
-        break;
-      case "gender":
-        if (!Object.hasOwn(MATE_APPLICATION_GENDERS, text)) return null;
-        patch.gender = text as keyof typeof MATE_APPLICATION_GENDERS;
-        break;
-      case "height_cm":
-        if (!/^\d{2,3}(\.\d)?$/.test(text) || Number(text) < 50 || Number(text) > 260) return null;
-        patch.height_cm = Number(text);
-        break;
-      case "feed_styles":
-        if (!Object.hasOwn(MATE_STYLES, text)) return null;
-        patch.feed_styles = [text as keyof typeof MATE_STYLES];
-        break;
-      default:
-        return null;
-    }
-  }
-  return patch;
 }
 
 function productSelections(input: unknown): MateProductSelectionInput[] | null {
@@ -89,7 +45,7 @@ export async function PATCH(request: Request) {
     if (!body || typeof body !== "object") return json({ error: "입력 내용을 확인해 주세요." }, 400);
 
     if (body.type === "profile") {
-      const patch = profilePatch(body.profile);
+      const patch = mateProfilePatch(body.profile);
       if (!patch) return json({ error: "수정한 개인정보를 확인해 주세요." }, 400);
       const result = await updateMateProfile(participant, patch);
       if (result === "duplicate") return json({ error: "같은 기수에서 사용 중인 인스타그램 아이디입니다." }, 409);
