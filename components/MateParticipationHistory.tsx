@@ -20,7 +20,7 @@ export function MateActivityResult({ activity, save }: { activity: MatePortal["a
   }
 
   return (
-    <form onSubmit={submit} className="mt-5 grid items-end gap-2 border-t border-[#e5e1d9] bg-[#f7f5ef] p-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:p-4">
+    <form onSubmit={submit} className="mt-5 grid items-end gap-2 border-t border-[#e5e1d9] bg-[#f7f5ef] p-3">
       <label className="grid min-w-0 gap-2 text-sm font-bold">인스타그램 결과물 링크
         <input type="url" inputMode="url" value={url} onChange={(event) => setUrl(event.target.value)}
           className="min-h-11 w-full min-w-0 rounded-sm border border-[#bfbcb3] bg-white px-3 py-2 text-base font-normal focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#95501f]"
@@ -29,8 +29,8 @@ export function MateActivityResult({ activity, save }: { activity: MatePortal["a
       <button className="min-h-11 justify-self-end rounded-sm border border-[#bfbcb3] bg-white px-4 py-2 text-sm font-bold text-[#221f1b] hover:bg-[#f9eee1] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#95501f] disabled:opacity-60" disabled={pending}>
           {submitted ? "결과물 링크 수정" : "결과물 제출"}
       </button>
-      {submitted && <a href={submitted} target="_blank" rel="noreferrer" className="inline-flex min-h-11 w-fit items-center text-sm font-semibold underline underline-offset-4 sm:col-span-2">제출한 링크 열기</a>}
-      {message && <p role="status" className="text-sm sm:col-span-2">{message}</p>}
+      {submitted && <a href={submitted} target="_blank" rel="noreferrer" className="inline-flex min-h-11 w-fit items-center text-sm font-semibold underline underline-offset-4">제출한 링크 열기</a>}
+      {message && <p role="status" className="text-sm">{message}</p>}
     </form>
   );
 }

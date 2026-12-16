@@ -408,8 +408,9 @@ export default async function AdminMatePage({ searchParams }: {
                   </Link>;
                 })}
               </nav>}
-              <Link href={overviewHref(page, "new")} scroll={false} prefetch={false}
-                aria-current={openedActivity === "new" ? "page" : undefined} className={primaryButton}>활동 회차 추가</Link>
+              <Link href={overviewHref(page, openedActivity === "new" ? null : "new")} scroll={false} prefetch={false}
+                aria-expanded={openedActivity === "new"}
+                className={openedActivity === "new" ? secondaryButton : primaryButton}>{openedActivity === "new" ? "추가 닫기" : "활동 회차 추가"}</Link>
             </div>
             <details key={selected.round} className="mt-3 min-w-0 overflow-hidden rounded-lg border border-slate-200">
               <summary className="flex min-h-11 cursor-pointer items-center bg-slate-50 px-4 py-2 text-sm font-bold hover:bg-slate-100">

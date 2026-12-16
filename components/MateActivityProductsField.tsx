@@ -118,10 +118,12 @@ export default function MateActivityProductsField({ current, nextNumber, round, 
         <input type="hidden" name="round" value={round} />
         <input type="hidden" name="mode" value={current ? "edit" : "create"} />
         {current && <input type="hidden" name="activity_no" value={current.activity_no} />}
-        {!current && <h2 className="text-lg font-black">새 활동 회차</h2>}
-        {!current && <label className="grid max-w-40 gap-1 text-sm font-bold">회차 번호
-          <input type="number" name="activity_no" min={1} max={999} defaultValue={nextNumber} className={input} required />
-        </label>}
+        {!current && <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <h2 className="text-lg font-black">새 활동 회차</h2>
+          <label className="flex items-center gap-2 whitespace-nowrap text-sm font-bold">회차 번호
+            <input type="number" name="activity_no" min={1} max={999} defaultValue={nextNumber} className={input + " max-w-24"} required />
+          </label>
+        </div>}
         <input name="additional_products" type="hidden" value={JSON.stringify(products.slice(1).map(({ id, name, sizes, colors, url, showUrl, cost, code }) => ({
           id, name, sizes, colors, url: showUrl ? url : "", cost, code,
         })))} />

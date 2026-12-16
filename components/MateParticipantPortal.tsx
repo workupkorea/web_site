@@ -44,13 +44,13 @@ function ActivityCard({ round, activity, save }: { round: number; activity: Acti
   const heading = <>
     <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
       <span className="shrink-0 bg-[#26221d] px-2 py-1 text-xs leading-none font-bold text-white tabular-nums">{activity.activity_no}회차</span>
-      <span className="min-w-0 break-words text-xl leading-snug font-extrabold tracking-tight sm:text-2xl">{activity.product_name}</span>
+      <span className="min-w-0 break-words text-xl leading-snug font-extrabold tracking-tight">{activity.product_name}</span>
     </span>
     <span className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-xs font-semibold before:size-1.5 before:rounded-full before:bg-current ${status === "응답 필요"
       ? "text-[#883a12]" : "text-[#645b51]"}`}>{status}</span>
   </>;
   const content = (
-    <div className="border-t border-[#e5e1d9] px-4 py-4 sm:px-6">
+    <div className="border-t border-[#e5e1d9] px-4 py-4">
       {activity.product_image_version && <MateActivityImage
         url={mateActivityImageHref(round, activity.activity_no, activity.product_image_version)} alt={activity.product_name} />}
       {activity.product_info && <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-[#5e554a]">{activity.product_info}</p>}
@@ -63,7 +63,7 @@ function ActivityCard({ round, activity, save }: { round: number; activity: Acti
       <form onSubmit={submit} className="space-y-3 [&:not(:first-child)]:mt-4">
         <fieldset>
           <legend className="text-sm font-bold">참여 여부</legend>
-          <div className="mt-2 grid grid-cols-2 gap-2 sm:max-w-xs">
+          <div className="mt-2 grid grid-cols-2 gap-2">
             {([["yes", "참여"], ["no", "불참"]] as const).map(([value, label]) => (
               <label key={value} className="flex min-h-11 cursor-pointer items-center gap-2 rounded-sm border border-[#d8d4cb] px-3 text-sm font-semibold has-[:checked]:border-[#9b5020] has-[:checked]:bg-[#f9eee1]">
                 <input type="radio" name="choice" className="accent-[#221f1b]" checked={choice === value} onChange={() => setChoice(value)} required />{label}
@@ -122,7 +122,7 @@ function ActivityCard({ round, activity, save }: { round: number; activity: Acti
     </div>
   );
   return <section className={`${panel} shadow-[0_10px_25px_-23px_#403b32]`}>
-    <h3 className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t-2 border-[#ed6d0f] bg-[#f7f5ef] px-4 py-4 sm:px-6 sm:py-5">{heading}</h3>
+    <h3 className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t-2 border-[#ed6d0f] bg-[#f7f5ef] px-4 py-4">{heading}</h3>
     {content}
   </section>;
 }
@@ -158,12 +158,12 @@ function ProfileForm({ profile, save }: { profile: MateProfile; save: Save }) {
       </summary>
       <div className="border-t border-[#e5e1d9] p-4">
       <p className="text-sm text-[#5e554a]">바뀐 항목만 수정해 주세요.</p>
-      <form onSubmit={submit} className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
+      <form onSubmit={submit} className="mt-3 grid gap-3">
         <label className="grid gap-1 text-sm font-bold">이름<input className={field} name="name" defaultValue={profile.name} maxLength={60} required /></label>
         <label className="grid gap-1 text-sm font-bold">인스타그램 아이디<input className={field} name="sns_id" defaultValue={profile.sns_id} maxLength={31} required /></label>
         <label className="grid gap-1 text-sm font-bold">연락처<MatePhoneInput className={field} initial={profile.phone} /></label>
         <label className="grid gap-1 text-sm font-bold">키 (cm)<input className={field} name="height_cm" type="number" min={50} max={260} step="0.1" defaultValue={profile.height_cm} required /></label>
-        <label className="grid gap-1 text-sm font-bold sm:col-span-2 lg:col-span-1">주소<input className={field} name="address" defaultValue={profile.address} maxLength={240} required /></label>
+        <label className="grid gap-1 text-sm font-bold">주소<input className={field} name="address" defaultValue={profile.address} maxLength={240} required /></label>
         <label className="grid gap-1 text-sm font-bold">성별
           <select name="gender" className={field} defaultValue={Object.hasOwn(MATE_APPLICATION_GENDERS, profile.gender) ? profile.gender : ""}>
             {!Object.hasOwn(MATE_APPLICATION_GENDERS, profile.gender) && <option value="">{MATE_GENDERS[profile.gender]} (현재)</option>}
@@ -176,7 +176,7 @@ function ProfileForm({ profile, save }: { profile: MateProfile; save: Save }) {
             {Object.entries(MATE_STYLES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
         </label>
-        <div className="space-y-2 sm:col-span-2 lg:col-span-1">
+        <div className="space-y-2">
           <button className={button} disabled={pending}>수정한 정보 저장</button>
           {message && <p role="status" className="text-sm">{message}</p>}
         </div>
@@ -287,29 +287,29 @@ export default function MateParticipantPortal() {
   return (
     <main className="min-h-screen bg-[#f4f2ed] text-[#221f1b]">
       {portal && <header className="border-b border-[#40372e] bg-[#221f1b] text-[#fbf8f1]">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-5 gap-y-3 px-4 py-5 sm:px-8 sm:py-7">
+        <div className="mx-auto flex max-w-[30rem] flex-wrap items-center justify-between gap-x-5 gap-y-3 px-4 py-5">
           <div className="min-w-0">
-            <h1 className="text-[clamp(1.8rem,5vw,3.25rem)] leading-[1.05] font-black tracking-[-0.055em]">
+            <h1 className="text-[1.8rem] leading-[1.05] font-black tracking-[-0.055em]">
               WORKUP MATE <span className="whitespace-nowrap text-[#ff9c55]">{portal.round}기</span>
             </h1>
             <p className="mt-2 break-words text-sm text-[#d8d1c5]"><strong className="font-semibold text-[#fbf8f1]">@{portal.profile.sns_id}</strong>님, 함께해 주셔서 감사합니다.</p>
           </div>
-          <div className="flex items-center gap-3 border border-[#6b5f50] bg-[#2d2821] px-3 py-2 sm:grid sm:gap-1 sm:px-4 sm:py-2.5">
+          <div className="flex items-center gap-3 border border-[#6b5f50] bg-[#2d2821] px-3 py-2">
             <p className="text-[11px] font-bold tracking-[0.13em] text-[#e6b58d]">MATE NO.</p>
-            <p aria-label={`메이트 번호 ${portal.mate_no}`} className="font-mono text-sm font-semibold tabular-nums tracking-[0.06em] sm:text-lg">{portal.mate_no}</p>
+            <p aria-label={`메이트 번호 ${portal.mate_no}`} className="font-mono text-sm font-semibold tabular-nums tracking-[0.06em]">{portal.mate_no}</p>
           </div>
         </div>
       </header>}
-      <div className="mx-auto max-w-6xl space-y-4 px-4 py-5 sm:px-8 sm:py-6">
+      <div className="mx-auto max-w-[30rem] space-y-4 px-4 py-5">
         {!portal && <h1 className="text-3xl font-black">WORKUP MATE</h1>}
         {error && <p role="alert" className={`p-4 ${panel}`}>{error}</p>}
         {!portal && !error && <p role="status">활동 정보를 불러오는 중입니다.</p>}
-        {portal && <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_16rem]">
-          <div className={`grid min-w-0 divide-y divide-[#e5e1d9] sm:grid-cols-2 sm:divide-x sm:divide-y-0 lg:col-start-2 lg:row-start-1 lg:mt-[2.65rem] lg:grid-cols-1 lg:divide-x-0 lg:divide-y ${panel}`}>
+        {portal && <div className="grid items-start gap-5">
+          <div className={`grid min-w-0 divide-y divide-[#e5e1d9] ${panel}`}>
             <MateParticipationHistory history={history} />
             <ProfileForm profile={portal.profile} save={save} />
           </div>
-          <section aria-labelledby="mate-portal-activities" className="min-w-0 space-y-2.5 lg:col-start-1 lg:row-start-1">
+          <section aria-labelledby="mate-portal-activities" className="min-w-0 space-y-2.5">
             <h2 id="mate-portal-activities" className="mb-3 text-[1.4rem] font-extrabold tracking-[-0.035em]">활동 회차</h2>
             {latest && !latest.closed_at
               ? <ActivityCard round={portal.round} activity={latest} save={save} key={latest.activity_no} />
