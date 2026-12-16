@@ -58,10 +58,11 @@ export const metadata: Metadata = {
     template: "%s｜워크업 WORKUP",
   },
   description: "워크업 공식 사이트. 작업복·안전화부터 일상에서 입는 캐주얼까지, 신상품과 전국 매장 정보를 확인하세요.",
-  // 네이버 서치어드바이저 소유 확인용
+  // 네이버 서치어드바이저·비즈니스 프로필 소유 확인용
   verification: {
     other: {
       "naver-site-verification": "88bca7170905aa4f3fb074e92a86d5d48b78f2c2",
+      "business-profile-verification": "mzeRtxS4a8c-AyzMsPxqHFUVi4YpQq9UB4HfeqZEQWY",
     },
   },
   // 카톡·SNS·문자 공유 시 노출되는 기본 미리보기 (페이지별 openGraph가 있으면 그것이 우선)
