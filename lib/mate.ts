@@ -136,6 +136,8 @@ export type MateApplicationFilters = {
   feed?: keyof typeof MATE_STYLES;
   gender?: keyof typeof MATE_APPLICATION_GENDERS;
   region?: keyof typeof MATE_REGION_PREFIXES;
+  /** 선정자를 뺀 심사 대상만 조회한다. */
+  pendingOnly?: boolean;
 };
 
 export function mateAddressRegion(address: string) {

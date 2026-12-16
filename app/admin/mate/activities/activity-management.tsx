@@ -94,7 +94,7 @@ export default async function ActivityManagement({ search, direct = false, embed
     <Container className={embedded ? "min-w-0 space-y-3 text-slate-900" : "w-full min-w-0 space-y-5 p-4 text-slate-900"}>
       {!embedded && <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <Link href={`/admin/mate?round=${round}`} className="inline-flex min-h-11 items-center text-sm font-bold text-blue-800 underline">{round}기 지원자 목록</Link>
+          <Link href={`/admin/mate?round=${round}&stage=recruitment`} className="inline-flex min-h-11 items-center text-sm font-bold text-blue-800 underline">{round}기 지원자 목록</Link>
           <h1 className="text-2xl font-black">{round}기 {selected ? `${selected.activity_no}회차 관리` : "활동 회차 관리"}</h1>
         </div>
         <Link href={base + "&create=1"} className={button}>활동 회차 추가</Link>

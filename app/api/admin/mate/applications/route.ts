@@ -27,6 +27,7 @@ export async function GET(request: Request) {
   const regionParam = query.get("region") ?? "";
   const status = Object.hasOwn(MATE_STATUSES, statusParam) ? statusParam : "";
   const filters: MateApplicationFilters = {
+    pendingOnly: query.get("pending") === "1",
     feed: Object.hasOwn(MATE_STYLES, feedParam) ? feedParam as MateApplicationFilters["feed"] : undefined,
     gender: Object.hasOwn(MATE_APPLICATION_GENDERS, genderParam) ? genderParam as MateApplicationFilters["gender"] : undefined,
     region: Object.hasOwn(MATE_REGION_PREFIXES, regionParam) ? regionParam as MateApplicationFilters["region"] : undefined,

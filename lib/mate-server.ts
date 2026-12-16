@@ -28,6 +28,7 @@ export async function listMateApplications(round: number, status: string, offset
   if (localMatePreview) {
     const applications = readMatePreview().applications
       .filter((application) => application.round === round && (!status || application.status === status)
+        && (!filters.pendingOnly || application.status !== "selected")
         && (!filters.feed || application.feed_styles.includes(filters.feed))
         && (!filters.gender || application.gender === filters.gender)
         && (!filters.region || mateAddressRegion(application.address) === filters.region))
@@ -37,6 +38,7 @@ export async function listMateApplications(round: number, status: string, offset
   let query = createAdminClient().from(APPLICATION_TABLE)
     .select(APPLICATION_COLUMNS, { count: "exact" }).eq("round", round);
   if (status) query = query.eq("status", status);
+  if (filters.pendingOnly) query = query.neq("status", "selected");
   if (filters.feed) query = query.contains("feed_styles", [filters.feed]);
   if (filters.gender) query = query.eq("gender", filters.gender);
   if (filters.region) {

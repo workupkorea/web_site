@@ -153,13 +153,29 @@ export default async function AdminMatePage({ searchParams }: {
   const today = seoulDate();
   const stageFor = (round: MateRound) => mateCohortStage(round, activityCohorts.data.has(round.round), today);
   const requestedRound = rounds.find((round) => round.round === requested);
+  // 종료 전 기수는 "모집 중" 탭에서 계속 심사하고, 선정 메이트가 생기면 "운영 중" 탭에도 함께 보인다.
+  const roundsWithMates = new Set(await Promise.all(rounds.filter((round) => stageFor(round) === "recruitment")
+    .map(async (round) => (await listMateApplications(round.round, "selected", 0, 1)).count ? round.round : 0)));
+  const inStage = (round: MateRound, tab: MateCohortStage) => {
+    const auto = stageFor(round);
+    if (auto === "ended" || tab === "ended") return auto === tab;
+    return tab === "recruitment" || auto === "operations" || roundsWithMates.has(round.round);
+  };
+  // 마감만 되고 활동 회차가 없는 기수는 선정 작업 중이므로 "모집 중"을 먼저 연다.
+  const defaultStage = (round: MateRound) => {
+    const auto = stageFor(round);
+    return auto === "operations" && !activityCohorts.data.has(round.round) ? "recruitment" : auto;
+  };
   const explicitStage = typeof search.stage === "string" && Object.hasOwn(MATE_COHORT_STAGES, search.stage)
     ? search.stage as MateCohortStage : null;
-  const stage = requestedRound ? stageFor(requestedRound) : explicitStage ?? (rounds[0] ? stageFor(rounds[0]) : "recruitment");
-  const visibleRounds = rounds.filter((round) => stageFor(round) === stage);
+  const stage = requestedRound
+    ? explicitStage && inStage(requestedRound, explicitStage) ? explicitStage : defaultStage(requestedRound)
+    : explicitStage ?? (rounds[0] ? defaultStage(rounds[0]) : "recruitment");
+  const visibleRounds = rounds.filter((round) => inStage(round, stage));
   const selected = requestedRound ?? visibleRounds[0];
   const creating = search.create === "1" || (!rounds.length && !explicitStage);
-  const status = typeof search.status === "string" && Object.hasOwn(MATE_STATUSES, search.status) ? search.status : "";
+  const status = typeof search.status === "string" && Object.hasOwn(MATE_STATUSES, search.status)
+    && search.status !== "selected" ? search.status : "";
   const feed = typeof search.feed === "string" && Object.hasOwn(MATE_STYLES, search.feed) ? search.feed as MateApplicationFilters["feed"] : undefined;
   const gender = typeof search.gender === "string" && Object.hasOwn(MATE_APPLICATION_GENDERS, search.gender) ? search.gender as MateApplicationFilters["gender"] : undefined;
   const region = typeof search.region === "string" && Object.hasOwn(MATE_REGION_PREFIXES, search.region) ? search.region as MateApplicationFilters["region"] : undefined;
@@ -194,11 +210,9 @@ export default async function AdminMatePage({ searchParams }: {
   }
 
   const activities = activityList.data ?? [];
-  // 모집이 끝나 "운영 중"이 되어도, 첫 활동 회차를 등록하기 전까지는 지원자 심사를 이어간다.
-  const showApplicants = !creating && Boolean(selected)
-    && (stage === "recruitment" || (stage === "operations" && !activityList.error && !activities.length));
+  const showApplicants = !creating && Boolean(selected) && stage === "recruitment";
   if (showApplicants) {
-    const result = await listMateApplications(selected.round, status, 0, page * pageSize, { feed, gender, region });
+    const result = await listMateApplications(selected.round, status, 0, page * pageSize, { feed, gender, region, pendingOnly: true });
     applications = result.data ?? [];
     count = result.count ?? 0;
     listFailed = Boolean(result.error);
@@ -234,7 +248,7 @@ export default async function AdminMatePage({ searchParams }: {
   const contentButton = toolbarButton + " border-emerald-200 bg-emerald-50 text-emerald-900 hover:bg-emerald-100";
   const recruitmentHref = selected && stage === "recruitment"
     ? `/admin/mate?stage=recruitment&round=${selected.round}` : "/admin/mate?stage=recruitment";
-  const excelQuery = new URLSearchParams({ round: String(selected?.round ?? ""), status });
+  const excelQuery = new URLSearchParams({ round: String(selected?.round ?? ""), status, pending: "1" });
   if (feed) excelQuery.set("feed", feed);
   if (gender) excelQuery.set("gender", gender);
   if (region) excelQuery.set("region", region);
@@ -272,7 +286,8 @@ export default async function AdminMatePage({ searchParams }: {
         <input type="hidden" name="stage" value={stage} />
         <select aria-label="심사 상태" className={filterClass} name="status" defaultValue={status}>
           <option value="">심사 상태 전체</option>
-          {Object.entries(MATE_STATUSES).map(([value, label]) => <option value={value} key={value}>{label}</option>)}
+          {Object.entries(MATE_STATUSES).filter(([value]) => value !== "selected")
+            .map(([value, label]) => <option value={value} key={value}>{label}</option>)}
         </select>
         <select aria-label="피드 스타일" className={filterClass} name="feed" defaultValue={feed ?? ""}>
           <option value="">피드 스타일 전체</option>
@@ -299,7 +314,6 @@ export default async function AdminMatePage({ searchParams }: {
         region: mateAddressRegion(application.address),
         gender: MATE_GENDERS[application.gender],
         reviewStatus: application.status,
-        participantLink: application.status === "selected" ? <MateParticipantLink application={application} /> : null,
         detail: <ApplicantDetail opened={application} />,
       }))}
     >
@@ -385,7 +399,7 @@ export default async function AdminMatePage({ searchParams }: {
               <Link href={overviewHref(page, "new")} scroll={false} prefetch={false}
                 aria-current={openedActivity === "new" ? "page" : undefined} className={primaryButton}>활동 회차 추가</Link>
             </div>
-            <details key={selected.round} className="mt-3 min-w-0 overflow-hidden rounded-lg border border-slate-200">
+            <details key={selected.round} open className="mt-3 min-w-0 overflow-hidden rounded-lg border border-slate-200">
               <summary className="flex min-h-11 cursor-pointer items-center bg-slate-50 px-4 py-2 text-sm font-bold hover:bg-slate-100">
                 선정 메이트 {mates ? `${mates.length}명` : ""} · 엑셀 등록
               </summary>
@@ -395,7 +409,7 @@ export default async function AdminMatePage({ searchParams }: {
                   : mates.length > 0 && <div className="max-h-96 overflow-auto rounded-md border border-slate-200">
                     <table className="w-full text-left text-sm" aria-label="선정 메이트 목록">
                       <thead className="whitespace-nowrap bg-slate-50"><tr>
-                        {["이름", "인스타그램", "연락처", "지원 내용·비고", "개인 링크"].map((label) => <th key={label} scope="col" className="px-2 py-1.5">{label}</th>)}
+                        {["이름", "인스타그램", "연락처", "지원 내용·비고", "개인 링크", "선정 관리"].map((label) => <th key={label} scope="col" className="px-2 py-1.5">{label}</th>)}
                       </tr></thead>
                       <tbody className="divide-y divide-slate-200">
                         {mates.map((mate) => <tr key={mate.id}>
@@ -404,6 +418,14 @@ export default async function AdminMatePage({ searchParams }: {
                           <td className="whitespace-nowrap px-2 py-1.5">{formatMatePhone(mate.phone)}</td>
                           <td className="min-w-48 whitespace-pre-wrap break-words px-2 py-1.5">{mate.message || "—"}</td>
                           <td className="px-2 py-1.5"><MateParticipantLink application={mate} /></td>
+                          <td className="whitespace-nowrap px-2 py-1.5">
+                            <MateActionForm action={updateMateApplication} submitLabel="선정 취소"
+                              buttonClassName="min-h-11 rounded-md border border-red-200 px-3 text-sm font-bold text-red-700 hover:bg-red-50 disabled:opacity-40 md:min-h-9">
+                              <input type="hidden" name="round" value={mate.round} />
+                              <input type="hidden" name="id" value={mate.id} />
+                              <input type="hidden" name="status" value="reviewing" />
+                            </MateActionForm>
+                          </td>
                         </tr>)}
                       </tbody>
                     </table>
@@ -418,7 +440,6 @@ export default async function AdminMatePage({ searchParams }: {
                 emptyText="선정 메이트가 없습니다." />
             </div>}
           </section>}
-          {stage === "operations" && applicantsSection}
           {!creating && selected && stage === "ended" && <>
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 py-2">
               {cohortSelector}
