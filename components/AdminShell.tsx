@@ -41,7 +41,7 @@ export default function AdminShell({ children, superAdmin }: { children: React.R
   // 현재 경로가 "왼쪽 메뉴(사이드바)에 있는 항목"인지 판별.
   // 메뉴에 있으면 그 메뉴의 정규 href를 탭 키로 사용한다.
   // 제품 수정/등록 같은 동적 페이지는 메뉴에 없으므로 routeLeaf === null → 탭 생성 안 함.
-  const routeLeaf = getNavLeafByHref(currentHref);
+  const routeLeaf = useMemo(() => getNavLeafByHref(currentHref), [currentHref]);
   const activeHref = routeLeaf ? routeLeaf.href : currentHref;
 
   const [hydrated, setHydrated] = useState(false);
