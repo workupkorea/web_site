@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { MATE_APPLICATION_GENDERS, MATE_GENDERS, MATE_STYLES, normalizeMatePhone } from "@/lib/mate";
+import { MATE_APPLICATION_GENDERS, MATE_GENDERS, MATE_STYLES, MATE_SNS_LABEL, MATE_SNS_MAX, mateSnsText, normalizeMatePhone } from "@/lib/mate";
 import { formatMateSize, mateActivityImageHref, type MatePortal, type MateProfile } from "@/lib/mate-activities";
 import MateActivityImage from "./MateActivityImage";
 import MatePhoneInput from "./MatePhoneInput";
@@ -160,7 +160,7 @@ function ProfileForm({ profile, save }: { profile: MateProfile; save: Save }) {
       <p className="text-sm text-[#5e554a]">바뀐 항목만 수정해 주세요.</p>
       <form onSubmit={submit} className="mt-3 grid gap-3">
         <label className="grid gap-1 text-sm font-bold">이름<input className={field} name="name" defaultValue={profile.name} maxLength={60} required /></label>
-        <label className="grid gap-1 text-sm font-bold">인스타그램 아이디<input className={field} name="sns_id" defaultValue={profile.sns_id} maxLength={31} required /></label>
+        <label className="grid gap-1 text-sm font-bold">{MATE_SNS_LABEL}<input className={field} name="sns_id" defaultValue={profile.sns_id} maxLength={MATE_SNS_MAX} required /></label>
         <label className="grid gap-1 text-sm font-bold">연락처<MatePhoneInput className={field} initial={profile.phone} /></label>
         <label className="grid gap-1 text-sm font-bold">키 (cm)<input className={field} name="height_cm" type="number" min={50} max={260} step="0.1" defaultValue={profile.height_cm} required /></label>
         <label className="grid gap-1 text-sm font-bold">주소<input className={field} name="address" defaultValue={profile.address} maxLength={240} required /></label>
@@ -292,7 +292,7 @@ export default function MateParticipantPortal() {
             <h1 className="text-[1.8rem] leading-[1.05] font-black tracking-[-0.055em]">
               WORKUP MATE <span className="whitespace-nowrap text-[#ff9c55]">{portal.round}기</span>
             </h1>
-            <p className="mt-2 break-words text-sm text-[#d8d1c5]"><strong className="font-semibold text-[#fbf8f1]">@{portal.profile.sns_id}</strong>님, 함께해 주셔서 감사합니다.</p>
+            <p className="mt-2 break-words text-sm text-[#d8d1c5]"><strong className="font-semibold text-[#fbf8f1]">{mateSnsText(portal.profile.sns_id)}</strong>님, 함께해 주셔서 감사합니다.</p>
           </div>
           <div className="flex items-center gap-3 border border-[#6b5f50] bg-[#2d2821] px-3 py-2">
             <p className="text-[11px] font-bold tracking-[0.13em] text-[#e6b58d]">MATE NO.</p>

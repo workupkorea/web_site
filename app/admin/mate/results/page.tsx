@@ -8,7 +8,7 @@ import { listMateActivities, listMateSubmittedResults } from "@/lib/mate-activit
 import { mateInstagramResultUrl } from "@/lib/mate-activities";
 import { listMateComments, listMateRatings } from "@/lib/mate-rating-server";
 import { mateRatingKey } from "@/lib/mate-ratings";
-import { formatMateDateTime, formatMateShortDate, parseRound } from "@/lib/mate";
+import { formatMateDateTime, formatMateShortDate, mateSnsText, parseRound } from "@/lib/mate";
 import { listMateRounds, localMatePreview } from "@/lib/mate-server";
 
 const path = "/admin/mate/results";
@@ -115,7 +115,7 @@ export default async function MateResultsPage({ searchParams }: {
                   <div className="space-y-1 px-4 py-3">
                     {activity !== null && <h3 className="break-words font-bold">{row.activity_no}회차 · {activityNames.get(row.activity_no) ?? "제품명 미등록"}</h3>}
                     {demo && <p className="text-xs font-bold text-[#52665b]">테스트 제출</p>}
-                    <p className="break-words text-sm font-semibold">{row.creator.name} <span className="font-normal text-[#52665b]">@{row.creator.sns_id}</span></p>
+                    <p className="break-words text-sm font-semibold">{row.creator.name} <span className="font-normal text-[#52665b]">{mateSnsText(row.creator.sns_id)}</span></p>
                     <p className="text-sm text-[#52665b]">
                       응답 <time dateTime={row.response_updated_at} title={formatMateDateTime(row.response_updated_at)}>{formatMateShortDate(row.response_updated_at)}</time>
                       {" · 제출 "}<time dateTime={row.result_submitted_at} title={formatMateDateTime(row.result_submitted_at)}>{formatMateShortDate(row.result_submitted_at)}</time>

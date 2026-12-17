@@ -1,6 +1,6 @@
 "use server";
 
-import { MATE_APPLICATION_GENDERS, MATE_CONSENT_VERSION, MATE_STYLES, normalizeMatePhone, parseRound, readMateField, type MateActionState } from "@/lib/mate";
+import { MATE_APPLICATION_GENDERS, MATE_CONSENT_VERSION, MATE_STYLES, normalizeMatePhone, parseRound, readMateField, parseMateSns, MATE_SNS_ERROR, type MateActionState } from "@/lib/mate";
 import { storeMateApplication } from "@/lib/mate-server";
 
 export async function submitMateApplication(_: MateActionState, form: FormData): Promise<MateActionState> {
@@ -13,7 +13,7 @@ export async function submitMateApplication(_: MateActionState, form: FormData):
   // Honeypot for automated submissions. The field is hidden from applicants.
   if (readMateField(form, "website")) return { error: "지원서를 확인해 주세요." };
 
-  const snsId = readMateField(form, "sns_id").replace(/^@/, "").toLowerCase();
+  const snsId = parseMateSns(readMateField(form, "sns_id"));
   const styles = [...new Set(form.getAll("feed_styles"))];
   const name = readMateField(form, "name");
   const gender = readMateField(form, "gender");
@@ -24,7 +24,7 @@ export async function submitMateApplication(_: MateActionState, form: FormData):
   const height = readMateField(form, "height_cm");
   const message = readMateField(form, "message");
 
-  if (!/^[a-z0-9._]{1,30}$/.test(snsId)) return { error: "인스타그램 아이디를 확인해 주세요." };
+  if (!snsId) return { error: MATE_SNS_ERROR };
   if (styles.length !== 1 || styles.some((style) => typeof style !== "string" || !Object.hasOwn(MATE_STYLES, style))) {
     return { error: "피드 스타일을 하나 선택해 주세요." };
   }

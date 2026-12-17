@@ -10,7 +10,7 @@ import MateFilterForm from "@/components/MateFilterForm";
 import MateFeedStyleIcon from "@/components/MateFeedStyleIcon";
 import { getAdminMember, SUPER_ADMIN_GRADE } from "@/lib/admin-auth";
 import MarketingTabs from "../analytics/_tabs/MarketingTabs";
-import { MATE_APPLICATION_GENDERS, MATE_COHORT_STAGES, MATE_GENDERS, MATE_REGION_PREFIXES, MATE_STATUSES, MATE_STYLES, formatMateDate, formatMatePhone, mateAddressRegion, mateCohortStage, mateRoundStatus, parseRound, seoulDate, type MateApplication, type MateApplicationFilters, type MateCohortStage, type MateRound } from "@/lib/mate";
+import { MATE_APPLICATION_GENDERS, MATE_COHORT_STAGES, MATE_GENDERS, MATE_REGION_PREFIXES, MATE_STATUSES, MATE_STYLES, formatMateDate, formatMatePhone, mateAddressRegion, mateCohortStage, mateRoundStatus, parseRound, seoulDate, MATE_SNS_LABEL, MATE_SNS_MAX, type MateApplication, type MateApplicationFilters, type MateCohortStage, type MateRound } from "@/lib/mate";
 import { listMateApplications, listMateRounds } from "@/lib/mate-server";
 import { saveMateRound, saveMateApplicationInfo, updateMateApplication } from "./actions";
 import { listMateActivities, listMateActivityCohorts, listMateActivityProgress } from "@/lib/mate-activity-server";
@@ -155,7 +155,7 @@ function ApplicantEditForm({ application }: { application: MateApplication }) {
       <input type="hidden" name="id" value={application.id} />
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
         <label className={label}>이름<input className={field} name="name" defaultValue={application.name} maxLength={60} required /></label>
-        <label className={label}>인스타그램 아이디<input className={field} name="sns_id" defaultValue={application.sns_id} maxLength={31} required /></label>
+        <label className={label}>{MATE_SNS_LABEL}<input className={field} name="sns_id" defaultValue={application.sns_id} maxLength={MATE_SNS_MAX} required /></label>
         <label className={label}>연락처<input className={field} name="phone" type="tel" defaultValue={formatMatePhone(application.phone)} maxLength={20} required /></label>
         <label className={label}>성별
           <select className={field} name="gender" defaultValue={application.gender}>

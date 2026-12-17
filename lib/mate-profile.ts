@@ -1,4 +1,4 @@
-import { MATE_APPLICATION_GENDERS, MATE_STYLES, normalizeMatePhone } from "./mate";
+import { MATE_APPLICATION_GENDERS, MATE_STYLES, normalizeMatePhone, parseMateSns } from "./mate";
 import type { MateProfile } from "./mate-activities";
 
 /** 개인 페이지와 관리자 화면이 함께 쓰는 지원 정보 검증. 잘못된 값이 있으면 null */
@@ -13,8 +13,8 @@ export function mateProfilePatch(value: unknown): Partial<MateProfile> | null {
         patch.name = text;
         break;
       case "sns_id": {
-        const id = text.replace(/^@/, "").toLowerCase();
-        if (!/^[a-z0-9._]{1,30}$/.test(id)) return null;
+        const id = parseMateSns(text);
+        if (!id) return null;
         patch.sns_id = id;
         break;
       }

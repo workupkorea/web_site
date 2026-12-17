@@ -10,7 +10,7 @@ import MatePhoneInput from "@/components/MatePhoneInput";
 import { isAdmin } from "@/lib/admin-auth";
 import { mateActivityImageHref } from "@/lib/mate-activities";
 import { listMateActivities } from "@/lib/mate-activity-server";
-import { MATE_APPLICATION_GENDERS, MATE_APPLICATION_REQUIREMENTS, MATE_STYLES, formatMateDate, mateRoundStatus, parseRound, MATE_CONSENT_VERSION } from "@/lib/mate";
+import { MATE_APPLICATION_GENDERS, MATE_APPLICATION_REQUIREMENTS, MATE_STYLES, formatMateDate, mateRoundStatus, parseRound, MATE_CONSENT_VERSION, MATE_SNS_LABEL, MATE_SNS_MAX } from "@/lib/mate";
 import { listMateRounds } from "@/lib/mate-server";
 import { submitMateApplication } from "../actions";
 
@@ -169,9 +169,9 @@ export default async function MatePage({ params, searchParams }: {
 
               <div className="grid min-w-0 gap-6">
                 <FormSection id="mate-channel" title="채널 정보">
-                  <label className="block font-bold">인스타그램 아이디
+                  <label className="block font-bold">{MATE_SNS_LABEL}
                     <input className={inputClass} name="sns_id" placeholder="workup_official_kr" autoCapitalize="none"
-                      spellCheck={false} maxLength={31} pattern="@?[A-Za-z0-9._]{1,30}" required />
+                      spellCheck={false} maxLength={MATE_SNS_MAX} required />
                   </label>
                   <fieldset>
                     <legend className="font-bold">피드 스타일 <span className="text-sm font-normal text-stone-600">(1개 선택)</span></legend>

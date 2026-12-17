@@ -46,7 +46,7 @@ export async function GET(request: Request) {
     const workbook = new ExcelJS.Workbook();
     const sheet = workbook.addWorksheet(`${round}기 지원자`);
     sheet.columns = [
-      { header: "번호", width: 7 }, { header: "이름", width: 14 }, { header: "인스타그램 아이디", width: 22 },
+      { header: "번호", width: 7 }, { header: "이름", width: 14 }, { header: "인스타그램 아이디·블로그", width: 32 },
       { header: "피드 스타일", width: 18 }, { header: "성별", width: 8 }, { header: "연락처", width: 16 },
       { header: "키(cm)", width: 9 }, { header: "주소지 지역", width: 12 }, { header: "주소", width: 40 },
       { header: "심사 상태", width: 11 }, { header: "접수 일시(KST)", width: 20 }, { header: "지원 내용·비고", width: 50 },

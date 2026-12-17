@@ -3,7 +3,7 @@ import ExcelJS, { type Worksheet } from "exceljs";
 import { isAdmin } from "@/lib/admin-auth";
 import { listMateActivities, listMateShipments } from "@/lib/mate-activity-server";
 import { MATE_SHIPPING_COST, mateResponseProducts } from "@/lib/mate-activities";
-import { formatMatePhone, parseRound, seoulDate } from "@/lib/mate";
+import { formatMatePhone, mateSnsText, parseRound, seoulDate } from "@/lib/mate";
 
 type Cells = (string | number | null)[];
 const noCache = { "Cache-Control": "private, no-store" };
@@ -61,7 +61,7 @@ export async function GET(request: Request) {
       const phoneLabel = formatMatePhone(phone);
       const items = mateResponseProducts(shipment.product_name, shipment);
       for (const product of items) {
-        products.push([null, null, "@" + sns_id, name, phoneLabel, address, product.name, product.color, product.size, 1]);
+        products.push([null, null, mateSnsText(sns_id), name, phoneLabel, address, product.name, product.color, product.size, 1]);
       }
       const inventory = items.map((item) => [item.name, item.color, item.size].filter(Boolean).join("_") + "(1)").join(", ");
       deliveries.push([name, null, address, phoneLabel, phoneLabel, 1, MATE_SHIPPING_COST, "010", inventory]);

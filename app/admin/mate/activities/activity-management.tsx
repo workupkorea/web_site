@@ -9,7 +9,7 @@ import MateActivityImageField from "@/components/MateActivityImageField";
 import MateActivityProductsField from "@/components/MateActivityProductsField";
 import { issuedMateParticipantPath } from "@/components/MateParticipantLink";
 import { isAdmin } from "@/lib/admin-auth";
-import { MATE_GENDERS, MATE_STYLES, formatMateDateTime, formatMatePhone, formatMateShortDate, parseRound } from "@/lib/mate";
+import { MATE_GENDERS, MATE_STYLES, formatMateDateTime, formatMatePhone, formatMateShortDate, mateSnsHref, mateSnsText, parseRound } from "@/lib/mate";
 import { listMateActivities, listMateActivityProgress, listMateActivityResponses, listMateAssignments } from "@/lib/mate-activity-server";
 import { formatMateWon, MATE_SHIPPING_COST, mateActivityCosts, mateActivityStatus,
   mateActivityFor, mateActivityProducts, mateInstagramResultUrl, mateResponseProducts, type MateActivity, type MateActivityProgress } from "@/lib/mate-activities";
@@ -203,7 +203,7 @@ export default async function ActivityManagement({ search, direct = false, embed
                         </span>
                       </th>
                       <td className="whitespace-nowrap px-3 py-1">
-                        <a href={`https://www.instagram.com/${encodeURIComponent(app.sns_id)}/`} target="_blank" rel="noreferrer" className="text-blue-800 underline underline-offset-2">@{app.sns_id}</a>
+                        <a href={mateSnsHref(app.sns_id)} target="_blank" rel="noreferrer" className="text-blue-800 underline underline-offset-2">{mateSnsText(app.sns_id)}</a>
                       </td>
                       <td className="whitespace-nowrap px-4 py-1">{formatMatePhone(app.phone)}</td>
                       <td className="whitespace-nowrap px-4 py-1">{MATE_GENDERS[app.gender]}</td>

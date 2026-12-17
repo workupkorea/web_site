@@ -2,7 +2,7 @@
 
 import { Fragment, useState, useTransition, type ReactNode } from "react";
 import { removeMateApplications, setMateSelection } from "@/app/admin/mate/actions";
-import { MATE_STATUSES, MATE_STYLES } from "@/lib/mate";
+import { MATE_STATUSES, MATE_STYLES, mateSnsHref, mateSnsText } from "@/lib/mate";
 import MateDisclosureIcon from "./MateDisclosureIcon";
 import MateFeedStyleIcon from "./MateFeedStyleIcon";
 
@@ -15,7 +15,7 @@ const statusColors = {
   not_selected: "border-rose-200 bg-rose-50 text-rose-900",
 } satisfies Record<keyof typeof MATE_STATUSES, string>;
 const summaryCell = "inline-flex items-center gap-1 whitespace-nowrap rounded border px-2 py-1";
-const applicantColumns = ["지원자", "아이디", "피드 스타일", "연락처", "주소지 지역", "성별", "심사 상태"];
+const applicantColumns = ["지원자", "SNS", "피드 스타일", "연락처", "주소지 지역", "성별", "심사 상태"];
 
 type Row = {
   id: string;
@@ -103,7 +103,7 @@ export default function MateApplicantsTable({ rows, round, title, quotas, pagina
         </div>
       </div>
       {message && <p role="status" className="mt-2 text-sm">{message}</p>}
-      <p role="status" className="sr-only">{copyStatus?.copied ? "인스타그램 아이디를 복사했습니다." : ""}</p>
+      <p role="status" className="sr-only">{copyStatus?.copied ? "SNS 정보를 복사했습니다." : ""}</p>
       {paginated && rows.length > 0 && <p className="mt-2 text-xs text-slate-600">그룹별 지원자 수는 불러온 지원자 기준입니다.</p>}
       {rows.length > 0 && (
         <div className="mt-2 overflow-x-auto rounded-md border border-slate-200">
@@ -169,8 +169,8 @@ export default function MateApplicantsTable({ rows, round, title, quotas, pagina
                       </th>
                       <td className="whitespace-nowrap px-3 py-0.5">
                         <div className="inline-flex items-center gap-1">
-                          <a href={`https://www.instagram.com/${encodeURIComponent(row.snsId)}/`} target="_blank" rel="noreferrer"
-                            className="inline-flex min-h-11 items-center font-medium text-blue-800 underline underline-offset-2 md:min-h-9">@{row.snsId}</a>
+                          <a href={mateSnsHref(row.snsId)} target="_blank" rel="noreferrer"
+                            className="inline-flex min-h-11 items-center font-medium text-blue-800 underline underline-offset-2 md:min-h-9"><span className="max-w-48 truncate">{mateSnsText(row.snsId)}</span></a>
                           <button type="button" onClick={() => void copyId(row)} aria-label={`${row.snsId} 아이디 복사`}
                             className="inline-flex size-9 items-center justify-center rounded text-slate-600 hover:bg-slate-100 hover:text-blue-800 md:size-7"
                             title={copyStatus?.id === row.id && copyStatus.copied ? "복사 완료" : "아이디 복사"}>

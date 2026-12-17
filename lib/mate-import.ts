@@ -1,4 +1,4 @@
-import { MATE_APPLICATION_GENDERS, MATE_STYLES, normalizeMatePhone, type MateApplication } from "./mate";
+import { MATE_APPLICATION_GENDERS, MATE_STYLES, normalizeMatePhone, parseMateSns, MATE_SNS_ERROR, type MateApplication } from "./mate";
 
 /** 운영 중 기수의 메이트 엑셀 등록. 항목은 신청 페이지와 같고, 지원 내용 자리에는 비고(선택)를 받는다. */
 export const MATE_IMPORT_COLUMNS = ["인스타그램 아이디", "피드 스타일", "이름", "성별", "연락처", "키(cm)", "주소", "비고"] as const;
@@ -10,8 +10,8 @@ export type MateImportMate = Pick<MateApplication, "sns_id" | "feed_styles" | "n
 function parseMateImportRow(row: MateImportRow): MateImportMate | string {
   const read = (column: (typeof MATE_IMPORT_COLUMNS)[number]) => String(row[column] ?? "").trim();
 
-  const snsId = read("인스타그램 아이디").replace(/^@/, "").toLowerCase();
-  if (!/^[a-z0-9._]{1,30}$/.test(snsId)) return "인스타그램 아이디를 확인해 주세요.";
+  const snsId = parseMateSns(read("인스타그램 아이디"));
+  if (!snsId) return MATE_SNS_ERROR;
 
   // "아웃도어", "워크", "데일리"처럼 앞 단어만 적어도 인정한다.
   const styleText = read("피드 스타일");

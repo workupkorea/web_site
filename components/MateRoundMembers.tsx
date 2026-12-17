@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { assignMateProducts } from "@/app/admin/mate/activities/actions";
-import { MATE_STYLES } from "@/lib/mate";
+import { MATE_STYLES, mateSnsText } from "@/lib/mate";
 import MateFeedStyleIcon from "./MateFeedStyleIcon";
 
 type FeedStyle = keyof typeof MATE_STYLES;
@@ -67,7 +67,7 @@ export function MateRoundAdd({ round, activity, candidates, products }: {
                   onChange={(event) => setChecked(event.target.checked ? [...selected, candidate.id] : selected.filter((id) => id !== candidate.id))} />
                 {candidate.styles.map((key) => <span key={key} title={MATE_STYLES[key]}><MateFeedStyleIcon style={key} /></span>)}
                 <span className="font-bold">{candidate.name}</span>
-                <span className="min-w-0 truncate text-slate-600">@{candidate.snsId}</span>
+                <span className="min-w-0 truncate text-slate-600">{mateSnsText(candidate.snsId)}</span>
               </label>
             </li>)}
           </ul>

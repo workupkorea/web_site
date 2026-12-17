@@ -156,3 +156,44 @@ export function mateResultExpiry(endedOn: string) {
   if (date.getUTCMonth() !== month) date.setUTCDate(0);
   return date.toISOString().slice(0, 10);
 }
+
+export const MATE_SNS_MAX = 200;
+export const MATE_SNS_LABEL = "인스타그램 아이디 또는 블로그 주소";
+export const MATE_SNS_ERROR = MATE_SNS_LABEL + "를 확인해 주세요.";
+
+/** 인스타 아이디는 소문자 아이디로, 블로그 주소는 https 주소로 맞춘다. 잘못된 값이면 null */
+export function parseMateSns(value: string): string | null {
+  const text = value.trim();
+  const hasScheme = /^https?:\/\//i.test(text);
+  // 인스타 아이디에도 점이 들어가므로, 주소로 보는 경우를 좁게 잡는다.
+  if (!hasScheme && !text.includes("/") && !/\.tistory\.com$/i.test(text)) {
+    const id = text.replace(/^@/, "").toLowerCase();
+    return /^[a-z0-9._]{1,30}$/.test(id) ? id : null;
+  }
+  let url: URL;
+  try {
+    url = new URL(hasScheme ? text : `https://${text}`);
+  } catch {
+    return null;
+  }
+  if (/\s/.test(text) || !url.hostname.includes(".") || url.username || url.password) return null;
+  // 인스타 프로필 주소를 붙여넣으면 아이디만 저장한다.
+  if (/^(www\.|m\.)?instagram\.com$/.test(url.hostname)) {
+    const [id, ...rest] = url.pathname.split("/").filter(Boolean);
+    return id && !rest.length ? parseMateSns(id) : null;
+  }
+  url.protocol = "https:";
+  if (url.hostname === "m.blog.naver.com") url.hostname = "blog.naver.com";
+  const address = url.toString().replace(/\/$/, "");
+  return address.length <= MATE_SNS_MAX ? address : null;
+}
+
+const isMateSnsUrl = (value: string) => value.startsWith("https://");
+
+export function mateSnsHref(value: string) {
+  return isMateSnsUrl(value) ? value : `https://www.instagram.com/${encodeURIComponent(value)}/`;
+}
+
+export function mateSnsText(value: string) {
+  return isMateSnsUrl(value) ? value.replace(/^https:\/\/(www\.)?/, "") : `@${value}`;
+}

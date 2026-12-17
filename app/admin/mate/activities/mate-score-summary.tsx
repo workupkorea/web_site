@@ -1,3 +1,4 @@
+import { mateSnsText } from "@/lib/mate";
 import { rankMateRatings, type MateRating } from "@/lib/mate-ratings";
 
 const cell = "whitespace-nowrap px-3 py-1.5 tabular-nums";
@@ -35,7 +36,7 @@ export default function MateScoreSummary({ activities, mates, ratings, note, emp
             {rows.map(({ mate, scores, total, rank }) => <tr key={mate.id}>
               <td className={cell}>{rank ?? "—"}</td>
               <th scope="row" className={cell}>{mate.name}</th>
-              <td className={cell}>@{mate.sns_id}</td>
+              <td className={cell}>{mateSnsText(mate.sns_id)}</td>
               {numbers.map((number) => <td key={number} className={cell}>{scores.get(number) ?? "—"}</td>)}
               <td className={cell + " font-bold"}>{scores.size ? `${total}점` : "—"}</td>
             </tr>)}
