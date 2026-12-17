@@ -136,7 +136,7 @@ export default function MateActivityProductsField({ current, nextNumber, round, 
         <input type="hidden" name="round" value={round} />
         <input type="hidden" name="mode" value={current ? "edit" : "create"} />
         {current && <input type="hidden" name="activity_no" value={current.activity_no} />}
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <div className="space-y-2">
         <div className={current && slot ? "hidden" : "flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-md border border-slate-200 bg-white px-3 py-2"}>
           {current ? <span /> : <div className="flex items-center gap-2">
             {collapseHref && <Link href={collapseHref} scroll={false} aria-label="활동 회차 등록 닫기"
@@ -154,6 +154,21 @@ export default function MateActivityProductsField({ current, nextNumber, round, 
           </div>}
           {slot ? createPortal(controls, slot) : controls}
         </div>
+        {!current && <fieldset className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm">
+          <legend className="sr-only">회차 등록 대상</legend>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <span className="font-bold">회차 등록 대상</span>
+            <label className="inline-flex items-center gap-1.5">
+              <input type="checkbox" checked={targetStyles.length === Object.keys(MATE_STYLES).length}
+                onChange={(event) => setTargetStyles(event.target.checked ? Object.keys(MATE_STYLES) : [])} />전체
+            </label>
+            {Object.entries(MATE_STYLES).map(([key, label]) => <label key={key} className="inline-flex items-center gap-1.5">
+              <input type="checkbox" name="target_feed_styles" value={key} checked={targetStyles.includes(key)}
+                onChange={(event) => setTargetStyles((previous) => event.target.checked ? [...previous, key] : previous.filter((style) => style !== key))} />{label}
+            </label>)}
+            <span className="ml-auto text-[11px] text-slate-500">선택한 스타일의 선정 메이트를 회차에 자동 등록합니다. 복수 선택 가능</span>
+          </div>
+        </fieldset>}
         <div className={`min-w-0 flex-1 space-y-2 rounded-md border border-blue-200 bg-blue-50 px-4 py-2${current && slot ? " !mt-0" : ""}`}>
           <div className="flex flex-wrap items-center gap-x-5 gap-y-0">
             <label className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 text-sm font-bold">
@@ -178,7 +193,7 @@ export default function MateActivityProductsField({ current, nextNumber, round, 
                 {products.slice(1).map((_, index) => <option key={index} value={index + 1}>{products.length}개 중 {index + 1}개 고르기</option>)}
               </select>
             </label>}
-            <span className="text-xs text-slate-500">설명·링크·공통 이미지는 모든 제품에 똑같이 보입니다</span>
+            <span className="text-[11px] text-slate-500">설명·링크·공통 이미지는 모든 제품에 똑같이 보입니다</span>
           </div>
           {showInfo && <details open className="group/info text-sm font-bold">
             <summary className="flex cursor-pointer list-none items-center gap-1.5 py-1 [&::-webkit-details-marker]:hidden">
@@ -209,19 +224,6 @@ export default function MateActivityProductsField({ current, nextNumber, round, 
           </label>}
         </div>
         </div>
-        {!current && <fieldset className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm">
-          <legend className="sr-only">회차 대상 피드 스타일</legend>
-          <span className="font-bold">대상 피드 스타일</span>
-          <label className="inline-flex items-center gap-1.5">
-            <input type="checkbox" checked={targetStyles.length === Object.keys(MATE_STYLES).length}
-              onChange={(event) => setTargetStyles(event.target.checked ? Object.keys(MATE_STYLES) : [])} />전체
-          </label>
-          {Object.entries(MATE_STYLES).map(([key, label]) => <label key={key} className="inline-flex items-center gap-1.5">
-            <input type="checkbox" name="target_feed_styles" value={key} checked={targetStyles.includes(key)}
-              onChange={(event) => setTargetStyles((previous) => event.target.checked ? [...previous, key] : previous.filter((style) => style !== key))} />{label}
-          </label>)}
-          <span className="text-xs text-slate-500">선택한 스타일의 선정 메이트를 회차에 자동 등록합니다. 복수 선택 가능</span>
-        </fieldset>}
         <input name="additional_products" type="hidden" value={JSON.stringify(products.slice(1).map(({ id, name, sizes, colors, cost, code }) => ({
           id, name, sizes, colors, url: "", cost, code,
         })))} />
