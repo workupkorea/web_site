@@ -1,9 +1,9 @@
-import { Fragment, type ReactNode } from "react";
+import { type ReactNode } from "react";
 import { MateSettingsButton, MateSettingsSlot, MateSettingsPanel, MateSettingsProvider } from "@/components/MateSettingsToggle";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import MateFeedStyleIcon from "@/components/MateFeedStyleIcon";
-import MateResponseEditor, { MateEditOnly, MateEditSwitch, MateResultEditor, MateTableEditProvider, MateTableEditToggle } from "@/components/MateResponseEditor";
+import MateResponseEditor, { MateEditOnly, MateInlineEditSwitch, MateResultEditor, MateTableEditProvider, MateResponseRow, MateResponseNameCell } from "@/components/MateResponseEditor";
 import MateResultComment from "@/components/MateResultComment";
 import MateStarRating from "@/components/MateStarRating";
 import { MateRoundAddButton, MateRoundAddPanel, MateRoundRemove } from "@/components/MateRoundMembers";
@@ -98,7 +98,8 @@ export default async function ActivityManagement({ search, direct = false, embed
     if (!id || forcedItems.has(id) || !updated || Date.parse(edit.created_at) < Date.parse(updated)) continue;
     // 관리자가 여러 번 고친 경우, 메이트가 낸 처음 응답까지 이어서 거슬러 올라가 비교한다.
     const history = edits.filter((item) => item.target_id === id && parts(item).length);
-    let [baseline = "", latest = ""] = parts(edit);
+    const [original = "", latest = ""] = parts(edit);
+    let baseline = original;
     for (let at = history.indexOf(edit) + 1; at < history.length; at += 1) {
       const [older = "", newer = ""] = parts(history[at]);
       if (newer !== baseline) break;
@@ -120,7 +121,8 @@ export default async function ActivityManagement({ search, direct = false, embed
   const Container = embedded ? "div" : "main";
   const settingsForm = (
     <MateActivityProductsField key={selected?.activity_no ?? "new"} current={selected} round={round}
-      inline={Boolean(embedded)} nextNumber={Math.min(999, (list[0]?.activity_no ?? 0) + 1)} />
+      inline={Boolean(embedded)} nextNumber={Math.min(999, (list[0]?.activity_no ?? 0) + 1)}
+      collapseHref={embedded ? `/admin/mate?round=${round}&stage=operations` : `${base}`} />
   );
 
   return (
@@ -149,11 +151,15 @@ export default async function ActivityManagement({ search, direct = false, embed
                 ? <>{selected.product_name} 외 {mateActivityProducts(selected).length - 1}건</>
                 : selected.product_name}
             </span>
+            {(selected.response_deadline || selected.result_deadline) && <span className="text-xs text-slate-600">
+              {selected.response_deadline && `접수기간 ~ ${formatMateShortDate(selected.response_deadline)}`}
+              {selected.response_deadline && selected.result_deadline && " · "}
+              {selected.result_deadline && `결과마감기간 ~ ${formatMateShortDate(selected.result_deadline)}`}
+            </span>}
             <div className="ml-auto flex flex-wrap items-center gap-2">
               {!selected.closed_at && !roster?.error && !assignments?.error && <MateRoundAddButton key={selected.activity_no}
                 activity={selected.activity_no} assigned={[...ownActivities.keys()]} />}
               <MateSettingsSlot />
-              {!selected.closed_at && applicants.length > 0 && <MateTableEditToggle />}
               {!!progress?.joined && <a
                 href={`/api/admin/mate/invoice?round=${round}&activity=${selected.activity_no}`}
                 className="inline-flex min-h-9 items-center justify-center rounded-md border border-slate-300 bg-white px-3 text-sm font-bold text-slate-800 hover:bg-slate-50 disabled:opacity-50">송장다운</a>}
@@ -181,7 +187,7 @@ export default async function ActivityManagement({ search, direct = false, embed
             </div>
             <MateSettingsPanel>{settingsForm}</MateSettingsPanel>
           </div></MateSettingsProvider>
-        ) : <section className={panel}>{settingsForm}</section>}
+        ) : <section className={`${panel} !py-1`}>{settingsForm}</section>}
         {selected && <section className={`min-w-0 ${embedded ? "-mt-3" : "-mt-5"}`}>
           <h2 className="sr-only">응답 · 이번 회차 대상 {targets.length.toLocaleString("ko-KR")}명</h2>
           {!selected.closed_at && !roster?.error && !assignments?.error && <MateRoundAddPanel key={selected.activity_no}
@@ -243,19 +249,19 @@ export default async function ActivityManagement({ search, direct = false, embed
                         ? <span className={`break-keep ${changed?.declined ? "text-red-600" : "text-slate-700"}`}><strong>불참</strong>{answer.decline_reason ? ` · ${answer.decline_reason}` : " · 사유 없음"}</span>
                         : <ul className="space-y-0.5 text-slate-500">{mateActivityProducts(own).map((product) => <li key={product.id} className="break-keep">{product.name}</li>)}</ul>}
                       </>;
-                    return <Fragment key={app.id}><tr>
-                      <th scope="row" className="whitespace-nowrap px-3 py-1 font-bold">
+                    return <MateTableEditProvider key={app.id}><MateResponseRow>
+                      <MateResponseNameCell hasLinkRow={!selected.closed_at && answer?.choice === "yes"}>
                         <span className="inline-flex items-center gap-1.5">
                           {app.feed_styles.map((style) => <MateFeedStyleIcon key={style} style={style} />)}
                           {participantHref ? <a href={participantHref} target="_blank" rel="noreferrer" className="text-blue-800 underline underline-offset-2">{app.name}</a> : app.name}
                         </span>
-                      </th>
+                      </MateResponseNameCell>
                       <td className="whitespace-nowrap px-3 py-1">
                         <a href={mateSnsHref(app.sns_id)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-blue-800">{mateSnsIsBlog(app.sns_id) && <span title="블로그" aria-label="블로그" className="inline-flex size-3.5 shrink-0 items-center justify-center rounded-full bg-emerald-500 text-[9px] font-black leading-none text-white no-underline">b</span>}<span className="underline underline-offset-2">{mateSnsText(app.sns_id)}</span></a>
                       </td>
                       <td className="whitespace-nowrap px-4 py-1">{formatMatePhone(app.phone)}</td>
                       <td className="whitespace-nowrap px-4 py-1">{MATE_GENDERS[app.gender]}</td>
-                      <td className="px-4 py-1">{!selected.closed_at && answer ? <MateEditSwitch view={view} edit={<MateResponseEditor key={app.id + (answer?.updated_at ?? "")} round={round} activity={selected.activity_no} applicationId={app.id}
+                      <td className="px-4 py-1">{!selected.closed_at && answer ? <MateInlineEditSwitch view={view} edit={<><MateResponseEditor key={app.id + (answer?.updated_at ?? "")} round={round} activity={selected.activity_no} applicationId={app.id}
                             pickCount={matePickCount(selected)}
                             products={(matePickCount(selected) ? mateActivityProducts(selected) : mateActivityProducts(own)).map(({ id, name, size_options, color_options }) => ({ id, name, size_options, color_options }))}
                             initial={(() => {
@@ -268,13 +274,13 @@ export default async function ActivityManagement({ search, direct = false, embed
                               }
                               return { choice: answer?.choice ?? "", reason: answer?.decline_reason ?? "", selections: saved,
                                 chosen: answer?.choice === "yes" && matePickCount(selected) && ids.length === matePickCount(selected) ? ids : [] };
-                            })()} />} /> : view}</td>
+                            })()} /></>} /> : view}</td>
                       <td className="whitespace-nowrap py-1 tabular-nums">{answer?.updated_at
                         ? <time dateTime={answer.updated_at} title={formatMateDateTime(answer.updated_at)}>{formatMateShortDate(answer.updated_at)}</time> : "—"}</td>
                       <td className="px-3 py-1">{result
                         ? <a href={result} target="_blank" rel="noreferrer" className="whitespace-nowrap text-blue-800 tabular-nums underline">{answer?.result_submitted_at ? formatMateShortDate(answer.result_submitted_at) : "제출"}</a> : "—"}</td>
                       <td className="whitespace-nowrap py-1">{result && (!ratings?.error || !comments?.error)
-                        ? <span className="inline-flex items-center gap-2">
+                        ? <span className="inline-flex flex-col items-center gap-1">
                           {!ratings?.error && <MateStarRating round={round} activity={selected.activity_no} applicationId={app.id} name={app.name}
                             score={scores.get(mateRatingKey(selected.activity_no, app.id)) ?? null} />}
                           {!comments?.error && <MateResultComment round={round} activity={selected.activity_no} applicationId={app.id} name={app.name}
@@ -282,13 +288,13 @@ export default async function ActivityManagement({ search, direct = false, embed
                         </span> : "—"}</td>
                       {!selected.closed_at && <td className="whitespace-nowrap py-1">{result
                         ? "—" : <MateRoundRemove round={round} activity={selected.activity_no} id={app.id} name={app.name} />}</td>}
-                    </tr>
+                    </MateResponseRow>
                     {!selected.closed_at && answer?.choice === "yes" && <MateEditOnly>
-                      <tr><td colSpan={responseColumns.length} className="border-t border-dashed border-slate-300 bg-slate-50 px-4 py-2">
+                      <MateResponseRow><td colSpan={responseColumns.length - 1} className="px-4 pb-3 pt-1">
                         <MateResultEditor key={app.id + (result ?? "")} round={round} activity={selected.activity_no} applicationId={app.id} initial={result ?? ""} />
-                      </td></tr>
+                      </td></MateResponseRow>
                     </MateEditOnly>}
-                    </Fragment>;
+                    </MateTableEditProvider>;
                   })}
                 </tbody>)}
               </table>

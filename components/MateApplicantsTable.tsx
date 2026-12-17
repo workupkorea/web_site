@@ -274,7 +274,7 @@ export default function MateApplicantsTable({ rows: allRows, round, title, quota
       {editingRow?.editForm && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
         onMouseDown={(event) => { if (event.target === event.currentTarget) setEditingId(null); }}>
         <div role="dialog" aria-modal="true" aria-label={`${editingRow.name} 지원 정보 수정`}
-          className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-md bg-white p-4 text-left shadow-xl">
+          className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-md bg-white p-4 text-left shadow-xl">
           <div className="mb-3 flex items-center justify-between gap-3">
             <h3 className="text-base font-bold">{editingRow.name} 지원 정보 수정</h3>
             <button type="button" onClick={() => setEditingId(null)}

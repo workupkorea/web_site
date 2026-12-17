@@ -1,6 +1,7 @@
 "use client";
 
 import { createPortal } from "react-dom";
+import Link from "next/link";
 import { useMateSettingsSlot } from "./MateSettingsToggle";
 import { useEffect, useId, useRef, useState, useTransition, type ReactNode } from "react";
 import { saveInlineMateActivity, saveMateActivity, searchMateInventory } from "@/app/admin/mate/activities/actions";
@@ -69,11 +70,14 @@ function InventoryPicker({ select }: { select: (item: MateInventoryProduct) => v
         <button type="button" onClick={search} disabled={pending} className={button + " whitespace-nowrap"}>{pending ? "검색 중…" : "검색"}</button>
       </div>
       {message && <p role="status" className="mt-2 text-sm">{message}</p>}
-      {results.length > 0 && <ul className="mt-2 divide-y divide-slate-200">
+      {results.length > 0 && <ul className="mt-2 overflow-hidden rounded-md border border-slate-200">
+        <li className="grid grid-cols-[minmax(0,1fr)_7rem] bg-slate-50 text-xs font-bold text-slate-500">
+          <span className="px-3 py-2">제품명 · 품번</span><span className="border-l border-slate-200 px-3 py-2 text-right">원가</span>
+        </li>
         {results.map((item) => <li key={item.id}>
-          <button type="button" data-dirty onClick={() => { select(item); close(); }} className="flex min-h-11 w-full flex-wrap items-center justify-between gap-x-4 gap-y-1 px-2 py-2 text-left text-sm hover:bg-slate-50">
-            <span>{item.brand && item.brand + " "}<strong>{item.product_name}</strong> · {item.product_code}</span>
-            <span>{item.cost_price ? item.cost_price.toLocaleString("ko-KR") + "원" : "원가 미등록"}</span>
+          <button type="button" data-dirty onClick={() => { select(item); close(); }} className="grid min-h-11 w-full grid-cols-[minmax(0,1fr)_7rem] text-left text-sm hover:bg-blue-50">
+            <span className="min-w-0 px-3 py-2">{item.brand && item.brand + " "}<strong>{item.product_name}</strong> · {item.product_code}</span>
+            <span className="border-l border-slate-200 px-3 py-2 text-right tabular-nums">{item.cost_price ? item.cost_price.toLocaleString("ko-KR") + "원" : "원가 미등록"}</span>
           </button>
         </li>)}
         <li className="flex justify-end pt-1"><button type="button" onClick={close} className="min-h-9 px-2 text-xs font-semibold text-slate-500 underline">결과 닫기</button></li>
@@ -82,8 +86,8 @@ function InventoryPicker({ select }: { select: (item: MateInventoryProduct) => v
   );
 }
 
-export default function MateActivityProductsField({ current, nextNumber, round, inline }: {
-  current: MateActivity | null; nextNumber: number; round: number; inline: boolean;
+export default function MateActivityProductsField({ current, nextNumber, round, inline, collapseHref }: {
+  current: MateActivity | null; nextNumber: number; round: number; inline: boolean; collapseHref?: string;
 }) {
   const [products, setProducts] = useState<ProductDraft[]>(() => [
     { ...fromProduct({ id: "main", name: current?.product_name ?? "", size_options: current?.size_options ?? [],
@@ -129,16 +133,22 @@ export default function MateActivityProductsField({ current, nextNumber, round, 
       {(controls) => <>
         <input type="hidden" name="round" value={round} />
         <input type="hidden" name="mode" value={current ? "edit" : "create"} />
-        {current && <input type="hidden" name="activity_no" value={current.activity_no} />}
-        <div className={current && slot ? "hidden" : "flex flex-wrap items-center justify-between gap-x-4 gap-y-2"}>
-          {current ? <span /> : <>
-          <h2 className="text-2xl font-black tracking-tight">새 활동 회차</h2>
-          <label className="flex items-center gap-2 whitespace-nowrap text-sm font-bold text-slate-600">회차 번호
-            <input type="number" name="activity_no" min={1} max={999} defaultValue={nextNumber} className={input + " max-w-20 text-center text-base font-black text-slate-900"} required />
-          </label></>}
+        {current ? <input type="hidden" name="activity_no" value={current.activity_no} />
+          : <input type="hidden" name="activity_no" value={nextNumber} />}
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <div className={current && slot ? "hidden" : "flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-md border border-slate-200 bg-white px-3 py-2"}>
+          {current ? <span /> : <div className="flex items-center gap-2">
+            {collapseHref && <Link href={collapseHref} scroll={false} aria-label="활동 회차 등록 닫기"
+              className="inline-flex size-7 items-center justify-center rounded-md border border-slate-300 text-slate-600 hover:bg-slate-100">
+              <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" className="size-4">
+                <path d="m5 12 5-5 5 5" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </Link>}
+            <h2 className="text-lg font-black tracking-tight">{nextNumber}회차 등록</h2>
+          </div>}
           {slot ? createPortal(controls, slot) : controls}
         </div>
-        <div className={`space-y-2 rounded-md border border-blue-200 bg-blue-50 px-4 py-3${current && slot ? " !mt-0" : ""}`}>
+        <div className={`min-w-0 flex-1 space-y-2 rounded-md border border-blue-200 bg-blue-50 px-4 py-2${current && slot ? " !mt-0" : ""}`}>
           <div className="flex flex-wrap items-center gap-x-5 gap-y-0">
             <label className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 text-sm font-bold">
               <input type="checkbox" className="size-3.5 accent-blue-800" checked={showInfo} onChange={(event) => {
@@ -186,6 +196,7 @@ export default function MateActivityProductsField({ current, nextNumber, round, 
               onChange={(event) => change(products[0].id, { url: event.target.value })} />
           </label>}
         </div>
+        </div>
         <input name="additional_products" type="hidden" value={JSON.stringify(products.slice(1).map(({ id, name, sizes, colors, cost, code }) => ({
           id, name, sizes, colors, url: "", cost, code,
         })))} />
@@ -217,8 +228,11 @@ export default function MateActivityProductsField({ current, nextNumber, round, 
                 <input type="hidden" name="product_link_edit" value={linkTouched ? "yes" : "no"} />
                 <input type="hidden" name="product_info_edit" value={infoTouched ? "yes" : "no"} />
               </>}
-              <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-[2fr_1fr_1fr_1fr]">
-                <ProductField>{main ? "제품명" : "추가 제품명"}
+              <div className="rounded-md border border-slate-200 bg-slate-50 p-3">
+              <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-[2fr_1fr_1fr_1fr] xl:divide-x xl:divide-slate-200 xl:[&>label]:px-3 xl:[&>label:first-child]:pl-0 xl:[&>label:last-child]:pr-0">
+                <ProductField><span className="flex flex-wrap items-center gap-x-2 gap-y-1">{main ? "제품명" : "추가 제품명"}
+                  {main && <span className="text-xs font-normal text-slate-500">옵션은 쉼표로 구분 · 사이즈를 비우면 메이트가 직접 입력</span>}
+                </span>
                   <input className={input} name={main ? "product_name" : undefined} value={product.name} maxLength={120} required
                     onChange={(event) => change(product.id, { name: event.target.value })} />
                 </ProductField>
@@ -243,7 +257,7 @@ export default function MateActivityProductsField({ current, nextNumber, round, 
                     onChange={(event) => change(product.id, { cost: event.target.value.replace(/\D/g, "").slice(0, 9) })} />
                 </ProductField>
               </div>
-              {main && <p className="text-xs text-slate-500">옵션은 쉼표로 구분 · 사이즈를 비우면 메이트가 직접 입력</p>}
+              </div>
             </div>
           );
         })}

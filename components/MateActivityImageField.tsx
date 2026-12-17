@@ -47,7 +47,7 @@ export default function MateActivityImageField({ round, activity, versions, tota
   const [error, setError] = useState("");
 
   if (activity === null) {
-    return <p className="text-xs text-slate-500">{label}은 회차를 등록한 뒤 추가할 수 있습니다.</p>;
+    return <p className="text-xs text-slate-500">제품 이미지 등록은 회차 등록 후 가능!</p>;
   }
 
   async function select(event: ChangeEvent<HTMLInputElement>) {

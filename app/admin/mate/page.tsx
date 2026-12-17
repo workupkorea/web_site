@@ -13,7 +13,7 @@ import MateFilterForm from "@/components/MateFilterForm";
 import MateFeedStyleIcon from "@/components/MateFeedStyleIcon";
 import { getAdminMember, SUPER_ADMIN_GRADE } from "@/lib/admin-auth";
 import MarketingTabs from "../analytics/_tabs/MarketingTabs";
-import { MATE_APPLICATION_GENDERS, MATE_COHORT_STAGES, MATE_GENDERS, MATE_REGION_PREFIXES, MATE_STATUSES, MATE_STYLES, formatMateDate, formatMatePhone, mateAddressRegion, mateCohortStage, mateRoundStatus, parseRound, seoulDate, MATE_SNS_LABEL, MATE_SNS_MAX, MATE_VIEW_COOKIE, type MateApplication, type MateApplicationFilters, type MateCohortStage, type MateRound } from "@/lib/mate";
+import { MATE_APPLICATION_GENDERS, MATE_COHORT_STAGES, MATE_GENDERS, MATE_REGION_PREFIXES, MATE_STATUSES, MATE_STYLES, formatMateDate, formatMatePhone, mateAddressRegion, mateCohortStage, mateRoundStatus, parseRound, seoulDate, MATE_SNS_MAX, MATE_VIEW_COOKIE, type MateApplication, type MateApplicationFilters, type MateCohortStage, type MateRound } from "@/lib/mate";
 import { listMateApplications, listMateRounds } from "@/lib/mate-server";
 import { saveMateRound, saveMateApplicationInfo, updateMateApplication } from "./actions";
 import { listMateActivities, listMateActivityCohorts, listMateActivityProgress, tallyMateRound, type MateRoundTally } from "@/lib/mate-activity-server";
@@ -160,7 +160,7 @@ function ApplicantEditForm({ application }: { application: MateApplication }) {
       <input type="hidden" name="id" value={application.id} />
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
         <label className={label}>이름<input className={field} name="name" defaultValue={application.name} maxLength={60} required /></label>
-        <label className={label}>{MATE_SNS_LABEL}<input className={field} name="sns_id" defaultValue={application.sns_id} maxLength={MATE_SNS_MAX} required /></label>
+        <label className={label}>SNS주소<input className={field} name="sns_id" defaultValue={application.sns_id} maxLength={MATE_SNS_MAX} required /></label>
         <label className={label}>연락처<input className={field} name="phone" type="tel" defaultValue={formatMatePhone(application.phone)} maxLength={20} required /></label>
         <label className={label}>성별
           <select className={field} name="gender" defaultValue={application.gender}>
@@ -441,7 +441,7 @@ export default async function AdminMatePage({ searchParams }: {
           {cohortSelector}
           <Link href={overviewHref(page, openedActivity === "new" ? null : "new")} scroll={false} prefetch={false}
             aria-expanded={openedActivity === "new"}
-            className={openedActivity === "new" ? secondaryButton : primaryButton}>{openedActivity === "new" ? "추가 닫기" : "활동 회차 추가"}</Link>
+            className={openedActivity === "new" ? secondaryButton : primaryButton}>활동 회차 추가</Link>
           <Link href={`/admin/mate/overview?round=${selected.round}`} className={secondaryButton}>회차 통합 통계</Link>
           <Link target="_blank" rel="noreferrer" href={`/admin/mate/results?round=${selected.round}`}
             className={contentButton} aria-label="콘텐츠 취합 (새 탭)">콘텐츠 취합<NewTabIcon /></Link>
