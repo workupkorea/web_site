@@ -10,6 +10,7 @@ import NoticeProductPicker from "./_components/NoticeProductPicker";
 import CoverAndDetailImagesField from "./_components/CoverAndDetailImagesField";
 import DescriptionField from "./_components/DescriptionField";
 import { isPastCloseNow } from "@/lib/hooks/useIsPastClose";
+import { useNoticeScheduleDefaults } from "@/lib/hooks/useNoticeScheduleDefaults";
 import { getShipName } from "@/data/store-ship-names";
 import { todayKST } from "@/lib/store-changes";
 import NoticeDateField from "./_components/NoticeDateField";
@@ -270,6 +271,10 @@ export default function NoticesPreviewPage() {
 
   const [reregDate, setReregDate] = useState("");
   const [reregTimes, setReregTimes] = useState({ openTime: "", closeTime: "" });
+  const scheduleDefaults = useNoticeScheduleDefaults();
+  useEffect(() => {
+    if (scheduleDefaults) setReregTimes((t) => (t.openTime || t.closeTime ? t : { ...scheduleDefaults }));
+  }, [scheduleDefaults]);
 
   const openReregister = (n: NoticeRow) => {
     setReregisterSource(n);
@@ -885,7 +890,7 @@ export default function NoticesPreviewPage() {
               {reregError && <div className="px-4 py-3 bg-red-50 border border-red-200 text-red-600 text-sm rounded-lg">{reregError}</div>}
 
               <NoticeDateField value={reregDate} onChange={setReregDate} />
-              <NoticeTimeFields openTime={reregTimes.openTime} closeTime={reregTimes.closeTime} onChange={setReregTimes} />
+              <NoticeTimeFields openTime={reregTimes.openTime} closeTime={reregTimes.closeTime} onChange={setReregTimes} defaults={scheduleDefaults} />
 
               {/* 뱃지 선택 */}
               <div>

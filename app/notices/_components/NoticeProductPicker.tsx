@@ -8,6 +8,7 @@ import NoticeDateField from "./NoticeDateField";
 import NoticeTimeFields from "./NoticeTimeFields";
 import CoverAndDetailImagesField from "./CoverAndDetailImagesField";
 import { noticeCoverAspect } from "@/lib/noticeImage";
+import { useNoticeScheduleDefaults } from "@/lib/hooks/useNoticeScheduleDefaults";
 
 // 지점 출고 패스에서 빠르게 등록한 "마감패스 전용" 상품 — products 테이블(사이트 카탈로그)과 무관하게
 // 공지(notices)에 이름/썸네일/설명을 직접 저장한다. 나중에 진짜 상품으로 옮기는 기능은 별도 작업.
@@ -31,6 +32,11 @@ export default function NoticeProductPicker({ onCreated }: { onCreated?: (id: st
   const [info, setInfo] = useState("");
   const [noticeDate, setNoticeDate] = useState("");
   const [times, setTimes] = useState({ openTime: "", closeTime: "" });
+  // 전체 공지 시간을 오픈·마감 시각 기본값으로 자동 입력(아직 손대지 않았을 때만).
+  const scheduleDefaults = useNoticeScheduleDefaults();
+  useEffect(() => {
+    if (scheduleDefaults) setTimes((t) => (t.openTime || t.closeTime ? t : { ...scheduleDefaults }));
+  }, [scheduleDefaults]);
   const showInfo = (text: string) => {
     setInfo(text);
     setTimeout(() => setInfo(""), 4000);
@@ -179,7 +185,7 @@ export default function NoticeProductPicker({ onCreated }: { onCreated?: (id: st
                   coverButtonPosition="below"
                 />
                 <div style={{ maxWidth: 260 }}>
-                  <NoticeTimeFields compact openTime={times.openTime} closeTime={times.closeTime} onChange={setTimes} />
+                  <NoticeTimeFields compact openTime={times.openTime} closeTime={times.closeTime} onChange={setTimes} defaults={scheduleDefaults} />
                 </div>
               </div>
               <div className="flex-1 sm:min-w-[200px] flex flex-col gap-4 min-h-0">

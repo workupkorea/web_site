@@ -1,12 +1,14 @@
 "use client";
 
-// 공지별 개별 오픈·마감 시각 입력 — 비워 두면 전체 시각(마감 관리에서 설정한 값)을 따른다.
+// 공지별 개별 오픈·마감 시각 입력.
+// defaults(전체 공지 시간)를 주면 등록 화면용 — 전체 시간이 자동 입력되고, 다르게 쓸 공지는 직접 수정하도록 안내한다.
 export default function NoticeTimeFields({
   openTime,
   closeTime,
   onChange,
   disabled,
   compact,
+  defaults,
 }: {
   openTime: string;
   closeTime: string;
@@ -14,7 +16,13 @@ export default function NoticeTimeFields({
   disabled?: boolean;
   // 작게 표시(썸네일 아래 등 좁은 영역용)
   compact?: boolean;
+  defaults?: { openTime: string; closeTime: string } | null;
 }) {
+  const reset = () => onChange(defaults ? { ...defaults } : { openTime: "", closeTime: "" });
+  const changed = !!defaults && (openTime !== defaults.openTime || closeTime !== defaults.closeTime);
+  const hint = defaults
+    ? `전체 공지 시간(오픈 ${defaults.openTime} · 마감 ${defaults.closeTime})이 자동 입력됩니다. 이 공지만 시간이 다르면 해당 시간을 직접 수정하세요.`
+    : null;
   if (compact) {
     const small =
       "h-8 w-full min-w-0 border border-gray-200 rounded-md px-1.5 text-xs bg-white focus:outline-none focus:border-[#303236] disabled:opacity-50";
@@ -43,11 +51,13 @@ export default function NoticeTimeFields({
           </label>
         </div>
         <div className="mt-1 flex items-center justify-between gap-2">
-          <p className="text-[11px] text-gray-400">* 비우면 전체 시간 사용</p>
-          {(openTime || closeTime) && !disabled ? (
+          <p className={`text-[11px] ${changed ? "text-amber-600 font-semibold" : "text-gray-400"}`}>
+            {hint ?? "* 비우면 전체 시간 사용"}
+          </p>
+          {(defaults ? changed : openTime || closeTime) && !disabled ? (
             <button
               type="button"
-              onClick={() => onChange({ openTime: "", closeTime: "" })}
+              onClick={reset}
               className="text-[11px] font-semibold text-gray-500 underline flex-shrink-0"
             >
               전체 시각 따르기
@@ -82,16 +92,16 @@ export default function NoticeTimeFields({
           className={input}
         />
       </label>
-      {(openTime || closeTime) && !disabled ? (
+      {(defaults ? changed : openTime || closeTime) && !disabled ? (
         <button
           type="button"
-          onClick={() => onChange({ openTime: "", closeTime: "" })}
+          onClick={reset}
           className="min-h-[44px] px-3 text-[13px] font-semibold text-gray-500 border border-gray-200 rounded-lg bg-white hover:bg-gray-50"
         >
           전체 시각 따르기
         </button>
       ) : (
-        <span className="text-[12px] font-normal text-gray-400">비우면 전체 시각 적용</span>
+        <span className="text-[12px] font-normal text-gray-400">{hint ?? "비우면 전체 시각 적용"}</span>
       )}
     </div>
   );
