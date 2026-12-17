@@ -3,7 +3,8 @@ import sharp from "sharp";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { isAdmin } from "@/lib/admin-auth";
-import { parseRound, readMateField, type MateActionState } from "@/lib/mate";
+import { MATE_STYLES, parseRound, readMateField, type MateActionState } from "@/lib/mate";
+import { listMateApplications } from "@/lib/mate-server";
 import { mateInstagramResultUrl, mateSizeLabels, validMateProductUrl, type MateAdminActivityProduct, type MateInventoryProduct } from "@/lib/mate-activities";
 import { createAdminClient } from "@/lib/supabase-server";
 import { addMateActivityImage, removeMateActivityImage, setMateActivityClosed, storeMateActivity, setMateAssignments, onlyLinkIssued, extendMateAssignments, adminSetMateResponse, adminSetMateResult } from "@/lib/mate-activity-server";
@@ -79,6 +80,19 @@ async function saveActivity(form: FormData, inline: boolean): Promise<MateAction
   const pickCount = Number.isInteger(pickRaw) && additional && pickRaw > 0 && pickRaw <= additional.length ? pickRaw : 0;
   if (source.length > 100 || cost === undefined || !additional) return { error: "제품의 옵션과 원가를 확인해 주세요." };
   const create = form.get("mode") === "create";
+  const targetIds: string[] = [];
+  if (create) {
+    const styles = form.getAll("target_feed_styles");
+    if (!styles.length || styles.some((style) => typeof style !== "string" || !Object.hasOwn(MATE_STYLES, style))) {
+      return { error: "대상 피드 스타일을 하나 이상 선택해 주세요." };
+    }
+    for (let offset = 0; ; offset += 500) {
+      const roster = await listMateApplications(round, "selected", offset, 500);
+      if (roster.error || !roster.data) return { error: "선정 메이트를 불러오지 못했습니다. 다시 시도해 주세요." };
+      targetIds.push(...roster.data.filter((person) => person.feed_styles.some((style) => styles.includes(style))).map((person) => person.id));
+      if (roster.data.length < 500) break;
+    }
+  }
   const published = form.get("published") === "yes";
   const deadlineText = readMateField(form, "response_deadline");
   const resultDeadlineText = readMateField(form, "result_deadline");
@@ -94,6 +108,13 @@ async function saveActivity(form: FormData, inline: boolean): Promise<MateAction
   });
   if (result === "duplicate") return { error: "이 기수에 이미 같은 활동 회차가 있습니다." };
   if (result !== "saved") return { error: "활동 회차를 저장하지 못했습니다." };
+  if (create && targetIds.length) {
+    const assigned = await setMateAssignments(round, activity, [...new Set(targetIds)], ["main", ...additional.map((product) => product.id)]);
+    if (!assigned) {
+      revalidatePath("/admin/mate");
+      return { error: "회차는 등록했지만 대상 인원 자동 등록에 실패했습니다. 등록된 회차에서 인원을 추가해 주세요." };
+    }
+  }
   if (!create) await extendMateAssignments(round, activity);
   revalidatePath("/admin/mate");
   revalidatePath("/admin/mate/activities");

@@ -2,6 +2,7 @@
 
 import { createPortal } from "react-dom";
 import Link from "next/link";
+import { MATE_STYLES } from "@/lib/mate";
 import { useMateSettingsSlot } from "./MateSettingsToggle";
 import { useEffect, useId, useRef, useState, useTransition, type ReactNode } from "react";
 import { saveInlineMateActivity, saveMateActivity, searchMateInventory } from "@/app/admin/mate/activities/actions";
@@ -100,6 +101,7 @@ export default function MateActivityProductsField({ current, nextNumber, round, 
   const totalImages = current ? mateActivityImageVersions(current).length : 0;
   const [showCommonImages, setShowCommonImages] = useState(Boolean(current && mateActivityImagesOf(current, null).length));
   const [published, setPublished] = useState(Boolean(current?.published));
+  const [targetStyles, setTargetStyles] = useState<string[]>(Object.keys(MATE_STYLES));
   const infoId = useId();
   const infoRef = useRef<HTMLTextAreaElement>(null);
   const formId = useId();
@@ -133,8 +135,7 @@ export default function MateActivityProductsField({ current, nextNumber, round, 
       {(controls) => <>
         <input type="hidden" name="round" value={round} />
         <input type="hidden" name="mode" value={current ? "edit" : "create"} />
-        {current ? <input type="hidden" name="activity_no" value={current.activity_no} />
-          : <input type="hidden" name="activity_no" value={nextNumber} />}
+        {current && <input type="hidden" name="activity_no" value={current.activity_no} />}
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <div className={current && slot ? "hidden" : "flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-md border border-slate-200 bg-white px-3 py-2"}>
           {current ? <span /> : <div className="flex items-center gap-2">
@@ -144,7 +145,12 @@ export default function MateActivityProductsField({ current, nextNumber, round, 
                 <path d="m5 12 5-5 5 5" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
             </Link>}
-            <h2 className="text-lg font-black tracking-tight">{nextNumber}회차 등록</h2>
+            <label className="inline-flex items-center gap-1.5 text-base font-black tracking-tight">
+              <input type="number" name="activity_no" aria-label="등록할 활동 회차 번호" min={1} max={999} step={1}
+                defaultValue={nextNumber} required
+                className="h-8 w-16 rounded-md border border-slate-300 bg-white px-2 text-center text-sm font-bold" />
+              회차 등록
+            </label>
           </div>}
           {slot ? createPortal(controls, slot) : controls}
         </div>
@@ -197,6 +203,19 @@ export default function MateActivityProductsField({ current, nextNumber, round, 
           </label>}
         </div>
         </div>
+        {!current && <fieldset className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm">
+          <legend className="sr-only">회차 대상 피드 스타일</legend>
+          <span className="font-bold">대상 피드 스타일</span>
+          <label className="inline-flex items-center gap-1.5">
+            <input type="checkbox" checked={targetStyles.length === Object.keys(MATE_STYLES).length}
+              onChange={(event) => setTargetStyles(event.target.checked ? Object.keys(MATE_STYLES) : [])} />전체
+          </label>
+          {Object.entries(MATE_STYLES).map(([key, label]) => <label key={key} className="inline-flex items-center gap-1.5">
+            <input type="checkbox" name="target_feed_styles" value={key} checked={targetStyles.includes(key)}
+              onChange={(event) => setTargetStyles((previous) => event.target.checked ? [...previous, key] : previous.filter((style) => style !== key))} />{label}
+          </label>)}
+          <span className="text-xs text-slate-500">선택한 스타일의 선정 메이트를 회차에 자동 등록합니다. 복수 선택 가능</span>
+        </fieldset>}
         <input name="additional_products" type="hidden" value={JSON.stringify(products.slice(1).map(({ id, name, sizes, colors, cost, code }) => ({
           id, name, sizes, colors, url: "", cost, code,
         })))} />
