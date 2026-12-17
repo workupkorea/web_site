@@ -13,6 +13,7 @@ export default function MarketingTabs({ active, superAdmin }: { active: (typeof 
   const visibleTabs = superAdmin ? tabs : tabs.filter(({ key }) => key === "mate");
   return (
     <AdminSectionNav
+      favorites
       label="마케팅/분석"
       className={ADMIN_SECTION_NAV_IN_CONTENT}
       links={visibleTabs.map(({ key, label, href }) => ({ label, href, active: key === active }))}

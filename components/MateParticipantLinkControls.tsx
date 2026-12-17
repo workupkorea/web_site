@@ -13,6 +13,16 @@ export default function MateParticipantLinkControls({ round, id, version, issued
   const [status, setStatus] = useState("");
   const [pending, startTransition] = useTransition();
 
+  async function copy() {
+    if (!path) return;
+    try {
+      await navigator.clipboard.writeText(new URL(path, window.location.origin).href);
+      setStatus("링크를 복사했습니다.");
+    } catch {
+      setStatus("링크 복사에 실패했습니다. 다시 시도해 주세요.");
+    }
+  }
+
   function issue() {
     if (issuedAt && !window.confirm("재발급하면 기존 링크가 만료됩니다. 새 링크를 발급하시겠습니까?")) return;
     startTransition(async () => {
@@ -34,6 +44,7 @@ export default function MateParticipantLinkControls({ round, id, version, issued
             {pending ? "처리 중…" : issuedAt ? "링크 재발급" : "링크 발급"}
           </button>}
         {!expired && path && !detail && <a href={path} target="_blank" rel="noreferrer" className={button}>이동</a>}
+        {!expired && path && <button type="button" onClick={copy} className={button}>복사</button>}
       </div>
       {status && <span role="status" className="break-all text-xs">{status}</span>}
     </div>

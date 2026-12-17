@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import MateApplicantsTable from "@/components/MateApplicantsTable";
 import { redirect } from "next/navigation";
-import { cookies } from "next/headers";
 import MateViewMemory from "@/components/MateViewMemory";
 import { MateRoundPickProvider } from "@/components/MateRoundPick";
 import MateActionForm from "@/components/MateActionForm";
@@ -13,7 +12,7 @@ import MateFilterForm from "@/components/MateFilterForm";
 import MateFeedStyleIcon from "@/components/MateFeedStyleIcon";
 import { getAdminMember, SUPER_ADMIN_GRADE } from "@/lib/admin-auth";
 import MarketingTabs from "../analytics/_tabs/MarketingTabs";
-import { MATE_APPLICATION_GENDERS, MATE_COHORT_STAGES, MATE_GENDERS, MATE_REGION_PREFIXES, MATE_STATUSES, MATE_STYLES, formatMateDate, formatMatePhone, mateAddressRegion, mateCohortStage, mateRoundStatus, parseRound, seoulDate, MATE_SNS_MAX, MATE_VIEW_COOKIE, type MateApplication, type MateApplicationFilters, type MateCohortStage, type MateRound } from "@/lib/mate";
+import { MATE_APPLICATION_GENDERS, MATE_COHORT_STAGES, MATE_GENDERS, MATE_REGION_PREFIXES, MATE_STATUSES, MATE_STYLES, formatMateDate, formatMatePhone, mateAddressRegion, mateCohortStage, mateRoundStatus, parseRound, seoulDate, MATE_SNS_MAX, type MateApplication, type MateApplicationFilters, type MateCohortStage, type MateRound } from "@/lib/mate";
 import { listMateApplications, listMateRounds } from "@/lib/mate-server";
 import { saveMateRound, saveMateApplicationInfo, updateMateApplication } from "./actions";
 import { listMateActivities, listMateActivityCohorts, listMateActivityProgress, tallyMateRound, type MateRoundTally } from "@/lib/mate-activity-server";
@@ -190,11 +189,6 @@ export default async function AdminMatePage({ searchParams }: {
   const admin = await getAdminMember();
   if (!admin) redirect("/member/login?from=admin");
   const search = await searchParams;
-  // 탭 정보 없이 들어오면(메뉴·뒤로가기 링크) 마지막으로 보던 화면을 연다.
-  if (!search.stage && !search.activity && !search.create) {
-    const saved = new URLSearchParams((await cookies()).get(MATE_VIEW_COOKIE)?.value);
-    if (saved.has("stage") && (!search.round || saved.get("round") === search.round)) redirect(`/admin/mate?${saved}`);
-  }
   const [{ data, error }, activityCohorts] = await Promise.all([listMateRounds(null, false), listMateActivityCohorts()]);
   const rounds = data ?? [];
   const requested = parseRound(search.round);
@@ -209,16 +203,13 @@ export default async function AdminMatePage({ searchParams }: {
     if (auto === "ended" || tab === "ended") return auto === tab;
     return tab === "recruitment" || auto === "operations" || roundsWithMates.has(round.round);
   };
-  // 마감만 되고 활동 회차가 없는 기수는 선정 작업 중이므로 "모집 중"을 먼저 연다.
-  const defaultStage = (round: MateRound) => {
-    const auto = stageFor(round);
-    return auto === "operations" && !activityCohorts.data.has(round.round) ? "recruitment" : auto;
-  };
+  const defaultStage = stageFor;
   const explicitStage = typeof search.stage === "string" && Object.hasOwn(MATE_COHORT_STAGES, search.stage)
     ? search.stage as MateCohortStage : search.activity ? "operations" : null;
+  const currentRound = rounds.find((round) => stageFor(round) !== "ended") ?? rounds[0];
   const stage = requestedRound
     ? explicitStage && inStage(requestedRound, explicitStage) ? explicitStage : defaultStage(requestedRound)
-    : explicitStage ?? (rounds[0] ? defaultStage(rounds[0]) : "recruitment");
+    : explicitStage ?? (currentRound ? defaultStage(currentRound) : "recruitment");
   const visibleRounds = rounds.filter((round) => inStage(round, stage));
   const selected = requestedRound ?? visibleRounds[0];
   const creating = search.create === "1" || (!rounds.length && !explicitStage);

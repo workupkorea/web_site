@@ -668,6 +668,16 @@ export function isLeafActive(item: NavLeaf, pathname: string, searchParamsStr: s
 
 /** href(쿼리 포함)로 메뉴 항목을 찾는다. 정확 매칭 우선, 없으면 쿼리 없는 경로 매칭. */
 export function getNavLeafByHref(href: string): NavLeaf | null {
+  const marketingLabels: Record<string, string> = {
+    "/admin/analytics?tab=giveaway": "댓글추첨기",
+    "/admin/analytics?tab=nav": "메뉴분석",
+    "/admin/analytics?tab=pixels": "픽셀/광고",
+    "/admin/mate": "메이트 관리",
+  };
+  if (marketingLabels[href]) {
+    const parent = navGroups.find((group) => group.label === "마케팅/분석")?.items[0];
+    if (parent) return { label: marketingLabels[href], href, icon: parent.icon };
+  }
   for (const group of navGroups) {
     for (const item of group.items) {
       if (isDropdown(item)) {
