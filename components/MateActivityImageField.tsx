@@ -42,6 +42,8 @@ export default function MateActivityImageField({ round, activity, versions, tota
   label?: string;
 }) {
   const input = useRef<HTMLInputElement>(null);
+  const preview = useRef<HTMLDialogElement>(null);
+  const [previewImage, setPreviewImage] = useState<{ src: string; alt: string } | null>(null);
   const router = useRouter();
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
@@ -93,14 +95,29 @@ export default function MateActivityImageField({ round, activity, versions, tota
         </button>
         {versions.length > 0 && <ul className="flex flex-wrap items-center gap-2">
         {versions.map((version, index) => <li key={version} className="flex items-center gap-1 rounded-md border border-slate-200 bg-white p-1">
-          {/* eslint-disable-next-line @next/next/no-img-element -- 관리자 전용 보호 이미지 */}
-          <img src={mateActivityImageHref(round, activity, version)} alt={`제품 사진 ${index + 1}`} className="size-10 rounded bg-slate-50 object-cover" />
+          <button type="button" aria-label={`제품 사진 ${index + 1} 확대 보기`} className="cursor-zoom-in rounded focus-visible:outline-2 focus-visible:outline-blue-800"
+            onClick={() => {
+              setPreviewImage({ src: mateActivityImageHref(round, activity, version), alt: `제품 사진 ${index + 1}` });
+              preview.current?.showModal();
+            }}>
+            {/* eslint-disable-next-line @next/next/no-img-element -- 관리자 전용 보호 이미지 */}
+            <img src={mateActivityImageHref(round, activity, version)} alt={`제품 사진 ${index + 1}`} className="size-10 rounded bg-slate-50 object-cover" />
+          </button>
           <button type="button" disabled={Boolean(busy)} aria-label="이미지 삭제" className={button + " !min-h-8 !px-2 text-xs"} onClick={() => void remove(version)}>삭제</button>
         </li>)}
         </ul>}
         {busy && <span role="status" className="text-sm">{busy}</span>}
       </div>
       {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+      <dialog ref={preview} aria-label="제품 이미지 확대 보기"
+        className="m-auto max-h-[95dvh] w-[min(64rem,calc(100vw-2rem))] rounded-lg bg-white p-3 shadow-xl backdrop:bg-black/70"
+        onClick={(event) => { if (event.target === event.currentTarget) preview.current?.close(); }}>
+        <div className="mb-2 flex justify-end">
+          <button type="button" onClick={() => preview.current?.close()} className={button}>닫기</button>
+        </div>
+        {/* eslint-disable-next-line @next/next/no-img-element -- 관리자 전용 보호 이미지 확대 */}
+        {previewImage && <img src={previewImage.src} alt={previewImage.alt} className="max-h-[80dvh] w-full object-contain" />}
+      </dialog>
     </div>
   );
 }

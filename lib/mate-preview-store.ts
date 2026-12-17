@@ -8,6 +8,7 @@ import type { MateComment, MateRating } from "./mate-ratings";
 const file = join(process.cwd(), "generated", "mate-preview.json");
 
 type Preview = {
+  shortLinks?: { code: string; application_id: string; link_version: number }[];
   rounds: MateRound[];
   applications: MateApplication[];
   activities: (MateActivity & { product_image_webp?: string | null; product_images_webp?: Record<string, string> })[];

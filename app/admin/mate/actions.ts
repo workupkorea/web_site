@@ -1,4 +1,12 @@
 "use server";
+import { createMateShortLink } from "@/lib/mate-short-links";
+
+export async function copyMateParticipantShortLink(round: number, id: string, version: number) {
+  if (!(await isAdmin())) return { error: "관리자 로그인이 필요합니다." };
+  if (!parseRound(String(round)) || !/^[0-9a-f-]{36}$/.test(id) || !Number.isInteger(version) || version < 0 || version >= 999999999) return { error: "링크 정보를 확인해 주세요." };
+  const path = await createMateShortLink(round, id, version);
+  return path ? { path } : { error: "짧은 링크를 만들지 못했습니다. 발급 상태를 확인해 주세요." };
+}
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";

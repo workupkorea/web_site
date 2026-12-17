@@ -123,14 +123,14 @@ export default function MateActivityProductsField({ current, nextNumber, round, 
         <label className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 whitespace-nowrap text-sm font-bold text-slate-700" title="제품을 지정한 메이트에게만 보입니다.">
           <input type="checkbox" name="published" value="yes" form={formId} checked={published} onChange={(event) => setPublished(event.target.checked)} className="size-4 accent-emerald-600" />공개
         </label>
-        {published && <label className="inline-flex min-h-9 items-center gap-1.5 whitespace-nowrap text-sm font-bold text-emerald-800">응답
+        <label className="inline-flex min-h-9 items-center gap-1.5 whitespace-nowrap text-sm font-bold text-emerald-800">접수마감
           <input type="date" name="response_deadline" form={formId} defaultValue={current?.response_deadline ?? ""} min={new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" })}
             className="min-h-9 rounded-md border border-emerald-300 bg-emerald-50 px-2 text-sm font-bold text-emerald-900" title="이 날짜까지 응답을 받습니다. 비우면 기한이 없습니다." />
-        </label>}
-        {published && <label className="inline-flex min-h-9 items-center gap-1.5 whitespace-nowrap text-sm font-bold text-emerald-800">결과물
+        </label>
+        <label className="inline-flex min-h-9 items-center gap-1.5 whitespace-nowrap text-sm font-bold text-emerald-800">결과마감
           <input type="date" name="result_deadline" form={formId} defaultValue={current?.result_deadline ?? ""} min={new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" })}
             className="min-h-9 rounded-md border border-emerald-300 bg-emerald-50 px-2 text-sm font-bold text-emerald-900" title="이 날짜까지 결과물 링크를 받습니다. 비우면 기한이 없습니다." />
-        </label>}
+        </label>
       </>}>
       {(controls) => <>
         <input type="hidden" name="round" value={round} />

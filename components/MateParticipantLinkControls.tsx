@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { issueMateParticipantLink } from "@/app/admin/mate/actions";
+import { issueMateParticipantLink, copyMateParticipantShortLink } from "@/app/admin/mate/actions";
 
 const button = "inline-flex min-h-9 items-center rounded-md border border-slate-300 px-3 text-sm font-bold disabled:opacity-50";
 
@@ -16,7 +16,9 @@ export default function MateParticipantLinkControls({ round, id, version, issued
   async function copy() {
     if (!path) return;
     try {
-      await navigator.clipboard.writeText(new URL(path, window.location.origin).href);
+      const result = await copyMateParticipantShortLink(round, id, version);
+      if (result.error || !result.path) { setStatus(result.error ?? "링크 생성에 실패했습니다."); return; }
+      await navigator.clipboard.writeText(new URL(result.path, window.location.origin).href);
       setStatus("링크를 복사했습니다.");
     } catch {
       setStatus("링크 복사에 실패했습니다. 다시 시도해 주세요.");
