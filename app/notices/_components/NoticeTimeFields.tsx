@@ -21,7 +21,7 @@ export default function NoticeTimeFields({
   const reset = () => onChange(defaults ? { ...defaults } : { openTime: "", closeTime: "" });
   const changed = !!defaults && (openTime !== defaults.openTime || closeTime !== defaults.closeTime);
   const hint = defaults
-    ? `전체 공지 시간(오픈 ${defaults.openTime} · 마감 ${defaults.closeTime})이 자동 입력됩니다. 이 공지만 시간이 다르면 해당 시간을 직접 수정하세요.`
+    ? `전체 시간(${defaults.openTime}~${defaults.closeTime}) 자동 입력 · 다르면 직접 수정하세요`
     : null;
   if (compact) {
     const small =
@@ -51,7 +51,7 @@ export default function NoticeTimeFields({
           </label>
         </div>
         <div className="mt-1 flex items-center justify-between gap-2">
-          <p className={`text-[11px] ${changed ? "text-amber-600 font-semibold" : "text-gray-400"}`}>
+          <p className={`text-[11px] ${defaults ? "text-red-600 font-semibold" : "text-gray-400"}`}>
             {hint ?? "* 비우면 전체 시간 사용"}
           </p>
           {(defaults ? changed : openTime || closeTime) && !disabled ? (
@@ -101,7 +101,7 @@ export default function NoticeTimeFields({
           전체 시각 따르기
         </button>
       ) : (
-        <span className="text-[12px] font-normal text-gray-400">{hint ?? "비우면 전체 시각 적용"}</span>
+        <span className={`text-[12px] ${hint ? "text-red-600 font-semibold" : "font-normal text-gray-400"}`}>{hint ?? "비우면 전체 시각 적용"}</span>
       )}
     </div>
   );

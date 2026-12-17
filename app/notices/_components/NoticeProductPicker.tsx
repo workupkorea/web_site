@@ -207,7 +207,7 @@ export default function NoticeProductPicker({ onCreated }: { onCreated?: (id: st
           </div>
         </div>
 
-        <div className="flex-1 min-w-0 flex flex-col">
+        <div className="min-w-0 flex flex-col lg:flex-none lg:w-[340px]">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-3 flex-shrink-0">
             <h2 className="text-lg font-bold text-gray-800">공지 상품에서 선택</h2>
             <div className="flex flex-wrap items-center gap-x-5 gap-y-1">

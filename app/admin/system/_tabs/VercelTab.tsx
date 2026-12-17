@@ -414,6 +414,20 @@ export default function VercelTab() {
         </div>
       </div>
 
+      {data && <div className="grid gap-3 md:grid-cols-2">
+        {([
+          { label: "최근 배포 커밋", deployment: latest },
+          { label: "현재 운영 배포 커밋", deployment: latestProd },
+        ]).map(({ label, deployment }) => <section key={label} className="min-w-0 rounded-xl border border-gray-200 bg-white p-4">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-xs font-semibold text-gray-500">{label}</h2>
+            {deployment && <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${STATE_STYLE[deployment.state] ?? "bg-gray-100 text-gray-500"}`}>{STATE_LABEL[deployment.state] ?? deployment.state}</span>}
+          </div>
+          <p className="whitespace-pre-wrap break-words text-sm font-bold text-gray-900">{deployment?.meta?.githubCommitMessage || "커밋 정보 없음"}</p>
+          {deployment?.meta?.githubCommitSha && <p className="mt-2 font-mono text-xs text-gray-500">{deployment.meta.githubCommitSha.slice(0, 8)} · {deployment.meta.githubCommitRef ?? "—"}</p>}
+        </section>)}
+      </div>}
+
       {/* Git Push 패널 */}
       <GitPushPanel />
 
@@ -554,6 +568,7 @@ export default function VercelTab() {
                       </td>
                       <td className="px-4 py-3 text-gray-700 max-w-[320px]">
                         <CommitMessage msg={d.meta?.githubCommitMessage} />
+                        {d.meta?.githubCommitSha && <p className="mt-1 font-mono text-[10px] text-gray-400">{d.meta.githubCommitSha.slice(0, 8)}</p>}
                       </td>
                       <td className="px-4 py-3 text-gray-500 whitespace-nowrap">{fmtTime(d.createdAt)}</td>
                       <td className="px-4 py-3 text-gray-500 whitespace-nowrap">
