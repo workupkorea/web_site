@@ -66,7 +66,7 @@ function ActivityCard({ round, activity, profile, save }: { round: number; activ
     </div> : null;
   };
 
-  const optionFields = (product: { id: string; name: string; size_options: string[]; color_options: string[] }, inline: boolean) => {
+  const optionFields = (product: { id: string; name: string; size_options: string[]; color_options: string[]; product_url?: string | null }, inline: boolean) => {
     const current = extra[product.id] ?? { size: "", color: "" };
     function select(patch: Partial<typeof current>) {
       setExtra((previous) => ({ ...previous, [product.id]: { ...(previous[product.id] ?? current), ...patch } }));
@@ -74,6 +74,8 @@ function ActivityCard({ round, activity, profile, save }: { round: number; activ
     return (
       <fieldset key={product.id} aria-label={product.name} className={inline ? `grid min-w-0 gap-3 pb-3 ${product.color_options.length ? "grid-cols-2" : ""}` : `${card} ${product.color_options.length ? "grid-cols-2" : ""}`}>
         {!inline && <p className={cardTitle}>{product.name}</p>}
+        {!inline && product.product_url && <a href={product.product_url} target="_blank" rel="noreferrer" className="col-span-full text-sm font-bold underline">제품 정보 열기</a>}
+        {!inline && mateActivityImagesOf(activity, product.id).length > 0 && <div className="col-span-full">{productImages(product.id, product.name, false)}</div>}
         <label className="grid gap-1 text-sm font-bold"><span className="sr-only">사이즈</span>
           {product.size_options.length ? <select aria-label={product.name + " 사이즈"} className={field}
             value={product.size_options.includes(current.size) ? current.size : ""} onChange={(event) => select({ size: event.target.value })} required>
@@ -157,6 +159,7 @@ function ActivityCard({ round, activity, profile, save }: { round: number; activ
           </fieldset>
           {choice === "yes" && !pick && <div className={`${card} ${colors.length ? "grid-cols-2" : ""}`}>
             {products.length > 0 && <p className={cardTitle}>{activity.product_name}</p>}
+            {mateActivityImagesOf(activity, MATE_MAIN_PRODUCT).length > 0 && <div className="col-span-full">{productImages(MATE_MAIN_PRODUCT, activity.product_name, false)}</div>}
             <label className="grid gap-1 text-sm font-bold"><span className="sr-only">사이즈</span>
               {sizes.length ? <select className={field} value={sizes.includes(size) ? size : ""} onChange={(event) => setSize(event.target.value)} required>
                 <option value="">사이즈 선택</option>
@@ -200,24 +203,13 @@ function ActivityCard({ round, activity, profile, save }: { round: number; activ
             <button className={button + " min-h-14 w-full bg-[#ed6d0f] text-base hover:bg-[#221f1b]"} disabled={pending || expired}>{expired ? "응답 마감" : "응답 제출"}</button>
           </div>
         </div>
-        {(mateActivityImagesOf(activity, null).length > 0 || activity.product_info || activity.product_url || (!pick && (products.length > 0 || mateActivityImagesOf(activity, MATE_MAIN_PRODUCT).length > 0))) &&
+        {(mateActivityImagesOf(activity, null).length > 0 || activity.product_info || activity.product_url) &&
         <div className="space-y-3 border border-[#e4e0d6] bg-[#faf8f3] p-4">
           <p className="text-[11px] font-black tracking-[0.18em] text-[#8a7f6e]">제품 안내</p>
           {mateActivityImagesOf(activity, null).map((version) => <MateActivityImage key={version}
             url={mateActivityImageHref(round, activity.activity_no, version)} alt={activity.product_name} />)}
           {activity.product_info && <MateInfoText text={activity.product_info} className="text-sm leading-relaxed text-[#5e554a]" />}
           {activity.product_url && <a href={activity.product_url} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center text-sm font-bold underline underline-offset-4">제품 정보 열기</a>}
-          {!pick && <>
-            {productImages(MATE_MAIN_PRODUCT, activity.product_name, products.length > 0)}
-            {products.length > 0 && <ul aria-label="추가 제공 제품" className="list-none space-y-3 text-sm">
-              {products.map((product) => <li key={product.id}>
-                <p>{product.product_url
-                  ? <a href={product.product_url} target="_blank" rel="noreferrer" className="font-bold underline">{product.name}</a>
-                  : <strong>{product.name}</strong>}</p>
-                {productImages(product.id, product.name, false)}
-              </li>)}
-            </ul>}
-          </>}
         </div>}
       </form>}
       {activity.response?.choice === "yes" && <MateActivityResult activity={activity} save={save} />}

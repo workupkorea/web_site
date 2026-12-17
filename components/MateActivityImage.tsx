@@ -30,6 +30,17 @@ export default function MateActivityImage({ url, alt }: { url: string; alt: stri
   }, [url]);
 
   if (image?.source !== url) return null;
-  // eslint-disable-next-line @next/next/no-img-element -- The protected image is fetched as a browser blob.
-  return <img src={image.blob} alt={alt} className="mt-3 max-h-[28rem] w-full rounded-lg bg-stone-50 object-contain" />;
+  return <div className="mt-3 space-y-1">
+    <div className="flex justify-end">
+      <a href={image.blob} target="_blank" rel="noopener noreferrer" aria-label={`${alt} 새창으로 크게보기`}
+        className="inline-flex min-h-9 items-center gap-1 text-xs font-semibold text-[#645b51] underline underline-offset-2">
+        크게보기
+        <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" className="size-3.5">
+          <path d="M11 3h6v6M17 3l-8 8M8 3H3v14h14v-5" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </a>
+    </div>
+    {/* eslint-disable-next-line @next/next/no-img-element -- The protected image is fetched as a browser blob. */}
+    <img src={image.blob} alt={alt} className="max-h-[28rem] w-full rounded-lg bg-stone-50 object-contain" />
+  </div>;
 }
