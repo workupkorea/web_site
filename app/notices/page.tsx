@@ -9,7 +9,7 @@ import TempNoticeEditModal from "./_components/TempNoticeEditModal";
 import NoticeProductPicker from "./_components/NoticeProductPicker";
 import CoverAndDetailImagesField from "./_components/CoverAndDetailImagesField";
 import DescriptionField from "./_components/DescriptionField";
-import { useIsPastClose } from "@/lib/hooks/useIsPastClose";
+import { isPastCloseNow } from "@/lib/hooks/useIsPastClose";
 import { getShipName } from "@/data/store-ship-names";
 import { todayKST } from "@/lib/store-changes";
 import NoticeDateField from "./_components/NoticeDateField";
@@ -200,7 +200,6 @@ export default function NoticesPreviewPage() {
   // 마감 관리에서 설정한 마감 시각 — 자동 마감 크론(하루 1회)이 아직 안 돌았어도
   // 브라우저 시계 기준으로 마감 시각이 지났으면 화면에서 즉시 "마감"임을 알려준다.
   const [closeTime, setCloseTime] = useState(DEFAULT_CLOSE_TIME);
-  const isPastClose = useIsPastClose(closeTime);
 
   useEffect(() => {
     loadNotices();
@@ -624,7 +623,7 @@ export default function NoticesPreviewPage() {
                                         패스율 {Math.round(((n.pass_count ?? 0) / n.store_total) * 100)}%
                                       </span>
                                     ) : null}
-                                    {n.status === "진행중" && isPastClose && (
+                                    {n.status === "진행중" && isPastCloseNow(n.close_time || closeTime) && (
                                       <span className="text-[11px] font-semibold text-amber-600 whitespace-nowrap">마감 시각 경과</span>
                                     )}
                                   </div>
@@ -663,7 +662,7 @@ export default function NoticesPreviewPage() {
                                   closedAt={n.closed_at}
                                   openTime={n.open_time ?? null}
                                   closeTime={n.close_time ?? null}
-                                  pastCloseHint={isPastClose}
+                                  pastCloseHint={isPastCloseNow(n.close_time || closeTime)}
                                   onChanged={(status, data) =>
                                     setNotices((prev) => prev.map((x) => (x.id === n.id ? { ...x, status, ...data } : x)))
                                   }
@@ -766,7 +765,7 @@ export default function NoticesPreviewPage() {
                                     패스율 {Math.round(((n.pass_count ?? 0) / n.store_total) * 100)}%
                                   </span>
                                 ) : null}
-                                {n.status === "진행중" && isPastClose && (
+                                {n.status === "진행중" && isPastCloseNow(n.close_time || closeTime) && (
                                   <span className="text-[11px] font-semibold text-amber-600 whitespace-nowrap" title="마감 시각이 지났습니다. 자동 마감 처리를 기다리는 중입니다.">
                                     마감 시각 경과
                                   </span>
@@ -825,7 +824,7 @@ export default function NoticesPreviewPage() {
                           closedAt={selectedNotice.closed_at}
                           openTime={selectedNotice.open_time ?? null}
                           closeTime={selectedNotice.close_time ?? null}
-                          pastCloseHint={isPastClose}
+                          pastCloseHint={isPastCloseNow(selectedNotice.close_time || closeTime)}
                           onChanged={(status, data) =>
                             setNotices((prev) => prev.map((n) => (n.id === selectedNotice.id ? { ...n, status, ...data } : n)))
                           }

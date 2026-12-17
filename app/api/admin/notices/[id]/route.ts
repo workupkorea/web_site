@@ -4,7 +4,7 @@ import { isAdmin } from "@/lib/admin-auth";
 import { logAudit } from "@/lib/audit-server";
 import { sendPushToAllStores } from "@/lib/push";
 import { todayKST } from "@/lib/store-changes";
-import { normalizeNoticeTime, syncScheduledNotices } from "@/lib/notices";
+import { getNoticeSchedule, normalizeNoticeTime, syncScheduledNotices } from "@/lib/notices";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -76,6 +76,11 @@ export async function PATCH(req: Request, { params }: Params) {
       if (existing?.status === "대기") {
         patch.notice_date = todayKST();
       }
+    }
+    // 진행중으로 열 때 개별 마감 시각이 없으면 전체 마감 시각을 채워 저장한다(항상 공지가 자기 마감 시각을 갖도록).
+    if (status === "진행중" && body.close_time === undefined) {
+      const { data: cur } = await sb.from("notices").select("close_time").eq("id", id).maybeSingle();
+      if (!cur?.close_time) patch.close_time = (await getNoticeSchedule()).closeTime;
     }
     if (status === "마감") patch.closed_at = new Date().toISOString();
     // 대기로 되돌릴 때는 지점 응답(출고/패스) 초기화 — 재오픈 시 처음부터 다시 받는다.
