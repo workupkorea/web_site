@@ -10,11 +10,12 @@ const file = join(process.cwd(), "generated", "mate-preview.json");
 type Preview = {
   rounds: MateRound[];
   applications: MateApplication[];
-  activities: (MateActivity & { product_image_webp?: string | null })[];
+  activities: (MateActivity & { product_image_webp?: string | null; product_images_webp?: Record<string, string> })[];
   responses: MateResponse[];
   assignments?: (MateAssignment & { round: number })[];
   ratings?: (MateRating & { round: number })[];
   comments?: (MateComment & { round: number })[];
+  responseEdits?: { round: number; activity_no: number; actor_name: string; summary: string; created_at: string; target_id: string }[];
   activityAnalyses?: (MateActivityProgress & { round: number })[];
 };
 

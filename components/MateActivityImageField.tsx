@@ -1,9 +1,13 @@
 "use client";
 
 import { useRef, useState, type ChangeEvent } from "react";
+import { useRouter } from "next/navigation";
+import { deleteMateActivityImage, uploadMateActivityImage } from "@/app/admin/mate/activities/actions";
+import { MATE_IMAGE_MAX, mateActivityImageHref } from "@/lib/mate-activities";
 
 const maxBytes = 640 * 1024;
 const acceptedTypes = ["image/jpeg", "image/png", "image/webp"];
+const button = "inline-flex min-h-9 shrink-0 items-center rounded-md border border-slate-300 bg-white px-3 text-sm font-bold hover:bg-slate-50 disabled:opacity-50";
 
 async function prepareImage(file: File) {
   if (!acceptedTypes.includes(file.type) || file.size > 12 * 1024 * 1024) {
@@ -20,7 +24,7 @@ async function prepareImage(file: File) {
     context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
     for (const quality of [0.84, 0.72, 0.6, 0.45]) {
       const result = canvas.toDataURL("image/webp", quality);
-      if (result.startsWith("data:image/webp;base64,") && result.length < Math.ceil(maxBytes * 4 / 3)) return result;
+      if (result.startsWith("data:image/webp;base64,") && result.length < Math.ceil(maxBytes * 4 / 3)) return result.split(",")[1];
     }
     throw new Error("사진을 최적화하지 못했습니다. 더 작은 사진을 선택해 주세요.");
   } finally {
@@ -28,77 +32,75 @@ async function prepareImage(file: File) {
   }
 }
 
-export default function MateActivityImageField({ hasImage }: { hasImage: boolean }) {
+/** 회차 제품 사진. 여러 장을 한 번에 골라 한 장씩 바로 올리고, 각 사진은 버튼으로 삭제한다. */
+export default function MateActivityImageField({ round, activity, versions, total, productId = null, label = "제품 이미지" }: {
+  round: number; activity: number | null; versions: string[];
+  /** 이 회차 전체 사진 수(한도 계산용) */
+  total: number;
+  /** 제품 사진이면 그 제품 id, 공통 사진이면 null */
+  productId?: string | null;
+  label?: string;
+}) {
   const input = useRef<HTMLInputElement>(null);
-  const selection = useRef(0);
-  const [stagedImage, setStagedImage] = useState("");
-  const [requestedImage, setRequestedImage] = useState("");
-  const [remove, setRemove] = useState(false);
-  const [loading, setLoading] = useState(false);
+  const router = useRouter();
+  const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
-  const imageAttached = Boolean(requestedImage) || (hasImage && !remove);
+
+  if (activity === null) {
+    return <p className="text-xs text-slate-500">{label}은 회차를 등록한 뒤 추가할 수 있습니다.</p>;
+  }
 
   async function select(event: ChangeEvent<HTMLInputElement>) {
-    const target = event.currentTarget;
-    const file = target.files?.[0];
-    if (!file) return;
-    const currentSelection = ++selection.current;
-    setError("");
-    setStagedImage("");
-    setLoading(true);
-    target.setCustomValidity("이미지를 처리하고 있습니다.");
-    try {
-      const image = await prepareImage(file);
-      if (selection.current !== currentSelection) return;
-      setStagedImage(image);
-      target.setCustomValidity("이미지 추가 버튼을 눌러 주세요.");
-    } catch (cause) {
-      if (selection.current !== currentSelection) return;
-      setError(cause instanceof Error ? cause.message : "다른 이미지 파일을 선택해 주세요.");
-      target.value = "";
-      target.setCustomValidity("");
-    } finally {
-      if (selection.current === currentSelection) setLoading(false);
+    const files = [...(event.currentTarget.files ?? [])];
+    event.currentTarget.value = "";
+    if (!files.length) return;
+    if (total + files.length > MATE_IMAGE_MAX) {
+      setError(`사진은 회차당 최대 ${MATE_IMAGE_MAX}장입니다. 현재 ${total}장이 있습니다.`);
+      return;
     }
+    setError("");
+    for (const [index, file] of files.entries()) {
+      setBusy(`사진 올리는 중 (${index + 1}/${files.length})`);
+      try {
+        const result = await uploadMateActivityImage(round, activity!, await prepareImage(file), productId);
+        if (result.error) throw new Error(result.error);
+      } catch (cause) {
+        setError(cause instanceof Error ? cause.message : "사진을 올리지 못했습니다.");
+        break;
+      }
+    }
+    setBusy("");
+    router.refresh();
+  }
+
+  async function remove(version: string) {
+    if (!window.confirm("이 사진을 삭제하시겠습니까?")) return;
+    setBusy("삭제 중");
+    const result = await deleteMateActivityImage(round, activity!, version);
+    setBusy("");
+    if (result.error) setError(result.error);
+    else router.refresh();
   }
 
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-2">
-        <label htmlFor="mate-activity-image" className="shrink-0 text-sm font-bold">제품 이미지</label>
-        <input ref={input} id="mate-activity-image" type="file" accept="image/jpeg,image/png,image/webp"
-          onChange={select} className="min-w-0 max-w-56 text-sm file:mr-2 file:rounded-md file:border file:border-slate-300 file:bg-white file:px-3 file:py-2" />
-        <button type="button" disabled={loading || !stagedImage}
-          className="inline-flex min-h-9 shrink-0 items-center rounded-md border border-slate-300 bg-white px-3 text-sm font-bold disabled:opacity-50"
-          onClick={() => {
-            setRequestedImage(stagedImage);
-            setStagedImage("");
-            setRemove(false);
-            input.current?.setCustomValidity("");
-          }}>이미지 추가</button>
-        {imageAttached && <button type="button" disabled={loading} className="min-h-9 px-2 text-sm font-semibold text-red-700 underline" onClick={() => {
-          setRequestedImage("");
-          setStagedImage("");
-          setRemove(hasImage);
-          if (input.current) {
-            input.current.value = "";
-            input.current.setCustomValidity("");
-          }
-        }}>이미지 삭제</button>}
+        <span className={productId ? "sr-only" : "shrink-0 text-sm font-bold"}>{label}</span>
+        <input ref={input} type="file" multiple accept="image/jpeg,image/png,image/webp" onChange={select} className="sr-only" aria-label="제품 이미지 파일 선택" />
+        <button type="button" disabled={Boolean(busy) || total >= MATE_IMAGE_MAX} className="inline-flex min-h-10 shrink-0 items-center rounded-md border border-blue-800 bg-blue-800 px-3 text-sm font-bold text-white hover:bg-blue-900 disabled:opacity-50" onClick={() => input.current?.click()}>
+          사진 추가 (여러 장 선택)
+          <span className="ml-2 text-[11px] font-normal text-blue-100">{versions.length}장 · 전체 {total}/{MATE_IMAGE_MAX}</span>
+        </button>
+        {versions.length > 0 && <ul className="flex flex-wrap items-center gap-2">
+        {versions.map((version, index) => <li key={version} className="flex items-center gap-1 rounded-md border border-slate-200 bg-white p-1">
+          {/* eslint-disable-next-line @next/next/no-img-element -- 관리자 전용 보호 이미지 */}
+          <img src={mateActivityImageHref(round, activity, version)} alt={`제품 사진 ${index + 1}`} className="size-10 rounded bg-slate-50 object-cover" />
+          <button type="button" disabled={Boolean(busy)} aria-label="이미지 삭제" className={button + " !min-h-8 !px-2 text-xs"} onClick={() => void remove(version)}>삭제</button>
+        </li>)}
+        </ul>}
+        {busy && <span role="status" className="text-sm">{busy}</span>}
       </div>
-      <input type="hidden" name="product_image_webp" value={requestedImage.split(",")[1] ?? ""} />
-      <input type="hidden" name="remove_product_image" value={remove ? "yes" : "no"} />
-      {loading && <p role="status" className="text-sm">이미지를 준비하고 있습니다.</p>}
       {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
-      {stagedImage && !loading && <button type="button" className="min-h-9 text-sm text-slate-600 underline" onClick={() => {
-        setStagedImage("");
-        if (input.current) {
-          input.current.value = "";
-          input.current.setCustomValidity("");
-        }
-      }}>선택 취소</button>}
-      {imageAttached && <p className="text-xs text-slate-600">{requestedImage ? "회차 설정을 저장하면 사진이 등록됩니다." : "사진 등록됨 · 공개된 회차의 사진은 접수 페이지에 표시됩니다."}</p>}
-      {remove && !requestedImage && <p className="text-sm text-slate-600">저장하면 기존 이미지가 삭제됩니다.</p>}
     </div>
   );
 }

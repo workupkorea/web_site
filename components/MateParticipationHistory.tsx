@@ -1,5 +1,6 @@
 "use client";
 
+import MateInfoText from "./MateInfoText";
 import { useState, type FormEvent } from "react";
 import { formatMateSize, type MatePortal } from "@/lib/mate-activities";
 import { formatMateDateTime, formatMateShortDate } from "@/lib/mate";
@@ -41,10 +42,10 @@ export type MateHistoryEntry = Omit<MatePortal["history"][number], "response"> &
   product_url?: string | null;
 };
 
-export function MateParticipationHistory({ history }: { history: MateHistoryEntry[] }) {
+export function MateParticipationHistory({ history, bare = false }: { history: MateHistoryEntry[]; bare?: boolean }) {
   return (
-    <details className="group bg-white">
-      <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 rounded-sm px-4 py-2.5 text-sm font-bold hover:bg-[#f3f1ed] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#95501f] [&::-webkit-details-marker]:hidden">
+    <details open={bare || undefined} className="group bg-white">
+      <summary className={(bare ? "hidden " : "") + "flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 rounded-sm px-4 py-2.5 text-sm font-bold hover:bg-[#f3f1ed] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#95501f] [&::-webkit-details-marker]:hidden"}>
         내 참여 이력
         <span aria-hidden="true" className="size-2 shrink-0 rotate-45 border-r border-b border-[#63574b] group-open:rotate-[225deg]" />
       </summary>
@@ -54,9 +55,10 @@ export function MateParticipationHistory({ history }: { history: MateHistoryEntr
             <li key={activity_no} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3">
               <div className="min-w-0">
                 <p className="break-words font-bold">{activity_no}회차 · {product_name}</p>
-                {product_info && <p className="mt-1 whitespace-pre-wrap break-words text-sm text-[#645b51]">{product_info}</p>}
+                {product_info && <MateInfoText text={product_info} className="mt-1 text-sm text-[#645b51]" />}
                 {product_url && <a href={product_url} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center text-sm underline">제품 정보</a>}
                 <p className="mt-0.5 text-sm text-[#645b51]">{response ? [response.choice === "yes" ? "참여" : "불참", response.size ? formatMateSize(response.size) : null, response.color].filter(Boolean).join(" · ") : "미응답"}</p>
+                {response?.choice === "no" && response.decline_reason && <p className="whitespace-pre-wrap break-words text-sm text-[#645b51]">사유 · {response.decline_reason}</p>}
                 {response?.updated_at && <p className="text-sm text-[#645b51]">응답 <time dateTime={response.updated_at} title={formatMateDateTime(response.updated_at)}>{formatMateShortDate(response.updated_at)}</time></p>}
                 {response?.result_submitted_at && <p className="text-sm text-[#645b51]">결과물 제출 <time dateTime={response.result_submitted_at} title={formatMateDateTime(response.result_submitted_at)}>{formatMateShortDate(response.result_submitted_at)}</time></p>}
                 {response?.choice === "yes" && response.additional_selections?.map((product) => <p key={product.product_id} className="text-sm text-[#645b51]">

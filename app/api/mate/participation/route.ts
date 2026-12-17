@@ -1,7 +1,7 @@
 import { parseRound } from "@/lib/mate";
 import { mateInstagramResultUrl, type MateProductSelectionInput } from "@/lib/mate-activities";
 import { mateProfilePatch } from "@/lib/mate-profile";
-import { loadMatePortal, MateActivityClosedError, mateParticipantForRequest, saveMateResponse, submitMateActivityResult, updateMateProfile } from "@/lib/mate-activity-server";
+import { loadMatePortal, MateActivityClosedError, MateDeadlinePassedError, mateParticipantForRequest, saveMateResponse, submitMateActivityResult, updateMateProfile } from "@/lib/mate-activity-server";
 
 function json(data: unknown, status = 200) {
   return Response.json(data, { status, headers: { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer", Vary: "Authorization" } });
@@ -30,7 +30,7 @@ function productSelections(input: unknown): MateProductSelectionInput[] | null {
     const id = typeof element.product_id === "string" ? element.product_id : "";
     const size = typeof element.size === "string" ? element.size.trim() : "";
     const color = typeof element.color === "string" ? element.color.trim() || null : null;
-    if (!/^[0-9a-f-]{36}$/.test(id) || !size || size.length > 60 || (color && color.length > 60) || ids.has(id)) return null;
+    if (!(id === "main" || /^[0-9a-f-]{36}$/.test(id)) || !size || size.length > 60 || (color && color.length > 60) || ids.has(id)) return null;
     ids.add(id);
     selections.push({ product_id: id, size, color });
   }
@@ -65,15 +65,21 @@ export async function PATCH(request: Request) {
       return json({ error: "참여 여부를 선택해 주세요." }, 400);
     }
     const size = body.choice === "yes" && typeof body.size === "string" ? body.size.trim() : null;
-    if (body.choice === "yes" && (!size || size.length > 60)) return json({ error: "사이즈를 입력해 주세요." }, 400);
+    // 고르는 회차는 고른 제품별 옵션(picks)으로 받으므로 기본 사이즈는 없다.
+    if (body.choice === "yes" && body.picks === undefined && (!size || size.length > 60)) return json({ error: "사이즈를 입력해 주세요." }, 400);
     const color = body.choice === "yes" && typeof body.color === "string" ? body.color.trim() || null : null;
     if (color && color.length > 60) return json({ error: "컬러를 확인해 주세요." }, 400);
     const additional = body.choice === "yes" ? productSelections(body.additional_selections) : [];
     if (!additional) return json({ error: "추가 제품의 사이즈와 컬러를 확인해 주세요." }, 400);
-    const response = await saveMateResponse(participant, activity, body.choice, size, color, additional);
+    const picks = body.choice === "yes" && body.picks !== undefined ? productSelections(body.picks) : null;
+    if (body.choice === "yes" && body.picks !== undefined && !picks) return json({ error: "선택한 제품의 사이즈와 컬러를 확인해 주세요." }, 400);
+    const reason = body.choice === "no" && typeof body.reason === "string" ? body.reason.trim() : null;
+    if (body.choice === "no" && (!reason || reason.length > 300)) return json({ error: "불참 사유를 입력해 주세요. (300자 이내)" }, 400);
+    const response = await saveMateResponse(participant, activity, body.choice, size, color, additional, reason, picks);
     return response ? json({ ok: true, activity_no: activity, response })
       : json({ error: "공개 여부나 제품 옵션이 변경되었습니다. 화면을 새로고침해 주세요." }, 409);
   } catch (error) {
+    if (error instanceof MateDeadlinePassedError) return json({ error: "응답 접수 기한이 지났습니다. 문의가 필요하면 워크업 담당자에게 연락해 주세요." }, 409);
     if (error instanceof MateActivityClosedError) return json({ error: "종료된 회차입니다. 응답과 결과물은 참여 이력에서 확인할 수 있습니다." }, 409);
     return unavailable();
   }

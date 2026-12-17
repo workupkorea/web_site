@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { isAdmin } from "@/lib/admin-auth";
 import { MATE_GENDERS, MATE_STATUSES, MATE_STYLES, parseRound, readMateField, seoulDate, type MateActionState } from "@/lib/mate";
-import { changeMateApplication, changeMateApplications, deleteMateApplications, importSelectedMates, listMateRounds, recordMateLinkIssuance, storeMateRound, updateMateApplicationInfo, type MateApplicationInfo } from "@/lib/mate-server";
+import { changeMateApplication, changeMateApplications, checkMateImportIds, type MateImportStatus, deleteMateApplications, importSelectedMates, listMateRounds, recordMateLinkIssuance, storeMateRound, updateMateApplicationInfo, type MateApplicationInfo } from "@/lib/mate-server";
 import { mateProfilePatch } from "@/lib/mate-profile";
 import { MATE_IMPORT_LIMIT, parseMateImport, type MateImportRow } from "@/lib/mate-import";
 
@@ -108,7 +108,7 @@ export async function importMates(round: number, rows: MateImportRow[]): Promise
     || rows.some((row) => !row || typeof row !== "object")) {
     return { error: `한 번에 1~${MATE_IMPORT_LIMIT}명까지 등록할 수 있습니다.` };
   }
-  const { mates, errors } = parseMateImport(rows);
+  const { mates, errors, duplicates } = parseMateImport(rows);
   if (errors.length) return { error: errors[0] };
 
   const cohort = (await listMateRounds(round, false)).data?.[0];
@@ -119,7 +119,19 @@ export async function importMates(round: number, rows: MateImportRow[]): Promise
   if (!result) return failed;
   revalidatePath("/admin/mate");
   const unchanged = mates.length - result.added - result.selected;
-  return { success: `신규 ${result.added}명 등록, 기존 지원자 ${result.selected}명 선정 처리, 이미 선정 ${unchanged}명` };
+  const skipped = duplicates.length ? `, 파일 안 중복 ${duplicates.length}건 제외` : "";
+  return { success: `신규 ${result.added}명 등록, 기존 지원자 ${result.selected}명 선정 처리, 이미 선정 ${unchanged}명${skipped}` };
+}
+
+/** 엑셀 미리보기에서 아이디별 등록 상태(신규 / 기존 지원자 / 이미 선정)를 알려 준다. */
+export async function checkMateImport(round: number, rows: MateImportRow[]): Promise<{ error: string } | { statuses: Record<string, MateImportStatus> }> {
+  if (!(await isAdmin())) return denied;
+  if (!parseRound(String(round)) || !Array.isArray(rows) || !rows.length || rows.length > MATE_IMPORT_LIMIT
+    || rows.some((row) => !row || typeof row !== "object")) {
+    return { error: `한 번에 1~${MATE_IMPORT_LIMIT}명까지 등록할 수 있습니다.` };
+  }
+  const statuses = await checkMateImportIds(round, parseMateImport(rows).mates.map((mate) => mate.sns_id));
+  return statuses ? { statuses } : failed;
 }
 
 export async function removeMateApplications(round: number, ids: string[]): Promise<MateActionState> {

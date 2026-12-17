@@ -39,6 +39,10 @@ export type MateActivity = {
   product_info: string;
   product_url: string | null;
   product_image_version?: string | null;
+  /** 두 번째 사진부터의 버전. 첫 사진은 product_image_version */
+  product_image_versions?: string[];
+  /** 사진 버전 → 제품 id. 없으면 회차 공통 사진 */
+  product_image_owners?: Record<string, string>;
   size_options?: string[];
   color_options?: string[];
   additional_products?: MateAdminActivityProduct[];
@@ -46,6 +50,10 @@ export type MateActivity = {
   unit_cost?: number | null;
   published: boolean;
   closed_at?: string | null;
+  /** 응답 접수 마감일(서울 기준 해당 일자 끝까지). 없으면 기한 없음 */
+  response_deadline?: string | null;
+  /** 제품이 여러 개일 때 메이트가 고르는 개수. 없으면 지정한 제품을 모두 받는다 */
+  product_pick_count?: number | null;
 };
 
 export type MateActivityProgress = {
@@ -59,6 +67,9 @@ export type MateActivityProgress = {
 };
 
 export const MATE_MAIN_PRODUCT = "main";
+/** 컬러를 고르지 않고 랜덤으로 보내는 제품. 컬러 옵션이 이 값 하나뿐이면 메이트는 컬러를 고르지 않는다. */
+export const MATE_RANDOM_COLOR = "랜덤 발송";
+export const mateRandomColor = (options: readonly string[]) => options.length === 1 && options[0] === MATE_RANDOM_COLOR;
 
 export type MateAssignment = { activity_no: number; application_id: string; product_ids: string[] };
 
@@ -71,13 +82,23 @@ export function mateActivityProducts(activity: MateActivity): MateAdminActivityP
 }
 
 /** 한 사람에게 지정된 제품만 담은 회차. 첫 제품이 기본 제품 자리에 오며, 지정이 없으면 null */
+/** 메이트가 고르는 개수. 제품이 둘 이상이고 개수가 전체보다 적을 때만 선택 방식이다. */
+export function matePickCount(activity: MateActivity) {
+  const count = Number(activity.product_pick_count ?? 0);
+  return Number.isInteger(count) && count > 0 && count < mateActivityProducts(activity).length ? count : 0;
+}
+
 export function mateActivityFor(activity: MateActivity, productIds: string[] | undefined): MateActivity | null {
   const [first, ...rest] = mateActivityProducts(activity).filter((product) => productIds?.includes(product.id));
   if (!first) return null;
   return {
     ...activity, product_name: first.name, size_options: first.size_options, color_options: first.color_options,
-    product_url: first.product_url, source_code: first.source_code, unit_cost: first.unit_cost, additional_products: rest,
-    product_image_version: first.id === MATE_MAIN_PRODUCT ? activity.product_image_version : null,
+    source_code: first.source_code, unit_cost: first.unit_cost, additional_products: rest,
+    // 공통 사진과, 지정받은 제품의 사진만 남긴다.
+    product_image_versions: (activity.product_image_versions ?? []).filter((version) => {
+      const owner = activity.product_image_owners?.[version];
+      return !owner || owner === first.id || rest.some((product) => product.id === owner);
+    }),
   };
 }
 
@@ -91,6 +112,16 @@ export function mateActivityCosts({ joined, products_cost }: MateActivityProgres
 
 export function hasMateActivityStarted(activity: MateActivity, progress?: MateActivityProgress) {
   return activity.published || Boolean(activity.closed_at || (progress && (progress.joined || progress.declined || progress.submitted)));
+}
+
+/** 마감일(YYYY-MM-DD)이 오늘(서울) 이전이면 응답 접수가 끝난 것 */
+export function mateDeadlinePassed(deadline: string | null | undefined, today: string) {
+  return Boolean(deadline) && today > (deadline as string);
+}
+
+export function mateDeadlineLabel(deadline: string) {
+  const [, month, day] = deadline.split("-");
+  return `${Number(month)}/${Number(day)}`;
 }
 
 export function mateActivityStatus(activity: MateActivity) {
@@ -128,6 +159,8 @@ export type MateResponse = {
   result_instagram_url?: string | null;
   result_submitted_at?: string | null;
   additional_selections?: MateProductSelection[];
+  /** 불참을 선택한 메이트가 남긴 사유 */
+  decline_reason?: string | null;
   updated_at: string;
 };
 
@@ -143,7 +176,7 @@ export function mateResponseProducts(productName: string, response?: Pick<MateRe
 
 export type MateProfile = Pick<MateApplication, "name" | "sns_id" | "phone" | "address" | "gender" | "height_cm" | "feed_styles">;
 
-export type MatePortalResponse = Pick<MateResponse, "choice" | "size" | "color" | "result_instagram_url" | "result_submitted_at" | "additional_selections">
+export type MatePortalResponse = Pick<MateResponse, "choice" | "size" | "color" | "result_instagram_url" | "result_submitted_at" | "additional_selections" | "decline_reason">
   & { updated_at?: string | null };
 
 export type MatePortalHistory = Pick<MateActivity, "activity_no" | "product_name"> & { response: MatePortalResponse };
@@ -153,7 +186,9 @@ export type MatePortal = {
   mate_no: string;
   profile: MateProfile;
   history: MatePortalHistory[];
-  activities: (Omit<MateActivity, "round" | "published" | "additional_products" | "source_code" | "unit_cost"> & { additional_products?: MateActivityProduct[]; response: MatePortalResponse | null })[];
+  activities: (Omit<MateActivity, "round" | "published" | "additional_products" | "source_code" | "unit_cost"> & { additional_products?: MateActivityProduct[]; response: MatePortalResponse | null;
+    /** 메이트가 제품 중에서 고르는 회차: 고를 개수, 전체 제품, 이미 고른 제품 */
+    pick?: { count: number; products: MateActivityProduct[]; picked: string[] } })[];
 };
 
 export function validMateProductUrl(value: string) {
@@ -163,6 +198,15 @@ export function validMateProductUrl(value: string) {
   } catch {
     return false;
   }
+}
+export const MATE_IMAGE_MAX = 8;
+/** 제품 사진 버전 목록(첫 사진 + 추가 사진 순서) */
+export function mateActivityImageVersions(activity: { product_image_version?: string | null; product_image_versions?: string[] }) {
+  return [activity.product_image_version, ...(activity.product_image_versions ?? [])].filter((version): version is string => Boolean(version));
+}
+/** 한 제품(productId) 또는 공통(null)에 속한 사진 버전. 첫 사진(기존 등록분)은 공통이다. */
+export function mateActivityImagesOf(activity: { product_image_version?: string | null; product_image_versions?: string[]; product_image_owners?: Record<string, string> }, productId: string | null) {
+  return mateActivityImageVersions(activity).filter((version) => (activity.product_image_owners?.[version] ?? null) === productId);
 }
 export function mateActivityImageHref(round: number, activity: number, version: string, view?: "recruitment") {
   const query = new URLSearchParams({ round: String(round), activity: String(activity), v: version });

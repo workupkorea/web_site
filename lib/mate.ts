@@ -157,6 +157,7 @@ export function mateResultExpiry(endedOn: string) {
   return date.toISOString().slice(0, 10);
 }
 
+export const MATE_VIEW_COOKIE = "mate_admin_view";
 export const MATE_SNS_MAX = 200;
 export const MATE_SNS_LABEL = "인스타그램 아이디 또는 블로그 주소";
 export const MATE_SNS_ERROR = MATE_SNS_LABEL + "를 확인해 주세요.";
@@ -194,6 +195,13 @@ export function mateSnsHref(value: string) {
   return isMateSnsUrl(value) ? value : `https://www.instagram.com/${encodeURIComponent(value)}/`;
 }
 
+/** 블로그 주소인지 (인스타그램 아이디가 아니라 https 주소) */
+export const mateSnsIsBlog = isMateSnsUrl;
+
+/** 화면에 보일 아이디. 블로그는 주소 전체가 아니라 마지막 경로(아이디)만 보여 준다. */
 export function mateSnsText(value: string) {
-  return isMateSnsUrl(value) ? value.replace(/^https:\/\/(www\.)?/, "") : `@${value}`;
+  if (!isMateSnsUrl(value)) return `@${value}`;
+  const bare = value.replace(/^https:\/\/(www\.)?/, "").replace(/[?#].*$/, "").replace(/\/+$/, "");
+  const parts = bare.split("/");
+  return parts.length > 1 ? parts[parts.length - 1] : parts[0];
 }

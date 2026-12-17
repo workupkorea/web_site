@@ -1,18 +1,21 @@
+import type { ReactNode } from "react";
+import { MateSettingsButton, MateSettingsSlot, MateSettingsPanel, MateSettingsProvider } from "@/components/MateSettingsToggle";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import MateFeedStyleIcon from "@/components/MateFeedStyleIcon";
+import MateResponseEditor, { MateEditSwitch, MateTableEditProvider, MateTableEditToggle } from "@/components/MateResponseEditor";
 import MateResultComment from "@/components/MateResultComment";
 import MateStarRating from "@/components/MateStarRating";
-import { MateRoundAdd, MateRoundRemove } from "@/components/MateRoundMembers";
+import { MateRoundAddButton, MateRoundAddPanel, MateRoundRemove } from "@/components/MateRoundMembers";
 import MateActionForm from "@/components/MateActionForm";
 import MateActivityImageField from "@/components/MateActivityImageField";
 import MateActivityProductsField from "@/components/MateActivityProductsField";
 import { issuedMateParticipantPath } from "@/components/MateParticipantLink";
 import { isAdmin } from "@/lib/admin-auth";
-import { MATE_GENDERS, MATE_STYLES, formatMateDateTime, formatMatePhone, formatMateShortDate, mateSnsHref, mateSnsText, parseRound } from "@/lib/mate";
-import { listMateActivities, listMateActivityProgress, listMateActivityResponses, listMateAssignments } from "@/lib/mate-activity-server";
+import { MATE_GENDERS, MATE_STYLES, formatMateDateTime, formatMatePhone, formatMateShortDate, mateSnsHref, mateSnsText, mateSnsIsBlog, parseRound } from "@/lib/mate";
+import { listMateActivities, listMateActivityProgress, listMateActivityResponses, listMateAssignments, listMateResponseEdits } from "@/lib/mate-activity-server";
 import { formatMateWon, MATE_SHIPPING_COST, mateActivityCosts, mateActivityStatus,
-  mateActivityFor, mateActivityProducts, mateInstagramResultUrl, mateResponseProducts, type MateActivity, type MateActivityProgress } from "@/lib/mate-activities";
+  mateActivityFor, mateActivityProducts, mateDeadlineLabel, matePickCount, mateInstagramResultUrl, mateResponseProducts, type MateActivity, type MateActivityProgress } from "@/lib/mate-activities";
 import { listMateApplications, listMateRounds } from "@/lib/mate-server";
 import { listMateComments, listMateRatings } from "@/lib/mate-rating-server";
 import { mateRatingKey } from "@/lib/mate-ratings";
@@ -28,6 +31,8 @@ const rosterLimit = 1000;
 export type ActivitySearch = { round?: string; activity?: string; create?: string; page?: string };
 
 type EmbeddedActivity = {
+  /** 회차 선택 탭. 회차 바 맨 앞에 놓는다. */
+  tabs?: ReactNode;
   activities: { data: MateActivity[] | null; error: unknown };
   progress: MateActivityProgress[];
   ratings: Awaited<ReturnType<typeof listMateRatings>> | null;
@@ -71,16 +76,37 @@ export default async function ActivityManagement({ search, direct = false, embed
     const own = selected && mateActivityFor(selected, item.product_ids);
     return own ? [[item.application_id, own] as const] : [];
   }));
+  const assignmentIds = new Map((assignments?.data ?? []).map((item) => [item.application_id, item.product_ids] as const));
   const targets = (roster?.data ?? []).filter((app) => ownActivities.has(app.id));
   const applicants = targets.slice((page - 1) * pageSize, page * pageSize);
   const answers = selected && roster && !roster.error ? await listMateActivityResponses(round, selected.activity_no, applicants.map((app) => app.id)) : null;
+  const edits = selected ? await listMateResponseEdits(round, selected.activity_no) : [];
   const byApplicant = new Map((answers?.data ?? []).map((answer) => [answer.application_id, answer]));
   const responseGroups = [
     { label: "참여자", choice: "yes", color: "bg-emerald-50 text-emerald-900" },
     { label: "불참자", choice: "no", color: "bg-slate-100 text-slate-800" },
     { label: "미응답자", choice: undefined, color: "bg-amber-50 text-amber-900" },
   ].map((group) => ({ ...group, members: applicants.filter((app) => byApplicant.get(app.id)?.choice === group.choice) }));
-  const responseColumns = ["이름", "SNS", "연락처", "성별", "제품명 / 사이즈", "응답일", "결과물", "평가결과", "제출일", ...(selected?.closed_at ? [] : ["제외"])];
+  // 관리자가 고친 뒤 메이트가 다시 바꾸지 않은 응답에서, 바뀐 옵션만 빨갛게 보여 준다.
+  const forcedItems = new Map<string, { before: string[]; declined: boolean }>();
+  const parts = (edit: { summary: string }) => edit.summary.split("응답 수정: ")[1]?.split(" → ") ?? [];
+  const optionItems = (text = "") => text.startsWith("참여 ") ? text.slice(3).split(" | ") : [];
+  for (const edit of edits) {
+    const id = edit.target_id;
+    const updated = id ? byApplicant.get(id)?.updated_at : null;
+    if (!id || forcedItems.has(id) || !updated || Date.parse(edit.created_at) < Date.parse(updated)) continue;
+    // 관리자가 여러 번 고친 경우, 메이트가 낸 처음 응답까지 이어서 거슬러 올라가 비교한다.
+    const history = edits.filter((item) => item.target_id === id);
+    let [baseline = "", latest = ""] = parts(edit);
+    for (let at = history.indexOf(edit) + 1; at < history.length; at += 1) {
+      const [older = "", newer = ""] = parts(history[at]);
+      if (newer !== baseline) break;
+      baseline = older;
+    }
+    forcedItems.set(id, { before: optionItems(baseline), declined: latest.startsWith("불참") && !baseline.startsWith("불참") });
+  }
+  const firstGroup = responseGroups.find((group) => group.members.length > 0);
+  const responseColumns = ["이름", "SNS", "연락처", "성별", "제품명 / 사이즈", "응답일", "결과물", "평가결과", ...(selected?.closed_at ? [] : ["제외"])];
   const ratings = embedded ? embedded.ratings : selected ? await listMateRatings(round) : null;
   const scores = new Map((ratings?.data ?? []).map((rating) => [mateRatingKey(rating.activity_no, rating.application_id), rating.score]));
   const comments = selected ? await listMateComments(round) : null;
@@ -93,17 +119,14 @@ export default async function ActivityManagement({ search, direct = false, embed
   const Container = embedded ? "div" : "main";
   const settingsForm = (
     <MateActivityProductsField key={selected?.activity_no ?? "new"} current={selected} round={round}
-      inline={Boolean(embedded)} nextNumber={Math.min(999, (list[0]?.activity_no ?? 0) + 1)}>
-      <MateActivityImageField key={selected?.product_image_version ?? "no-image"}
-        hasImage={Boolean(selected?.product_image_version)} />
-    </MateActivityProductsField>
+      inline={Boolean(embedded)} nextNumber={Math.min(999, (list[0]?.activity_no ?? 0) + 1)} />
   );
 
   return (
     <Container className={embedded ? "min-w-0 space-y-3 text-slate-900" : "w-full min-w-0 space-y-5 p-4 text-slate-900"}>
       {!embedded && <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <Link href={`/admin/mate?round=${round}&stage=recruitment`} className="inline-flex min-h-11 items-center text-sm font-bold text-blue-800 underline">{round}기 지원자 목록</Link>
+          <Link href={`/admin/mate?round=${round}&stage=operations`} className="inline-flex min-h-11 items-center text-sm font-bold text-blue-800 underline">{round}기 지원자 목록</Link>
           <h1 className="text-2xl font-black">{round}기 {selected ? `${selected.activity_no}회차 관리` : "활동 회차 관리"}</h1>
         </div>
         <Link href={base + "&create=1"} className={button}>활동 회차 추가</Link>
@@ -116,69 +139,66 @@ export default async function ActivityManagement({ search, direct = false, embed
             {activity.activity_no}회차 · {mateActivityStatus(activity)}
           </Link>)}
         </nav>}
+        <MateTableEditProvider>
         {selected ? (
-          <details key={selected.activity_no} className="group min-w-0 border-y border-slate-200">
-            <summary className="flex min-h-11 cursor-pointer list-none flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2 font-bold hover:bg-slate-50 [&::-webkit-details-marker]:hidden">
-              {embedded ? <span className="flex flex-wrap items-center gap-2 text-sm">
-                {selected.product_name}
-                <span className={`rounded px-2 py-0.5 text-xs ${selected.published && !selected.closed_at
-                  ? "bg-emerald-50 text-emerald-800" : "bg-slate-100 text-slate-700"}`}>{mateActivityStatus(selected)}</span>
-              </span> : <span>{selected.activity_no}회차 설정</span>}
-              <span className="ml-auto flex flex-wrap items-center justify-end gap-x-4 gap-y-1">
-                {embedded && progress && <span className="text-xs font-normal text-slate-700 tabular-nums">
-                  참여 <strong>{progress.joined}명</strong> · 미응답 <strong>{progress.eligible - progress.joined - progress.declined}명</strong> · 결과물 제출 <strong>{progress.submitted}건</strong>
-                </span>}
-                <span className="flex items-center gap-1 text-sm text-slate-600">
-                  {embedded && "설정"}
-                  <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6"
-                    className="size-4 group-open:rotate-180">
-                    <path d="m5 8 5 5 5-5" strokeLinecap="round" strokeLinejoin="round" />
-                  </svg>
-                </span>
-              </span>
-            </summary>
-            <div className="border-t border-slate-200 pb-4 pt-3">{settingsForm}</div>
-          </details>
-        ) : <section className={panel}>{settingsForm}</section>}
-        {selected && <section className={panel}>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <h2 className="text-lg font-black">응답 · 이번 회차 대상 {targets.length.toLocaleString("ko-KR")}명</h2>
-              {selected.closed_at && <span className="rounded bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-700">
-                종료 <time dateTime={selected.closed_at} title={formatMateDateTime(selected.closed_at)}>{formatMateShortDate(selected.closed_at)}</time>
-              </span>}
-              <ul aria-label="피드 스타일 아이콘" className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-600">
-                {(Object.keys(MATE_STYLES) as (keyof typeof MATE_STYLES)[]).map((style) => (
-                  <li key={style} className="inline-flex items-center gap-1">
-                    <span aria-hidden="true"><MateFeedStyleIcon style={style} /></span>{MATE_STYLES[style]}
-                  </li>
-                ))}
-              </ul>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
+          <MateSettingsProvider key={selected.activity_no}><div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-t-md border border-slate-200 px-3 py-2">
+            {embedded?.tabs}
+            <span className="text-sm font-bold">
+              {mateActivityProducts(selected).length > 1
+                ? <>{selected.product_name} 외 {mateActivityProducts(selected).length - 1}건</>
+                : selected.product_name}
+            </span>
+            <div className="ml-auto flex flex-wrap items-center gap-2">
+              {!selected.closed_at && !roster?.error && !assignments?.error && <MateRoundAddButton key={selected.activity_no}
+                activity={selected.activity_no} assigned={[...ownActivities.keys()]} />}
+              <MateSettingsSlot />
+              {!selected.closed_at && applicants.length > 0 && <MateTableEditToggle />}
               {!!progress?.joined && <a
                 href={`/api/admin/mate/invoice?round=${round}&activity=${selected.activity_no}`}
-                className="inline-flex min-h-9 items-center rounded-md border border-emerald-200 bg-emerald-50 px-3 text-sm font-bold text-emerald-900 hover:bg-emerald-100">송장 다운로드</a>}
+                className="inline-flex min-h-9 items-center justify-center rounded-md border border-slate-300 bg-white px-3 text-sm font-bold text-slate-800 hover:bg-slate-50 disabled:opacity-50">송장 다운로드</a>}
               <MateActionForm action={changeMateActivityClosure} className="flex flex-wrap items-center gap-2"
-                buttonClassName={selected.closed_at
-                  ? "min-h-9 rounded-md border border-slate-300 px-3 text-sm font-bold hover:bg-slate-100"
-                  : "min-h-9 rounded-md border border-amber-300 bg-amber-50 px-3 text-sm font-bold text-amber-900 hover:bg-amber-100"}
+                buttonClassName="inline-flex min-h-9 items-center justify-center rounded-md border border-slate-300 bg-white px-3 text-sm font-bold text-slate-800 hover:bg-slate-50 disabled:opacity-50"
                 submitLabel={selected.closed_at ? "마감 해제" : "회차 종료"}>
                 <input type="hidden" name="round" value={round} />
                 <input type="hidden" name="activity_no" value={selected.activity_no} />
                 <input type="hidden" name="mode" value={selected.closed_at ? "open" : "close"} />
               </MateActionForm>
+              <MateSettingsButton />
             </div>
-          </div>
-          {!selected.closed_at && !roster?.error && !assignments?.error && <MateRoundAdd key={selected.activity_no}
-            round={round} activity={selected.activity_no}
-            products={mateActivityProducts(selected).map(({ id, name }) => ({ id, name }))}
-            candidates={(roster?.data ?? []).filter((app) => !ownActivities.has(app.id))
-              .map((app) => ({ id: app.id, name: app.name, snsId: app.sns_id, styles: app.feed_styles }))} />}
+            <div className="flex basis-full flex-wrap items-center gap-x-3 gap-y-1">
+              {matePickCount(selected) > 0 && <span className="rounded border border-slate-300 px-1.5 py-0.5 text-xs font-bold text-slate-700">선택형 · {matePickCount(selected)}개 고르기</span>}
+              <span title={selected.closed_at ? `종료 ${formatMateDateTime(selected.closed_at)}` : undefined}
+                className={`inline-flex items-center gap-1.5 rounded px-2 py-0.5 text-xs ${selected.published && !selected.closed_at
+                  ? "bg-emerald-600 font-black text-white shadow-[0_0_0_3px_#a7f3d0]" : "bg-slate-100 text-slate-700"}`}>
+                {selected.published && !selected.closed_at && <span className="size-1.5 animate-pulse rounded-full bg-white" aria-hidden="true" />}
+                {mateActivityStatus(selected)}
+                {selected.published && !selected.closed_at && selected.response_deadline && ` · ${mateDeadlineLabel(selected.response_deadline)} 마감`}
+              </span>
+              {progress && <span className="text-xs text-slate-700 tabular-nums">
+              대상 <strong>{targets.length.toLocaleString("ko-KR")}명</strong> · 참여 <strong>{progress.joined}명</strong> · 미응답 <strong>{progress.eligible - progress.joined - progress.declined}명</strong> · 결과물 제출 <strong>{progress.submitted}건</strong>
+            </span>}
+            </div>
+            <MateSettingsPanel>{settingsForm}</MateSettingsPanel>
+          </div></MateSettingsProvider>
+        ) : <section className={panel}>{settingsForm}</section>}
+        {selected && <section className={`min-w-0 ${embedded ? "-mt-3" : "-mt-5"}`}>
+          <h2 className="sr-only">응답 · 이번 회차 대상 {targets.length.toLocaleString("ko-KR")}명</h2>
+          {!selected.closed_at && !roster?.error && !assignments?.error && <MateRoundAddPanel key={selected.activity_no}
+            round={round} activity={selected.activity_no} assigned={[...ownActivities.keys()]}
+            everyone={(roster?.data ?? []).filter((app) => !ownActivities.has(app.id) && app.link_issued_at).map((app) => ({ id: app.id, styles: app.feed_styles }))}
+            products={mateActivityProducts(selected).map(({ id, name }) => ({ id, name }))} />}
           {Boolean(ratings?.error) && <p role="alert" className="mt-2 text-sm text-red-700">평가결과를 불러오지 못했습니다. 평가결과 SQL 적용 상태를 확인해 주세요.</p>}
           {Boolean(comments?.error) && <p role="alert" className="mt-2 text-sm text-red-700">코멘트를 불러오지 못했습니다. 코멘트 SQL 적용 상태를 확인해 주세요.</p>}
+          {costs && progress && <div className="[&>dl]:rounded-none [&>dl]:border-t-0">
+            <ActivitySummary inline label="회차 비용 합계" fields={[
+              { label: "참여 인원", value: `${progress.joined.toLocaleString("ko-KR")}명` },
+              { label: "제품비", value: formatMateWon(costs.products) },
+              { label: <>택배비 <span className="whitespace-nowrap">(1인 {formatMateWon(MATE_SHIPPING_COST)})</span></>, value: formatMateWon(costs.shipping) },
+              { label: "총비용", value: formatMateWon(costs.total), emphasize: true },
+            ]} />
+          </div>}
           {roster?.error || answers?.error || assignments?.error ? <p role="alert" className="mt-4 text-sm text-red-700">응답을 불러오지 못했습니다.</p> : applicants.length ? (
-            <div role="region" aria-label="메이트 응답표 스크롤 영역" tabIndex={0} className="mt-4 overflow-x-auto border border-slate-200 bg-white focus-visible:outline-2 focus-visible:outline-blue-800">
+            <div role="region" aria-label="메이트 응답표 스크롤 영역" tabIndex={0} className="overflow-x-auto border-t-0 border border-slate-200 bg-white focus-visible:outline-2 focus-visible:outline-blue-800">
               <table className="w-full min-w-[960px] border-collapse text-center text-sm [&_th]:border-r [&_th]:border-slate-200 [&_th]:px-2 [&_th]:align-middle [&_th]:last:border-r-0 [&_td]:border-r [&_td]:border-slate-200 [&_td]:px-2 [&_td]:align-middle [&_td]:last:border-r-0">
                 <thead className="bg-slate-100">
                   <tr>{responseColumns.map((label) => <th key={label} scope="col" className={`whitespace-nowrap px-2 py-1${label === "평가결과" ? " w-px" : ""}`}>{label}</th>)}</tr>
@@ -186,7 +206,18 @@ export default async function ActivityManagement({ search, direct = false, embed
                 {responseGroups.filter((group) => group.members.length > 0).map((group) => <tbody key={group.label} className="divide-y divide-slate-200">
                   <tr className={group.color}>
                     <th scope="rowgroup" colSpan={responseColumns.length} className="border-t border-slate-200 py-1 text-left font-bold">
-                      {group.label} {group.members.length}명
+                      <span className="flex items-center justify-between gap-3 px-3">
+                        <span>{group.label} {group.members.length}명</span>
+                        {group === firstGroup && <details className="relative font-normal">
+                          <summary className="cursor-pointer list-none rounded-md border border-slate-300 bg-white px-2 py-0.5 text-xs font-bold text-slate-800 [&::-webkit-details-marker]:hidden">수정 히스토리 {edits.length}건</summary>
+                          <div className="absolute right-0 z-10 mt-1 max-h-72 w-96 max-w-[80vw] overflow-y-auto rounded-md border border-slate-300 bg-white p-2 text-left text-xs text-slate-800 shadow-lg">
+                            {edits.length ? <ul className="space-y-2">{edits.map((edit, index) => <li key={index} className="break-keep font-semibold text-red-600">
+                              <time dateTime={edit.created_at} className="block text-slate-500">{formatMateDateTime(edit.created_at)} · {edit.actor_name}</time>
+                              {edit.summary.replace(/^메이트 \d+기 \d+회차 /, "")}
+                            </li>)}</ul> : <p>수정 기록이 없습니다.</p>}
+                          </div>
+                        </details>}
+                      </span>
                     </th>
                   </tr>
                   {group.members.map((app) => {
@@ -195,6 +226,22 @@ export default async function ActivityManagement({ search, direct = false, embed
                     const result = answer?.result_instagram_url && mateInstagramResultUrl(answer.result_instagram_url);
                     const own = ownActivities.get(app.id)!;
                     const products = mateResponseProducts(own.product_name, answer);
+                    const changed = forcedItems.get(app.id);
+                    const view = <>{products.length ? <ul className="space-y-0.5">
+                        {products.map((product, index) => <li key={index} className="break-keep">
+                          {product.name} <span className="whitespace-nowrap font-semibold text-slate-600">· {(() => {
+                            // 수정 전 값과 비교해 바뀐 사이즈·컬러만 빨갛게 한다.
+                            const was = changed?.before.find((item) => item.startsWith(product.name + " "))?.slice(product.name.length + 1);
+                            const [wasSize, ...wasColor] = was ? was.split(" ") : [null];
+                            const sizeRed = Boolean(changed) && (was === undefined || wasSize !== product.size);
+                            const colorRed = Boolean(changed) && Boolean(product.color) && (was === undefined || wasColor.join(" ") !== product.color);
+                            return <><span className={sizeRed ? "text-red-600" : undefined}>{product.size || "미입력"}</span>{product.color && <> <span className={colorRed ? "text-red-600" : undefined}>{product.color}</span></>}</>;
+                          })()}</span>
+                        </li>)}
+                      </ul> : answer?.choice === "no"
+                        ? <span className={`break-keep ${changed?.declined ? "text-red-600" : "text-slate-700"}`}><strong>불참</strong>{answer.decline_reason ? ` · ${answer.decline_reason}` : " · 사유 없음"}</span>
+                        : <ul className="space-y-0.5 text-slate-500">{mateActivityProducts(own).map((product) => <li key={product.id} className="break-keep">{product.name}</li>)}</ul>}
+                      </>;
                     return <tr key={app.id}>
                       <th scope="row" className="whitespace-nowrap px-3 py-1 font-bold">
                         <span className="inline-flex items-center gap-1.5">
@@ -203,19 +250,29 @@ export default async function ActivityManagement({ search, direct = false, embed
                         </span>
                       </th>
                       <td className="whitespace-nowrap px-3 py-1">
-                        <a href={mateSnsHref(app.sns_id)} target="_blank" rel="noreferrer" className="text-blue-800 underline underline-offset-2">{mateSnsText(app.sns_id)}</a>
+                        <a href={mateSnsHref(app.sns_id)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-blue-800">{mateSnsIsBlog(app.sns_id) && <span title="블로그" aria-label="블로그" className="inline-flex size-3.5 shrink-0 items-center justify-center rounded-full bg-emerald-500 text-[9px] font-black leading-none text-white no-underline">b</span>}<span className="underline underline-offset-2">{mateSnsText(app.sns_id)}</span></a>
                       </td>
                       <td className="whitespace-nowrap px-4 py-1">{formatMatePhone(app.phone)}</td>
                       <td className="whitespace-nowrap px-4 py-1">{MATE_GENDERS[app.gender]}</td>
-                      <td className="px-4 py-1">{products.length ? <ul className="space-y-0.5">
-                        {products.map((product, index) => <li key={index} className="break-keep">
-                          {product.name} <span className="whitespace-nowrap font-semibold text-slate-600">· {product.size || "미입력"}</span>
-                        </li>)}
-                      </ul> : <span className="text-slate-500">{mateActivityProducts(own).map((product) => product.name).join(", ")}</span>}</td>
+                      <td className="px-4 py-1">{!selected.closed_at && answer ? <MateEditSwitch view={view} edit={<MateResponseEditor key={app.id + (answer?.updated_at ?? "")} round={round} activity={selected.activity_no} applicationId={app.id}
+                            pickCount={matePickCount(selected)}
+                            products={(matePickCount(selected) ? mateActivityProducts(selected) : mateActivityProducts(own)).map(({ id, name, size_options, color_options }) => ({ id, name, size_options, color_options }))}
+                            initial={(() => {
+                              const ids = assignmentIds.get(app.id) ?? [];
+                              const ordered = mateActivityProducts(selected).filter((product) => ids.includes(product.id));
+                              const saved: Record<string, { size: string; color: string }> = {};
+                              if (answer?.choice === "yes") {
+                                if (ordered[0] && answer.size) saved[ordered[0].id] = { size: answer.size, color: answer.color ?? "" };
+                                for (const extra of answer.additional_selections ?? []) saved[extra.product_id] = { size: extra.size, color: extra.color ?? "" };
+                              }
+                              return { choice: answer?.choice ?? "", reason: answer?.decline_reason ?? "", selections: saved,
+                                chosen: answer?.choice === "yes" && matePickCount(selected) && ids.length === matePickCount(selected) ? ids : [] };
+                            })()} />} /> : view}</td>
                       <td className="whitespace-nowrap py-1 tabular-nums">{answer?.updated_at
                         ? <time dateTime={answer.updated_at} title={formatMateDateTime(answer.updated_at)}>{formatMateShortDate(answer.updated_at)}</time> : "—"}</td>
                       <td className="whitespace-nowrap px-3 py-1">{result
-                        ? <a href={result} target="_blank" rel="noreferrer" className="text-blue-800 underline">인스타그램</a> : "—"}</td>
+                        ? <a href={result} target="_blank" rel="noreferrer" title={answer?.result_submitted_at ? formatMateDateTime(answer.result_submitted_at) : undefined}
+                          className="text-blue-800 tabular-nums underline">{answer?.result_submitted_at ? formatMateShortDate(answer.result_submitted_at) : "제출"}</a> : "—"}</td>
                       <td className="whitespace-nowrap py-1">{result && (!ratings?.error || !comments?.error)
                         ? <span className="inline-flex items-center gap-2">
                           {!ratings?.error && <MateStarRating round={round} activity={selected.activity_no} applicationId={app.id} name={app.name}
@@ -223,8 +280,6 @@ export default async function ActivityManagement({ search, direct = false, embed
                           {!comments?.error && <MateResultComment round={round} activity={selected.activity_no} applicationId={app.id} name={app.name}
                             comment={commentTexts.get(mateRatingKey(selected.activity_no, app.id)) ?? ""} />}
                         </span> : "—"}</td>
-                      <td className="whitespace-nowrap py-1 tabular-nums">{answer?.result_submitted_at
-                        ? <time dateTime={answer.result_submitted_at} title={formatMateDateTime(answer.result_submitted_at)}>{formatMateShortDate(answer.result_submitted_at)}</time> : "—"}</td>
                       {!selected.closed_at && <td className="whitespace-nowrap py-1">{result
                         ? "—" : <MateRoundRemove round={round} activity={selected.activity_no} id={app.id} name={app.name} />}</td>}
                     </tr>;
@@ -232,20 +287,13 @@ export default async function ActivityManagement({ search, direct = false, embed
                 </tbody>)}
               </table>
             </div>
-          ) : <p className="mt-4 text-sm">{targets.length ? "이 페이지에 대상이 없습니다." : "아직 추가한 인원이 없습니다. 위의 인원 추가를 눌러 보낼 메이트를 골라 주세요."}</p>}
-          {costs && progress && <div className="mt-3">
-            <ActivitySummary label="회차 비용 합계" fields={[
-              { label: "참여 인원", value: `${progress.joined.toLocaleString("ko-KR")}명` },
-              { label: "제품비", value: formatMateWon(costs.products) },
-              { label: <>택배비 <span className="whitespace-nowrap">(1인 {formatMateWon(MATE_SHIPPING_COST)})</span></>, value: formatMateWon(costs.shipping) },
-              { label: "총비용", value: formatMateWon(costs.total), emphasize: true },
-            ]} />
-          </div>}
+          ) : targets.length ? <p className="mt-4 text-sm">이 페이지에 대상이 없습니다.</p> : null}
           {(page > 1 || page * pageSize < targets.length) && <nav aria-label="응답 목록 페이지" className="mt-4 flex items-center gap-3">
             {page > 1 && <Link className={outline} scroll={!embedded} prefetch={embedded ? false : undefined} href={detailPath(selected.activity_no, page - 1)}>이전</Link>}
             {page * pageSize < targets.length && <Link className={outline} scroll={!embedded} prefetch={embedded ? false : undefined} href={detailPath(selected.activity_no, page + 1)}>다음</Link>}
           </nav>}
         </section>}
+        </MateTableEditProvider>
       </>}
     </Container>
   );

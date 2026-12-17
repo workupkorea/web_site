@@ -2,18 +2,21 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import MateApplicantsTable from "@/components/MateApplicantsTable";
 import { redirect } from "next/navigation";
+import { cookies } from "next/headers";
+import MateViewMemory from "@/components/MateViewMemory";
+import { MateRoundPickProvider } from "@/components/MateRoundPick";
 import MateActionForm from "@/components/MateActionForm";
-import MateExcelImport from "@/components/MateExcelImport";
+import MateExcelImportDialog from "@/components/MateExcelImportDialog";
 import MateParticipantLink from "@/components/MateParticipantLink";
 import MateCohortSelect from "@/components/MateCohortSelect";
 import MateFilterForm from "@/components/MateFilterForm";
 import MateFeedStyleIcon from "@/components/MateFeedStyleIcon";
 import { getAdminMember, SUPER_ADMIN_GRADE } from "@/lib/admin-auth";
 import MarketingTabs from "../analytics/_tabs/MarketingTabs";
-import { MATE_APPLICATION_GENDERS, MATE_COHORT_STAGES, MATE_GENDERS, MATE_REGION_PREFIXES, MATE_STATUSES, MATE_STYLES, formatMateDate, formatMatePhone, mateAddressRegion, mateCohortStage, mateRoundStatus, parseRound, seoulDate, MATE_SNS_LABEL, MATE_SNS_MAX, type MateApplication, type MateApplicationFilters, type MateCohortStage, type MateRound } from "@/lib/mate";
+import { MATE_APPLICATION_GENDERS, MATE_COHORT_STAGES, MATE_GENDERS, MATE_REGION_PREFIXES, MATE_STATUSES, MATE_STYLES, formatMateDate, formatMatePhone, mateAddressRegion, mateCohortStage, mateRoundStatus, parseRound, seoulDate, MATE_SNS_LABEL, MATE_SNS_MAX, MATE_VIEW_COOKIE, type MateApplication, type MateApplicationFilters, type MateCohortStage, type MateRound } from "@/lib/mate";
 import { listMateApplications, listMateRounds } from "@/lib/mate-server";
 import { saveMateRound, saveMateApplicationInfo, updateMateApplication } from "./actions";
-import { listMateActivities, listMateActivityCohorts, listMateActivityProgress } from "@/lib/mate-activity-server";
+import { listMateActivities, listMateActivityCohorts, listMateActivityProgress, tallyMateRound, type MateRoundTally } from "@/lib/mate-activity-server";
 import { type MateActivity, type MateActivityProgress } from "@/lib/mate-activities";
 import ActivityManagement from "./activities/activity-management";
 import ActivityStatistics from "./activities/activity-statistics";
@@ -27,7 +30,7 @@ const inputClass = "min-h-11 min-w-0 w-full rounded-md border border-slate-300 b
 const buttonClass = "inline-flex min-h-11 items-center justify-center rounded-md bg-slate-900 px-4 py-2 font-semibold text-white hover:bg-slate-700 disabled:opacity-60";
 const outlineClass = "inline-flex min-h-11 items-center justify-center rounded-md border border-slate-300 bg-white px-4 py-2 font-semibold hover:bg-slate-50";
 const panel = "min-w-0 py-3";
-const filterClass = "min-h-11 max-w-48 rounded-md border border-slate-300 bg-white px-2 text-sm md:min-h-9";
+const filterClass = "min-h-11 min-w-0 cursor-pointer bg-transparent px-2 text-sm focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-800 md:min-h-9";
 const pageSize = 25;
 const selectedRosterLimit = 1000;
 const submittedTime = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", dateStyle: "medium", timeStyle: "short" });
@@ -103,13 +106,19 @@ function ApplicantDetail({ opened }: { opened: MateApplication }) {
     [["피드 스타일", opened.feed_styles.map((key) => MATE_STYLES[key]).join(", ")],
       ["성별", MATE_GENDERS[opened.gender]], ["연락처", formatMatePhone(opened.phone)], ["키", `${opened.height_cm} cm`]],
     [["접수 일시 (KST)", submittedTime.format(new Date(opened.submitted_at))],
-      ["보유 종료일", formatMateDate(opened.retain_through)], ["주소", opened.address], ["지원 내용·비고", opened.message || "—"]],
+      ["보유 종료일", formatMateDate(opened.retain_through)],
+      ["개인 링크 발급", opened.link_issued_at ? `${opened.link_first_issued_at && (opened.link_version ?? 0) > 0 ? `${submittedTime.format(new Date(opened.link_first_issued_at))} 최초 · ` : ""}${submittedTime.format(new Date(opened.link_issued_at))} ${(opened.link_version ?? 0) > 0 ? "재발급" : "발급"}` : "—"], ["주소", opened.address], ["지원 내용·비고", opened.message || "—"]],
   ];
 
   return (
     <section className="rounded-md border border-slate-200 bg-white p-2.5 sm:p-3">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-base font-bold">{opened.name} 지원서 <span className="ml-1 text-sm font-medium text-slate-600">· {MATE_STATUSES[opened.status]}</span></h3>
+        <div className="flex flex-wrap items-center gap-2">
+          <h3 className="text-base font-bold">{opened.name} 지원서 <span className="ml-1 text-sm font-medium text-slate-600">· {MATE_STATUSES[opened.status]}</span></h3>
+          {opened.status === "selected" && opened.link_issued_at && <span className="[&_button]:min-h-7 [&_button]:px-2 [&_button]:text-xs">
+            <MateParticipantLink application={opened} detail />
+          </span>}
+        </div>
         <div className="flex flex-wrap items-center gap-2">
           <MateActionForm key={opened.id} action={updateMateApplication} className="flex flex-wrap items-center gap-2"
             buttonClassName="min-h-9 rounded-md bg-slate-900 px-3 text-sm font-semibold text-white disabled:opacity-60" submitLabel="상태 저장">
@@ -137,10 +146,6 @@ function ApplicantDetail({ opened }: { opened: MateApplication }) {
           </table>
         ))}
       </div>
-      <details key={opened.id} className="mt-2 rounded-md border border-slate-200">
-        <summary className="flex min-h-11 cursor-pointer items-center px-2.5 text-sm font-bold hover:bg-slate-50 md:min-h-9">지원 정보 수정</summary>
-        <div className="border-t border-slate-200 p-2.5"><ApplicantEditForm application={opened} /></div>
-      </details>
     </section>
   );
 }
@@ -185,6 +190,11 @@ export default async function AdminMatePage({ searchParams }: {
   const admin = await getAdminMember();
   if (!admin) redirect("/member/login?from=admin");
   const search = await searchParams;
+  // 탭 정보 없이 들어오면(메뉴·뒤로가기 링크) 마지막으로 보던 화면을 연다.
+  if (!search.stage && !search.activity && !search.create) {
+    const saved = new URLSearchParams((await cookies()).get(MATE_VIEW_COOKIE)?.value);
+    if (saved.has("stage") && (!search.round || saved.get("round") === search.round)) redirect(`/admin/mate?${saved}`);
+  }
   const [{ data, error }, activityCohorts] = await Promise.all([listMateRounds(null, false), listMateActivityCohorts()]);
   const rounds = data ?? [];
   const requested = parseRound(search.round);
@@ -205,7 +215,7 @@ export default async function AdminMatePage({ searchParams }: {
     return auto === "operations" && !activityCohorts.data.has(round.round) ? "recruitment" : auto;
   };
   const explicitStage = typeof search.stage === "string" && Object.hasOwn(MATE_COHORT_STAGES, search.stage)
-    ? search.stage as MateCohortStage : null;
+    ? search.stage as MateCohortStage : search.activity ? "operations" : null;
   const stage = requestedRound
     ? explicitStage && inStage(requestedRound, explicitStage) ? explicitStage : defaultStage(requestedRound)
     : explicitStage ?? (rounds[0] ? defaultStage(rounds[0]) : "recruitment");
@@ -227,6 +237,7 @@ export default async function AdminMatePage({ searchParams }: {
   let listFailed = false;
   let ratings: Awaited<ReturnType<typeof listMateRatings>> | null = null;
   let mates: MateApplication[] | null = null;
+  let roundTally: Record<string, MateRoundTally> = {};
   let resultRecords: Awaited<ReturnType<typeof listMateResultRecords>> | null = null;
   if (!creating && selected && stage !== "recruitment") {
     const [activities, progress] = await Promise.all([
@@ -254,6 +265,7 @@ export default async function AdminMatePage({ searchParams }: {
     const result = await listMateApplications(selected.round, operating ? "selected" : status, 0, operating ? selectedRosterLimit : page * pageSize,
       { feed, gender, region, pendingOnly: !operating });
     applications = result.data ?? [];
+    if (operating) roundTally = await tallyMateRound(selected.round);
     count = result.count ?? 0;
     listFailed = Boolean(result.error);
   }
@@ -277,10 +289,10 @@ export default async function AdminMatePage({ searchParams }: {
     return `/admin/mate?${query}`;
   }
 
-  const applicantsTitle = selected ? `${selected.round}기 ${operating ? "선정 메이트" : "지원자"}${listFailed ? "" : ` ${count.toLocaleString("ko-KR")}명`}` : "";
+  const applicantsTitle = selected ? `${operating ? "선정 메이트" : "지원자"}${listFailed ? "" : ` ${count.toLocaleString("ko-KR")}명`}` : "";
   const cohortSelector = (
-    <MateCohortSelect key={selected?.round} value={selected?.round} stage={stage}
-      options={visibleRounds.map((round) => ({ value: round.round, label: `${round.round}기 · ${stage === "recruitment" ? mateRoundStatus(round, today) : MATE_COHORT_STAGES[stage]}` }))} />
+    <MateCohortSelect key={selected?.round} value={selected?.round} stage={stage} hideLabel
+      options={visibleRounds.map((round) => ({ value: round.round, label: stage === "recruitment" ? `${round.round}기 · ${mateRoundStatus(round, today)}` : `${round.round}기` }))} />
   );
   const toolbarButton = "inline-flex min-h-9 items-center rounded-md border px-3 text-sm font-bold";
   const secondaryButton = toolbarButton + " border-slate-300 bg-slate-50 text-slate-800 hover:bg-slate-100";
@@ -296,11 +308,24 @@ export default async function AdminMatePage({ searchParams }: {
   if (region) excelQuery.set("region", region);
   const excelHref = `/api/admin/mate/applications?${excelQuery}`;
   const newCohort =<Link href={`${recruitmentHref}&create=1`} className={primaryButton}>새 기수 등록</Link>;
+  const activityTabs = activities.length > 0 ? (
+<nav aria-label="활동 회차 선택" className="flex min-w-0 max-w-full gap-1 overflow-x-auto">
+              {[...activities].reverse().map((activity) => {
+                const active = openedActivity === activity.activity_no;
+                return <Link key={activity.activity_no} href={overviewHref(page, activity.activity_no)} scroll={false} prefetch={false}
+                  aria-current={active ? "page" : undefined} title={activity.product_name}
+                  className={`inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-md px-3 text-sm font-bold md:min-h-9 ${active
+                    ? "bg-blue-50 text-blue-900 ring-1 ring-inset ring-blue-800" : "text-slate-600 hover:bg-slate-100"}`}>
+                  {activity.activity_no}회차
+                </Link>;
+              })}
+            </nav>
+  ) : null;
   const inlinePanel = openedActivity !== null && selected ? (
     <ActivityManagement
       search={{ round: String(selected.round), activity: typeof openedActivity === "number" ? String(openedActivity) : undefined,
         create: openedActivity === "new" ? "1" : undefined, page: search.activityPage }}
-      embedded={{ activities: activityList, progress: activityProgress.data ?? [], ratings,
+      embedded={{ tabs: activityTabs, activities: activityList, progress: activityProgress.data ?? [], ratings,
         href: (activity, pageNumber) => overviewHref(page, activity, pageNumber ? String(pageNumber) : "") }}
     />
   ) : null;
@@ -321,30 +346,33 @@ export default async function AdminMatePage({ searchParams }: {
       round={selected.round}
       title={applicantsTitle}
       quotas={{ outdoor: selected.outdoor_quota, work: selected.work_quota, lifestyle: selected.lifestyle_quota }}
-      paginated={count > applications.length}
       selectedView={operating}
       filter={<>
       <MateFilterForm>
         <input type="hidden" name="round" value={selected.round} />
         <input type="hidden" name="stage" value={stage} />
-        {!operating && <select aria-label="심사 상태" className={filterClass} name="status" defaultValue={status}>
-          <option value="">심사 상태 전체</option>
-          {Object.entries(MATE_STATUSES).filter(([value]) => value !== "selected")
-            .map(([value, label]) => <option value={value} key={value}>{label}</option>)}
-        </select>}
-        <select aria-label="피드 스타일" className={filterClass} name="feed" defaultValue={feed ?? ""}>
-          <option value="">피드 스타일 전체</option>
-          {Object.entries(MATE_STYLES).map(([value, label]) => <option value={value} key={value}>{label}</option>)}
-        </select>
-        <select aria-label="성별" className={filterClass} name="gender" defaultValue={gender ?? ""}>
-          <option value="">성별 전체</option>
-          {Object.entries(MATE_APPLICATION_GENDERS).map(([value, label]) => <option value={value} key={value}>{label}</option>)}
-        </select>
-        <select aria-label="주소지 지역" className={filterClass} name="region" defaultValue={region ?? ""}>
-          <option value="">지역 전체</option>
-          {Object.keys(MATE_REGION_PREFIXES).map((value) => <option key={value}>{value}</option>)}
-        </select>
+        <div className="grid min-w-0 grid-flow-col auto-cols-fr divide-x divide-slate-200 overflow-hidden rounded-md border border-slate-300 bg-white sm:auto-cols-auto">
+          {!operating && <select aria-label="심사 상태" className={filterClass} name="status" defaultValue={status}>
+            <option value="">상태 전체</option>
+            {Object.entries(MATE_STATUSES).filter(([value]) => value !== "selected")
+              .map(([value, label]) => <option value={value} key={value}>{label}</option>)}
+          </select>}
+          <select aria-label="피드 스타일" className={filterClass} name="feed" defaultValue={feed ?? ""}>
+            <option value="">스타일 전체</option>
+            {Object.entries(MATE_STYLES).map(([value, label]) => <option value={value} key={value}>{label}</option>)}
+          </select>
+          <select aria-label="성별" className={filterClass} name="gender" defaultValue={gender ?? ""}>
+            <option value="">성별 전체</option>
+            {Object.entries(MATE_APPLICATION_GENDERS).map(([value, label]) => <option value={value} key={value}>{label}</option>)}
+          </select>
+          <select aria-label="주소지 지역" className={filterClass} name="region" defaultValue={region ?? ""}>
+            <option value="">지역 전체</option>
+            {Object.keys(MATE_REGION_PREFIXES).map((value) => <option key={value}>{value}</option>)}
+          </select>
+        </div>
       </MateFilterForm>
+      {(status || feed || gender || region) && <Link href={`/admin/mate?stage=${stage}&round=${selected.round}`} scroll={false}
+        className="inline-flex min-h-11 items-center px-1 text-sm font-semibold text-slate-600 underline underline-offset-2 md:min-h-9">초기화</Link>}
       <a href={excelHref} download className={secondaryButton + " min-h-11 md:min-h-9"}>엑셀 다운로드</a>
       </>}
       rows={applications.map((application) => ({
@@ -358,13 +386,10 @@ export default async function AdminMatePage({ searchParams }: {
         gender: MATE_GENDERS[application.gender],
         reviewStatus: application.status,
         detail: <ApplicantDetail opened={application} />,
+        editForm: <ApplicantEditForm application={application} />,
+        linkIssued: Boolean(application.link_issued_at),
+        tally: operating ? roundTally[application.id] ?? { assigned: 0, joined: 0, declined: 0 } : undefined,
         participantLink: operating ? <MateParticipantLink application={application} /> : null,
-        manage: operating ? <MateActionForm action={updateMateApplication} submitLabel="선정 취소"
-          buttonClassName="min-h-11 rounded-md border border-red-200 px-3 text-sm font-bold text-red-700 hover:bg-red-50 disabled:opacity-40 md:min-h-7 md:px-2 md:text-xs">
-          <input type="hidden" name="round" value={application.round} />
-          <input type="hidden" name="id" value={application.id} />
-          <input type="hidden" name="status" value="reviewing" />
-        </MateActionForm> : null,
       }))}
     >
     {listFailed && <p role="alert" className="mt-3 text-sm text-red-700">지원자 목록을 불러오지 못했습니다.</p>}
@@ -373,6 +398,7 @@ export default async function AdminMatePage({ searchParams }: {
       <Link href={overviewHref(page + 1)} scroll={false} prefetch={false} className={outlineClass}>
         더보기 ({applications.length.toLocaleString("ko-KR")} / {count.toLocaleString("ko-KR")}명)
       </Link>
+      <Link href={overviewHref(Math.ceil(count / pageSize))} scroll={false} prefetch={false} className={outlineClass}>전체 보기</Link>
     </nav>}
     </MateApplicantsTable>
   </section>
@@ -381,8 +407,9 @@ export default async function AdminMatePage({ searchParams }: {
   return (
     <>
     <MarketingTabs active="mate" superAdmin={admin.grade === SUPER_ADMIN_GRADE} />
+    <MateViewMemory />
     <div className="w-full min-w-0 space-y-3 bg-white p-4 text-slate-900">
-      <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-slate-200 pb-3">
+      <header className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-slate-200 pb-3">
         <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
           <h1 className="text-2xl font-black">워크업 메이트 관리</h1>
           {!creating && <nav aria-label="기수 진행 상태" className="flex max-w-full overflow-x-auto rounded-md border border-slate-200 bg-slate-100 p-0.5">
@@ -391,85 +418,58 @@ export default async function AdminMatePage({ searchParams }: {
               className={`inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded px-4 text-sm font-bold focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-800 md:min-h-9 ${stage === key
                 ? "bg-white text-blue-900 shadow-sm" : "text-slate-600 hover:text-slate-900"}`}>{label}</Link>)}
           </nav>}
+          {!creating && selected && stage !== "operations" && cohortSelector}
+          {!creating && selected && stage === "ended" && <p className="text-sm text-slate-600">활동 종료일 {formatMateDate(selected.retain_through)}</p>}
         </div>
-        {!creating && stage === "recruitment" && <div className="flex flex-wrap items-center gap-2">
+        {!creating && selected && stage === "recruitment" && <details key={selected.round} className="peer group ml-auto min-w-0 open:order-last open:w-full">
+          <summary className={secondaryButton + " min-h-11 cursor-pointer list-none gap-1.5 md:min-h-9 [&::-webkit-details-marker]:hidden"}>
+            모집 설정
+            <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6"
+              className="size-4 text-slate-600 group-open:rotate-180">
+              <path d="m5 8 5 5 5-5" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </summary>
+          <div className="mt-2 rounded-lg border border-slate-200 px-4 pb-4"><RoundForm round={selected} /></div>
+        </details>}
+        {!creating && stage === "recruitment" && <div className="ml-auto flex flex-wrap items-center gap-2 peer-[&:not([open])]:ml-0">
           {selected && <Link target="_blank" rel="noreferrer"
             href={`/mate/${selected.round}${selected.published ? "" : "?preview=1"}`}
             className={secondaryButton} aria-label="접수 페이지 열기 (새 탭)">접수 페이지 열기<NewTabIcon /></Link>}
           {newCohort}
         </div>}
-        {selected && !creating && stage === "operations" && <div className="flex flex-wrap items-center gap-2">
+        {selected && !creating && stage === "operations" && <><div className="ml-auto flex flex-wrap items-center gap-2">
+          {cohortSelector}
+          <Link href={overviewHref(page, openedActivity === "new" ? null : "new")} scroll={false} prefetch={false}
+            aria-expanded={openedActivity === "new"}
+            className={openedActivity === "new" ? secondaryButton : primaryButton}>{openedActivity === "new" ? "추가 닫기" : "활동 회차 추가"}</Link>
           <Link href={`/admin/mate/overview?round=${selected.round}`} className={secondaryButton}>회차 통합 통계</Link>
           <Link target="_blank" rel="noreferrer" href={`/admin/mate/results?round=${selected.round}`}
             className={contentButton} aria-label="콘텐츠 취합 (새 탭)">콘텐츠 취합<NewTabIcon /></Link>
-        </div>}
+        </div>
+        <MateExcelImportDialog key={selected.round} round={selected.round} />
+        </>}
       </header>
       {error || activityCohorts.error ? <p role="alert" className={panel}>모집 설정을 불러올 수 없습니다. 데이터베이스 연결 및 마이그레이션 적용 상태를 확인해 주세요.</p> : (
         <>
-          {!creating && selected && stage === "recruitment" && <>
-            <section className={panel} aria-labelledby="mate-recruitment-settings">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 id="mate-recruitment-settings" className="text-lg font-bold">{selected.round}기 모집 관리</h2>
-                {cohortSelector}
-              </div>
-              <details key={selected.round} className="group mt-3 min-w-0 overflow-hidden rounded-lg border border-slate-200">
-                <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 bg-slate-50 px-4 py-2 font-bold hover:bg-slate-100 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-800 [&::-webkit-details-marker]:hidden">
-                  모집 설정
-                  <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6"
-                    className="size-4 text-slate-600 group-open:rotate-180">
-                    <path d="m5 8 5 5 5-5" strokeLinecap="round" strokeLinejoin="round" />
-                  </svg>
-                </summary>
-                <div className="border-t border-slate-200 px-4 pb-4"><RoundForm round={selected} /></div>
-              </details>
-            </section>
-            {applicantsSection}
-          </>}
+          {!creating && selected && stage === "recruitment" && applicantsSection}
           {creating && newRoundSection}
           {!creating && !selected && <section className={panel + " flex flex-wrap items-center justify-between gap-2"}>
             <p className="text-sm text-slate-600">{stage === "recruitment" ? "모집을 준비 중이거나 진행 중인 기수가 없습니다."
               : stage === "operations" ? "운영 중인 기수가 없습니다." : "종료된 기수가 없습니다."}</p>
           </section>}
-          {!creating && selected && stage === "operations" && <section className="min-w-0" aria-labelledby="mate-published-activities">
+          {!creating && selected && stage === "operations" && <MateRoundPickProvider><section className="min-w-0" aria-labelledby="mate-published-activities">
             <h2 id="mate-published-activities" className="sr-only">{selected.round}기 활동 회차</h2>
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-              <MateCohortSelect key={selected.round} value={selected.round} stage={stage} hideLabel
-                options={visibleRounds.map((round) => ({ value: round.round, label: `${round.round}기` }))} />
-              {activities.length > 0 && <nav aria-label="활동 회차 선택" className="flex min-w-0 max-w-full gap-1 overflow-x-auto">
-                {[...activities].reverse().map((activity) => {
-                  const active = openedActivity === activity.activity_no;
-                  return <Link key={activity.activity_no} href={overviewHref(page, activity.activity_no)} scroll={false} prefetch={false}
-                    aria-current={active ? "page" : undefined} title={activity.product_name}
-                    className={`inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-md px-3 text-sm font-bold md:min-h-9 ${active
-                      ? "bg-blue-50 text-blue-900 ring-1 ring-inset ring-blue-800" : "text-slate-600 hover:bg-slate-100"}`}>
-                    {activity.activity_no}회차
-                  </Link>;
-                })}
-              </nav>}
-              <Link href={overviewHref(page, openedActivity === "new" ? null : "new")} scroll={false} prefetch={false}
-                aria-expanded={openedActivity === "new"}
-                className={openedActivity === "new" ? secondaryButton : primaryButton}>{openedActivity === "new" ? "추가 닫기" : "활동 회차 추가"}</Link>
-            </div>
+            {openedActivity === null && activityTabs}
             {(activityList.error || activityProgress.error) &&<p role="alert" className="mt-2 text-sm text-red-700">활동 회차를 불러오지 못했습니다.</p>}
-            {inlinePanel ?? (!activityList.error && <p className="mt-3 text-sm text-slate-600">등록된 활동 회차가 없습니다.</p>)}
-            <details key={selected.round} className="mt-3 min-w-0 overflow-hidden rounded-lg border border-slate-200">
-              <summary className="flex min-h-11 cursor-pointer items-center bg-slate-50 px-4 py-2 text-sm font-bold hover:bg-slate-100">
-                선정 메이트 엑셀 등록
-              </summary>
-              <div className="border-t border-slate-200 p-3"><MateExcelImport round={selected.round} /></div>
-            </details>
+            {inlinePanel}
             {applicantsSection}
             {activities.length > 0 && mates && ratings && !ratings.error && <div className="mt-3">
               <MateScoreSummary activities={activities} mates={mates} ratings={ratings.data}
                 note={`${selected.retain_through ? formatMateDate(selected.retain_through) : "활동 종료일"} 종료 후, 보관 동의 메이트만 1년 보관`}
                 emptyText="선정 메이트가 없습니다." />
             </div>}
-          </section>}
+          </section></MateRoundPickProvider>}
           {!creating && selected && stage === "ended" && <>
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 py-2">
-              {cohortSelector}
-              <p className="text-sm text-slate-600">활동 종료일 {formatMateDate(selected.retain_through)}</p>
-            </div>
             <ActivityStatistics round={selected.round} activities={activityList.data ?? []} progress={activityProgress.data ?? []}
               failed={Boolean(activityList.error || activityProgress.error)} archived />
             {resultRecords?.error

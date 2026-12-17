@@ -1,12 +1,24 @@
 "use client";
 
-import { Fragment, useState, useTransition, type ReactNode } from "react";
+import { Fragment, useEffect, useState, useTransition, type ReactNode } from "react";
 import { removeMateApplications, setMateSelection } from "@/app/admin/mate/actions";
 import { MATE_STATUSES, MATE_STYLES, mateSnsHref, mateSnsText } from "@/lib/mate";
 import MateDisclosureIcon from "./MateDisclosureIcon";
 import MateFeedStyleIcon from "./MateFeedStyleIcon";
+import { useRoundPick } from "./MateRoundPick";
 
 type FeedStyle = keyof typeof MATE_STYLES;
+
+/** 블로그 주소에서 아이디만 뽑는다(naver는 첫 경로, tistory 등은 서브도메인). */
+function blogId(url: string) {
+  try {
+    const { hostname, pathname } = new URL(url);
+    const first = pathname.split("/").filter(Boolean)[0];
+    return first ?? hostname.split(".")[0];
+  } catch {
+    return url;
+  }
+}
 
 const statusColors = {
   received: "border-slate-200 bg-slate-50 text-slate-700",
@@ -15,7 +27,8 @@ const statusColors = {
   not_selected: "border-rose-200 bg-rose-50 text-rose-900",
 } satisfies Record<keyof typeof MATE_STATUSES, string>;
 const summaryCell = "inline-flex items-center gap-1 whitespace-nowrap rounded border px-2 py-1";
-const applicantColumns = ["지원자", "SNS", "피드 스타일", "연락처", "주소지 지역", "성별", "심사 상태"];
+const applicantColumns = ["지원자", "SNS", "피드 스타일", "연락처", "주소지 지역", "성별", "심사 상태", "정보수정"];
+const progressColumn = "진행 회차 (보냄/승인)";
 
 type Row = {
   id: string;
@@ -28,30 +41,56 @@ type Row = {
   gender: string;
   reviewStatus: keyof typeof MATE_STATUSES;
   detail: ReactNode;
+  /** "정보수정" 팝업에 들어갈 지원 정보 수정 폼 */
+  editForm?: ReactNode;
   participantLink?: ReactNode;
   manage?: ReactNode;
+  /** 운영 중: 지정·참여·거절한 회차 수 */
+  /** 개인 링크 발급 여부. 미발급이면 회차 대상에 넣을 수 없다. */
+  linkIssued?: boolean;
+  tally?: { assigned: number; joined: number; declined: number };
 };
 
-export default function MateApplicantsTable({ rows, round, title, quotas, paginated, filter, children, selectedView = false }: {
+export default function MateApplicantsTable({ rows: allRows, round, title, quotas, filter, children, selectedView = false }: {
   rows: Row[];
   round: number;
   title: string;
   quotas: Record<FeedStyle, number | null>;
-  paginated: boolean;
   filter: ReactNode;
   children?: ReactNode;
   /** 운영 중 탭: 선정 메이트만 보여주고 개인 링크·선정 관리 열을 더한다. */
   selectedView?: boolean;
 }) {
-  const columns = selectedView ? [...applicantColumns, "개인 링크", "선정 관리"] : applicantColumns;
+  const pick = useRoundPick();
+  // 활동 회차에 인원을 추가하는 중에는 이미 들어 있는 메이트를 표시하고 고르지 못하게 한다.
+  const picking = selectedView && pick.picking;
+  const assigned = new Set(pick.target?.assigned);
+  // 인원을 추가하는 중에는 이미 이 회차에 들어 있는 메이트를 목록에서 뺀다.
+  const rows = picking ? allRows.filter((row) => !assigned.has(row.id)) : allRows;
+  const [folded, setFolded] = useState(false);
+  const columns = selectedView ? [...applicantColumns, progressColumn, ...(picking ? [`${pick.target?.activity}회차`] : []), "개인 링크"] : applicantColumns;
   const columnCount = columns.length + 1;
   const [expanded, setExpanded] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const editingRow = rows.find((row) => row.id === editingId);
   const [checked, setChecked] = useState<string[]>([]);
   const [message, setMessage] = useState("");
   const [copyStatus, setCopyStatus] = useState<{ id: string; copied: boolean } | null>(null);
   const [pending, startTransition] = useTransition();
   const selected = checked.filter((id) => rows.some((row) => row.id === id));
-  const all = rows.length > 0 && selected.length === rows.length;
+  const blocked = (row: Row) => picking && (assigned.has(row.id) || !row.linkIssued);
+  const selectable = rows.filter((row) => !blocked(row));
+  const all = selectable.length > 0 && selectable.every((row) => selected.includes(row.id));
+  const selectedKey = selected.join(",");
+  const { setSelected, clearSignal } = pick;
+  useEffect(() => { setSelected(selectedKey ? selectedKey.split(",") : []); }, [selectedKey, setSelected]);
+  useEffect(() => { setChecked([]); }, [clearSignal]);
+  // 위 인원 추가 패널의 피드 스타일 버튼이 바꾼 선택을 표에 반영한다.
+  const pickedKey = pick.selected.join(",");
+  useEffect(() => {
+    if (picking && pickedKey !== selectedKey) setChecked(pickedKey ? pickedKey.split(",") : []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pickedKey, picking]);
   const groups = [
     ...(Object.keys(MATE_STYLES) as FeedStyle[]).map((style) => ({
       style, label: MATE_STYLES[style], members: rows.filter((row) => row.primaryFeedStyle === style),
@@ -89,35 +128,43 @@ export default function MateApplicantsTable({ rows, round, title, quotas, pagina
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-        <h2 className="text-lg font-bold">{title}</h2>
+        <div className="flex items-center gap-2">
+          <h2 className="text-lg font-bold">{title}</h2>
+            <button type="button" aria-expanded={!folded} onClick={() => setFolded(!folded)}
+            className="inline-flex min-h-11 items-center rounded-md border border-slate-300 bg-white px-3 text-sm font-bold text-slate-800 hover:bg-slate-50 md:min-h-9">
+            {folded ? "목록 펼치기" : "목록 접기"}
+          </button>
+        </div>
         <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
           {filter}
-          <button type="button" disabled={!selected.length || pending} onClick={changeSelection}
-            className="min-h-11 rounded-md border border-blue-800 bg-blue-800 px-3 text-sm font-bold text-white hover:bg-blue-900 disabled:opacity-40 md:min-h-9">
-            {selectedView ? "선택 선정 취소" : "선택 선정"}{selected.length ? ` (${selected.length})` : ""}
+          {selected.length > 0 && <>
+          <button type="button" disabled={pending} onClick={changeSelection}
+            className={`min-h-11 rounded-md border px-3 text-sm font-bold text-white disabled:opacity-40 md:min-h-9 ${selectedView
+              ? "border-red-700 bg-red-700 hover:bg-red-800" : "border-blue-800 bg-blue-800 hover:bg-blue-900"}`}>
+            {selectedView ? "선정 취소" : "선택 선정"} ({selected.length})
           </button>
-          <button type="button" disabled={!selected.length || pending} onClick={remove}
+          {!picking && <button type="button" disabled={pending} onClick={remove}
             className="min-h-11 rounded-md border border-red-200 px-3 text-sm font-bold text-red-700 hover:bg-red-50 disabled:opacity-40 md:min-h-9">
-            {pending ? "처리 중…" : `선택 삭제${selected.length ? ` (${selected.length})` : ""}`}
-          </button>
+            {pending ? "처리 중…" : `선택 삭제 (${selected.length})`}
+          </button>}
+          </>}
         </div>
       </div>
       {message && <p role="status" className="mt-2 text-sm">{message}</p>}
       <p role="status" className="sr-only">{copyStatus?.copied ? "SNS 정보를 복사했습니다." : ""}</p>
-      {paginated && rows.length > 0 && <p className="mt-2 text-xs text-slate-600">그룹별 지원자 수는 불러온 지원자 기준입니다.</p>}
-      {rows.length > 0 && (
+      {!folded && rows.length > 0 && (
         <div className="mt-2 overflow-x-auto rounded-md border border-slate-200">
-          <table className="w-full min-w-[900px] text-center text-sm [&_tr>*:not(:last-child)]:border-r [&_tr>*]:border-slate-200" aria-label="지원자 목록">
+          <table className="w-full min-w-[1100px] text-center text-sm [&_tr>*:not(:last-child)]:border-r [&_tr>*]:border-slate-200" aria-label="지원자 목록">
             <thead className="bg-slate-100 text-slate-800">
               <tr>
                 <th className="w-10 px-2 py-1" scope="col">
                   <label className="flex cursor-pointer items-center justify-center">
                     <input type="checkbox" aria-label="현재 목록 전체 선택" checked={all} disabled={pending}
-                      onChange={() => setChecked(all ? [] : rows.map((row) => row.id))} />
+                      onChange={() => setChecked(all ? [] : selectable.map((row) => row.id))} />
                   </label>
                 </th>
                 {columns.map((label) => (
-                  <th key={label} scope="col" className="px-3 py-2 font-bold">{label}</th>
+                  <th key={label} scope="col" className="whitespace-nowrap px-3 py-2 font-bold">{label}</th>
                 ))}
               </tr>
             </thead>
@@ -155,11 +202,11 @@ export default function MateApplicantsTable({ rows, round, title, quotas, pagina
                     <tr className={open || selected.includes(row.id) ? "bg-blue-50" : "hover:bg-slate-50"}>
                       <td className="px-2 py-0.5">
                         <label className="flex cursor-pointer items-center justify-center">
-                          <input type="checkbox" aria-label={`${row.name} 지원서 선택`} disabled={pending} checked={selected.includes(row.id)}
+                          <input type="checkbox" aria-label={`${row.name} 지원서 선택`} disabled={pending || blocked(row)} checked={selected.includes(row.id)}
                             onChange={(event) => setChecked(event.target.checked ? [...selected, row.id] : selected.filter((id) => id !== row.id))} />
                         </label>
                       </td>
-                      <th scope="row" className="px-3 py-0.5">
+                      <th scope="row" className="whitespace-nowrap px-3 py-0.5">
                         <button type="button" onClick={() => setExpanded(open ? null : row.id)}
                           aria-expanded={open} aria-controls={open ? detailId : undefined}
                           className="inline-flex min-h-11 items-center gap-2 font-bold text-blue-800 md:min-h-9">
@@ -170,7 +217,13 @@ export default function MateApplicantsTable({ rows, round, title, quotas, pagina
                       <td className="whitespace-nowrap px-3 py-0.5">
                         <div className="inline-flex items-center gap-1">
                           <a href={mateSnsHref(row.snsId)} target="_blank" rel="noreferrer"
-                            className="inline-flex min-h-11 items-center font-medium text-blue-800 underline underline-offset-2 md:min-h-9"><span className="max-w-48 truncate">{mateSnsText(row.snsId)}</span></a>
+                            className={`inline-flex min-h-11 items-center font-medium text-blue-800 md:min-h-9${row.snsId.startsWith("https://") ? "" : " underline underline-offset-2"}`}
+                            title={row.snsId.startsWith("https://") ? row.snsId : undefined}
+                            aria-label={row.snsId.startsWith("https://") ? `${row.name} 블로그 열기` : undefined}>
+                            {row.snsId.startsWith("https://")
+                              ? <span className="inline-flex items-center gap-1 no-underline"><span className="inline-flex size-3.5 items-center justify-center rounded-full bg-emerald-500 text-[9px] font-black leading-none text-white">b</span><span className="max-w-40 truncate text-blue-800 underline underline-offset-2">{blogId(row.snsId)}</span></span>
+                              : <span className="max-w-48 truncate">{mateSnsText(row.snsId)}</span>}
+                          </a>
                           <button type="button" onClick={() => void copyId(row)} aria-label={`${row.snsId} 아이디 복사`}
                             className="inline-flex size-9 items-center justify-center rounded text-slate-600 hover:bg-slate-100 hover:text-blue-800 md:size-7"
                             title={copyStatus?.id === row.id && copyStatus.copied ? "복사 완료" : "아이디 복사"}>
@@ -185,18 +238,28 @@ export default function MateApplicantsTable({ rows, round, title, quotas, pagina
                       </td>
                       <td className="px-3 py-0.5">{row.feedStyle}</td>
                       <td className="whitespace-nowrap px-3 py-0.5 tabular-nums">{row.phone}</td>
-                      <td className="px-3 py-0.5">{row.region}</td>
-                      <td className="px-3 py-0.5">{row.gender}</td>
+                      <td className="whitespace-nowrap px-3 py-0.5">{row.region}</td>
+                      <td className="whitespace-nowrap px-3 py-0.5">{row.gender}</td>
                       <td className="whitespace-nowrap px-3 py-0.5">
                         <span className={row.reviewStatus === "selected" ? "rounded bg-blue-50 px-2 py-0.5 font-semibold text-blue-800" : "text-slate-700"}>
                           {MATE_STATUSES[row.reviewStatus]}
                         </span>
                       </td>
+                      <td className="whitespace-nowrap px-3 py-0.5">
+                        {row.editForm && <button type="button" onClick={() => setEditingId(row.id)}
+                          className="inline-flex min-h-11 items-center rounded-md border border-slate-300 bg-white px-2.5 text-xs font-bold text-slate-800 hover:bg-slate-50 md:min-h-7">정보수정</button>}
+                      </td>
                       {selectedView && <>
+                        <td className="whitespace-nowrap px-3 py-1 tabular-nums">
+                          <strong>{row.tally?.assigned ?? 0}건</strong>
+                          <span className="text-slate-400"> / </span>
+                          <strong className="text-emerald-800">{row.tally?.joined ?? 0}건</strong>
+                          {row.tally?.declined ? <span className="ml-1 text-xs text-slate-500">거절 {row.tally.declined}</span> : null}
+                        </td>
+                        {picking && <td className="whitespace-nowrap px-3 py-1 font-semibold">{assigned.has(row.id) ? <span className="text-blue-800">대상</span> : row.linkIssued ? <span className="text-slate-400">—</span> : <span className="text-xs text-amber-700">링크 필요</span>}</td>}
                         <td className="px-3 py-1 [&>div]:justify-center [&_a]:whitespace-nowrap [&_a]:md:min-h-7 [&_a]:md:px-2 [&_a]:md:text-xs [&_button]:whitespace-nowrap [&_button]:min-h-11 [&_button]:md:min-h-7 [&_button]:md:px-2 [&_button]:md:text-xs">
                           {row.participantLink}
                         </td>
-                        <td className="whitespace-nowrap px-3 py-1">{row.manage}</td>
                       </>}
                     </tr>
                     {open && <tr id={detailId}><td colSpan={columnCount} className="bg-slate-50 p-2 text-left">{row.detail}</td></tr>}
@@ -207,7 +270,19 @@ export default function MateApplicantsTable({ rows, round, title, quotas, pagina
           </table>
         </div>
       )}
-      {children}
+      {!folded && children}
+      {editingRow?.editForm && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+        onMouseDown={(event) => { if (event.target === event.currentTarget) setEditingId(null); }}>
+        <div role="dialog" aria-modal="true" aria-label={`${editingRow.name} 지원 정보 수정`}
+          className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-md bg-white p-4 text-left shadow-xl">
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <h3 className="text-base font-bold">{editingRow.name} 지원 정보 수정</h3>
+            <button type="button" onClick={() => setEditingId(null)}
+              className="inline-flex min-h-9 items-center rounded-md border border-slate-300 bg-white px-3 text-sm font-bold text-slate-800 hover:bg-slate-50">닫기</button>
+          </div>
+          {editingRow.editForm}
+        </div>
+      </div>}
     </>
   );
 }

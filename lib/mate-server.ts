@@ -159,6 +159,24 @@ export async function importSelectedMates(round: number, retainThrough: string, 
   return { added: added.size, selected: updated.data.length };
 }
 
+export type MateImportStatus = "new" | "applicant" | "selected";
+
+/** 엑셀로 등록하기 전에, 같은 기수에 이미 있는 아이디의 등록 상태를 확인한다. */
+export async function checkMateImportIds(round: number, snsIds: string[]): Promise<Record<string, MateImportStatus> | null> {
+  const found = new Map<string, MateApplication["status"]>();
+  if (localMatePreview) {
+    for (const item of readMatePreview().applications) {
+      if (item.round === round && snsIds.includes(item.sns_id)) found.set(item.sns_id, item.status);
+    }
+  } else {
+    const { data, error } = await createAdminClient().from(APPLICATION_TABLE).select("sns_id,status")
+      .eq("round", round).in("sns_id", snsIds);
+    if (error) return null;
+    for (const item of data) found.set(item.sns_id, item.status);
+  }
+  return Object.fromEntries(snsIds.map((id) => [id, !found.has(id) ? "new" : found.get(id) === "selected" ? "selected" : "applicant"]));
+}
+
 export async function changeMateApplication(round: number, id: string, status: MateApplication["status"]) {
   if (localMatePreview) {
     const preview = readMatePreview();

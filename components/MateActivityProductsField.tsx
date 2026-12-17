@@ -1,12 +1,17 @@
 "use client";
 
+import { createPortal } from "react-dom";
+import { useMateSettingsSlot } from "./MateSettingsToggle";
 import { useEffect, useId, useRef, useState, useTransition, type ReactNode } from "react";
 import { saveInlineMateActivity, saveMateActivity, searchMateInventory } from "@/app/admin/mate/activities/actions";
 import MateActionForm from "./MateActionForm";
-import { mateSizeLabels, validMateProductUrl, type MateActivity, type MateAdminActivityProduct, type MateInventoryProduct } from "@/lib/mate-activities";
+import MateActivityImageField from "./MateActivityImageField";
+import { MATE_RANDOM_COLOR, mateActivityImagesOf, mateActivityImageVersions, mateSizeLabels, validMateProductUrl, type MateActivity, type MateAdminActivityProduct, type MateInventoryProduct } from "@/lib/mate-activities";
 
 const input = "min-h-10 w-full min-w-0 rounded-md border border-slate-300 bg-white px-3 py-2 font-normal";
 const button = "inline-flex min-h-10 items-center rounded-md border border-slate-300 bg-white px-3 text-sm font-bold disabled:opacity-50";
+// 켜고 끄는 작은 알약 버튼. 체크박스는 숨기고 선택 여부를 색으로 보여 준다.
+const BTN_CHECK = "inline-flex min-h-9 items-center justify-center rounded-md border border-slate-300 bg-white px-3 text-sm font-bold text-slate-800 hover:bg-slate-50 disabled:opacity-50 cursor-pointer has-[:checked]:border-blue-800 has-[:checked]:bg-blue-50 has-[:checked]:text-blue-900 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-blue-800";
 type ProductDraft = { id: string; name: string; sizes: string; colors: string; url: string; showUrl: boolean; cost: string; code: string };
 
 function ProductField({ children }: { children: ReactNode }) {
@@ -17,7 +22,7 @@ function fromProduct(product: MateAdminActivityProduct): ProductDraft {
     url: product.product_url ?? "", showUrl: Boolean(product.product_url), cost: product.unit_cost?.toString() ?? "", code: product.source_code ?? "" };
 }
 
-function InventoryPicker({ select, options }: { select: (item: MateInventoryProduct) => void; options: ReactNode }) {
+function InventoryPicker({ select }: { select: (item: MateInventoryProduct) => void }) {
   const searchId = useId();
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<MateInventoryProduct[]>([]);
@@ -54,45 +59,47 @@ function InventoryPicker({ select, options }: { select: (item: MateInventoryProd
   }
 
   return (
-    <div ref={pickerRef} className="rounded-md border border-slate-200 bg-white px-3 py-2"
+    <div ref={pickerRef}
       onKeyDown={(event) => { if (event.key === "Escape" && open) { event.preventDefault(); close(); } }}>
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
-        <div className="grid min-w-0 grow basis-[34rem] grid-cols-[minmax(0,1fr)_auto] items-center gap-2 sm:grid-cols-[auto_minmax(0,1fr)_auto]">
-          <label htmlFor={searchId} className="col-span-full whitespace-nowrap text-sm font-bold sm:col-span-1">입출고 리스트에서 검색</label>
-          <input id={searchId} type="search" aria-label="입출고 제품 검색어" className={input} value={query}
-            onChange={(event) => { setQuery(event.target.value); if (!event.target.value) close(); }} placeholder="제품명 또는 품번" maxLength={60}
-            onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); search(); } }} />
-          <button type="button" onClick={search} disabled={pending} className={button + " whitespace-nowrap"}>{pending ? "검색 중…" : "제품 검색"}</button>
-        </div>
-        <div className="ml-auto flex flex-wrap items-center justify-end gap-x-4">{options}</div>
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
+        <label htmlFor={searchId} className="sr-only">입출고 리스트에서 검색</label>
+        <input id={searchId} type="search" aria-label="입출고 제품 검색어" className={input} value={query}
+          onChange={(event) => { setQuery(event.target.value); if (!event.target.value) close(); }} placeholder="입출고 리스트에서 제품명·품번으로 찾기" maxLength={60}
+          onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); search(); } }} />
+        <button type="button" onClick={search} disabled={pending} className={button + " whitespace-nowrap"}>{pending ? "검색 중…" : "검색"}</button>
       </div>
       {message && <p role="status" className="mt-2 text-sm">{message}</p>}
-      {results.length > 0 && <div className="mt-2 flex justify-end">
-        <button type="button" onClick={close} className={button}>검색 결과 닫기</button>
-      </div>}
       {results.length > 0 && <ul className="mt-2 divide-y divide-slate-200">
         {results.map((item) => <li key={item.id}>
-          <button type="button" onClick={() => { select(item); close(); }} className="flex min-h-11 w-full flex-wrap items-center justify-between gap-x-4 gap-y-1 px-2 py-2 text-left text-sm hover:bg-slate-50">
+          <button type="button" data-dirty onClick={() => { select(item); close(); }} className="flex min-h-11 w-full flex-wrap items-center justify-between gap-x-4 gap-y-1 px-2 py-2 text-left text-sm hover:bg-slate-50">
             <span>{item.brand && item.brand + " "}<strong>{item.product_name}</strong> · {item.product_code}</span>
             <span>{item.cost_price ? item.cost_price.toLocaleString("ko-KR") + "원" : "원가 미등록"}</span>
           </button>
         </li>)}
+        <li className="flex justify-end pt-1"><button type="button" onClick={close} className="min-h-9 px-2 text-xs font-semibold text-slate-500 underline">결과 닫기</button></li>
       </ul>}
     </div>
   );
 }
 
-export default function MateActivityProductsField({ current, nextNumber, round, inline, children }: {
-  current: MateActivity | null; nextNumber: number; round: number; inline: boolean; children: ReactNode;
+export default function MateActivityProductsField({ current, nextNumber, round, inline }: {
+  current: MateActivity | null; nextNumber: number; round: number; inline: boolean;
 }) {
   const [products, setProducts] = useState<ProductDraft[]>(() => [
     { ...fromProduct({ id: "main", name: current?.product_name ?? "", size_options: current?.size_options ?? [],
       color_options: current?.color_options ?? [], product_url: current?.product_url ?? null,
-      source_code: current?.source_code ?? null, unit_cost: current?.unit_cost ?? null }), showUrl: false },
+      source_code: current?.source_code ?? null, unit_cost: current?.unit_cost ?? null }), showUrl: Boolean(current?.product_url) },
     ...(current?.additional_products ?? []).map(fromProduct),
   ]);
 
-  const [showInfo, setShowInfo] = useState(false);
+  const slot = useMateSettingsSlot();
+  const totalImages = current ? mateActivityImageVersions(current).length : 0;
+  const [showCommonImages, setShowCommonImages] = useState(Boolean(current && mateActivityImagesOf(current, null).length));
+  const [published, setPublished] = useState(Boolean(current?.published));
+  const infoId = useId();
+  const infoRef = useRef<HTMLTextAreaElement>(null);
+  const formId = useId();
+  const [showInfo, setShowInfo] = useState(Boolean(current?.product_info));
   const [infoTouched, setInfoTouched] = useState(false);
   const [linkTouched, setLinkTouched] = useState(false);
 
@@ -102,61 +109,105 @@ export default function MateActivityProductsField({ current, nextNumber, round, 
 
 
   return (
-    <MateActionForm action={inline ? saveInlineMateActivity : saveMateActivity} className="space-y-4"
-      buttonClassName="inline-flex min-h-10 items-center rounded-md bg-slate-900 px-3 text-sm font-bold text-white disabled:opacity-50"
+    <MateActionForm formId={formId} action={inline ? saveInlineMateActivity : saveMateActivity} className="space-y-3"
+      buttonClassName="inline-flex min-h-9 items-center justify-center rounded-md border border-slate-300 bg-white px-3 text-sm font-bold text-slate-800 hover:bg-slate-50 disabled:opacity-50"
       submitLabel={current ? "회차 설정 저장" : "활동 회차 등록"}
       successContent={inline && !current ? <p>회차 목록에서 등록한 회차를 열 수 있습니다.</p> : undefined}
       submitLeading={<>
-        <label className="inline-flex min-h-10 items-center gap-2 whitespace-nowrap text-sm font-bold">
-          <input type="checkbox" name="published" value="yes" defaultChecked={current?.published} />공개 (제품을 지정한 메이트에게만)
+        <label className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 whitespace-nowrap text-sm font-bold text-slate-700" title="제품을 지정한 메이트에게만 보입니다.">
+          <input type="checkbox" name="published" value="yes" form={formId} checked={published} onChange={(event) => setPublished(event.target.checked)} className="size-4 accent-emerald-600" />공개
         </label>
-        <button type="button" className={button} disabled={products.length >= 20} onClick={() => {
-          setProducts([...products, { id: crypto.randomUUID(), name: "", sizes: "", colors: "", url: "", showUrl: false, cost: "", code: "" }]);
-        }}>제품 추가</button>
+        {published && <label className="inline-flex min-h-9 items-center gap-1.5 whitespace-nowrap text-sm font-bold text-emerald-800">응답 마감
+          <input type="date" name="response_deadline" form={formId} defaultValue={current?.response_deadline ?? ""} min={new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" })}
+            className="min-h-9 rounded-md border border-emerald-300 bg-emerald-50 px-2 text-sm font-bold text-emerald-900" title="이 날짜까지 응답을 받습니다. 비우면 기한이 없습니다." />
+        </label>}
       </>}>
       {(controls) => <>
         <input type="hidden" name="round" value={round} />
         <input type="hidden" name="mode" value={current ? "edit" : "create"} />
         {current && <input type="hidden" name="activity_no" value={current.activity_no} />}
-        {!current && <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <h2 className="text-lg font-black">새 활동 회차</h2>
-          <label className="flex items-center gap-2 whitespace-nowrap text-sm font-bold">회차 번호
-            <input type="number" name="activity_no" min={1} max={999} defaultValue={nextNumber} className={input + " max-w-24"} required />
-          </label>
-        </div>}
-        <input name="additional_products" type="hidden" value={JSON.stringify(products.slice(1).map(({ id, name, sizes, colors, url, showUrl, cost, code }) => ({
-          id, name, sizes, colors, url: showUrl ? url : "", cost, code,
+        <div className={current && slot ? "hidden" : "flex flex-wrap items-center justify-between gap-x-4 gap-y-2"}>
+          {current ? <span /> : <>
+          <h2 className="text-2xl font-black tracking-tight">새 활동 회차</h2>
+          <label className="flex items-center gap-2 whitespace-nowrap text-sm font-bold text-slate-600">회차 번호
+            <input type="number" name="activity_no" min={1} max={999} defaultValue={nextNumber} className={input + " max-w-20 text-center text-base font-black text-slate-900"} required />
+          </label></>}
+          {slot ? createPortal(controls, slot) : controls}
+        </div>
+        <div className={`space-y-2 rounded-md border border-blue-200 bg-blue-50 px-4 py-3${current && slot ? " !mt-0" : ""}`}>
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-0">
+            <label className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 text-sm font-bold">
+              <input type="checkbox" className="size-3.5 accent-blue-800" checked={showInfo} onChange={(event) => {
+                setInfoTouched(true);
+                setShowInfo(event.target.checked);
+              }} />제품 설명
+            </label>
+            <label className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 text-sm font-bold">
+              <input type="checkbox" className="size-3.5 accent-blue-800" checked={products[0].showUrl} onChange={(event) => {
+                setLinkTouched(true);
+                change(products[0].id, { showUrl: event.target.checked });
+              }} />제품 링크
+            </label>
+            <label className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 text-sm font-bold">
+              <input type="checkbox" className="size-3.5 accent-blue-800" checked={showCommonImages} onChange={(event) => setShowCommonImages(event.target.checked)} />공통 이미지
+            </label>
+            {products.length > 1 && <label className="inline-flex min-h-8 items-center gap-2 text-sm font-bold">메이트 선택
+              <select name="product_pick_count" defaultValue={current?.product_pick_count && current.product_pick_count < products.length ? current.product_pick_count : 0}
+                className="min-h-8 rounded-md border border-slate-300 bg-white px-2 text-sm font-bold">
+                <option value={0}>지정한 제품을 모두 받기</option>
+                {products.slice(1).map((_, index) => <option key={index} value={index + 1}>{products.length}개 중 {index + 1}개 고르기</option>)}
+              </select>
+            </label>}
+            <span className="text-xs text-slate-500">설명·링크·공통 이미지는 모든 제품에 똑같이 보입니다</span>
+          </div>
+          {showInfo && <div className="grid gap-1 text-sm font-bold">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <label htmlFor={infoId} className="mr-2">제품 설명</label>
+              {([["굵게", "**", "**"], ["제목", "\n## ", ""], ["목록", "\n- ", ""]] as const).map(([label, before, after]) =>
+                <button key={label} type="button" data-dirty className={button + " !min-h-8 !px-2 text-xs"} onClick={() => {
+                  const box = infoRef.current;
+                  if (!box) return;
+                  const { selectionStart: start, selectionEnd: end, value } = box;
+                  box.setRangeText(before + (value.slice(start, end) || label) + after, start, end, "end");
+                  box.focus();
+                }}>{label}</button>)}
+              <span className="text-xs font-normal text-slate-500">**굵게**, ## 제목, - 목록</span>
+            </div>
+            <textarea id={infoId} ref={infoRef} className={input + " leading-relaxed"} name="product_info" maxLength={2000} rows={8} defaultValue={current?.product_info} />
+          </div>}
+          {showCommonImages && <MateActivityImageField round={round} activity={current?.activity_no ?? null} total={totalImages}
+            versions={current ? mateActivityImagesOf(current, null) : []} label="공통 이미지" />}
+          {products[0].showUrl && <label className="grid gap-1 text-sm font-bold">제품 링크
+            <input className={input} name="product_url" type="url" maxLength={500} value={products[0].url}
+              onChange={(event) => change(products[0].id, { url: event.target.value })} />
+          </label>}
+        </div>
+        <input name="additional_products" type="hidden" value={JSON.stringify(products.slice(1).map(({ id, name, sizes, colors, cost, code }) => ({
+          id, name, sizes, colors, url: "", cost, code,
         })))} />
         {products.map((product, index) => {
           const main = index === 0;
           return (
-            <div key={product.id} className="space-y-2.5 rounded-md border border-slate-200 bg-slate-50 p-3">
-              <div className="flex flex-wrap items-center justify-between gap-x-4">
+            <div key={product.id} className={`grid gap-3 rounded-lg border border-l-4 bg-white p-4 shadow-sm md:grid-cols-[auto_minmax(0,1fr)] md:items-start [&>*:nth-child(n+3)]:col-span-full ${main ? "border-slate-200 border-l-blue-800" : "border-slate-200 border-l-slate-400"}`}>
+              <div className="flex flex-wrap items-center gap-x-4 md:min-h-10">
                 {main && current && <h2 className="sr-only">{current.activity_no}회차 설정 편집</h2>}
-                <p className="text-sm font-bold">{main ? "기본 제품" : `추가 제품 ${index}`}{product.code && <span className="ml-2 font-normal text-slate-600">{product.code}</span>}</p>
-                {main ? controls : <button type="button" className="min-h-9 text-sm font-semibold text-red-700 underline"
+                <p className="text-sm font-black">{main ? "제품검색" : `추가 제품 ${index}`}{product.code && <span className="ml-2 font-normal text-slate-500">{product.code}</span>}</p>
+                {!main && <button type="button" data-dirty className="min-h-9 text-sm font-semibold text-red-700 underline"
                   onClick={() => setProducts(products.filter((item) => item.id !== product.id))}>제품 제거</button>}
               </div>
-              <InventoryPicker options={<>
-                  <label className="inline-flex min-h-9 cursor-pointer items-center gap-2 whitespace-nowrap text-sm font-bold">
-                    <input type="checkbox" checked={product.showUrl} onChange={(event) => {
-                      if (main) setLinkTouched(true);
-                      change(product.id, { showUrl: event.target.checked });
-                    }} />제품 링크 추가
-                  </label>
-                  {main && <label className="inline-flex min-h-9 cursor-pointer items-center gap-2 whitespace-nowrap text-sm font-bold">
-                    <input type="checkbox" checked={showInfo} onChange={(event) => {
-                      setInfoTouched(true);
-                      setShowInfo(event.target.checked);
-                    }} />제품 정보 및 활동 안내 등록
-                  </label>}
-              </>} select={(item) => {
+              <div className="flex min-w-0 flex-wrap items-start gap-x-4 gap-y-2">
+              <div className="min-w-[16rem] flex-1">
+              <InventoryPicker select={(item) => {
                 const url = item.detail_url && validMateProductUrl(item.detail_url) ? item.detail_url : "";
                 if (main) setLinkTouched(true);
                 change(product.id, { name: item.product_name, code: item.product_code, sizes: item.size ? mateSizeLabels(item.size).join(", ") : product.sizes,
                   colors: item.color || product.colors, cost: item.cost_price?.toString() || product.cost,
                   url, showUrl: main ? product.showUrl : Boolean(url || product.showUrl) });
               }} />
+              </div>
+              <MateActivityImageField round={round} activity={current?.activity_no ?? null} total={totalImages}
+                productId={product.id} versions={current ? mateActivityImagesOf(current, product.id) : []} label="이 제품 이미지" />
+              </div>
               {main && <>
                 <input type="hidden" name="source_code" value={product.code} />
                 <input type="hidden" name="product_link_edit" value={linkTouched ? "yes" : "no"} />
@@ -171,8 +222,15 @@ export default function MateActivityProductsField({ current, nextNumber, round, 
                   <input className={input} name={main ? "size_options" : undefined} value={product.sizes} placeholder="예: S, M, L" maxLength={1200}
                     onChange={(event) => change(product.id, { sizes: event.target.value })} />
                 </ProductField>
-                <ProductField>선택 가능한 컬러
+                <ProductField>
+                  <span className="flex items-center justify-between gap-2">선택 가능한 컬러
+                    <span className="inline-flex cursor-pointer items-center gap-1 text-xs font-semibold text-slate-700">
+                      <input type="checkbox" checked={product.colors.trim() === MATE_RANDOM_COLOR}
+                        onChange={(event) => change(product.id, { colors: event.target.checked ? MATE_RANDOM_COLOR : "" })} />랜덤 발송
+                    </span>
+                  </span>
                   <input className={input} name={main ? "color_options" : undefined} value={product.colors} placeholder="예: 블랙, 카키" maxLength={1200}
+                    readOnly={product.colors.trim() === MATE_RANDOM_COLOR}
                     onChange={(event) => change(product.id, { colors: event.target.value })} />
                 </ProductField>
                 <ProductField>원가 (원)
@@ -181,19 +239,13 @@ export default function MateActivityProductsField({ current, nextNumber, round, 
                     onChange={(event) => change(product.id, { cost: event.target.value.replace(/\D/g, "").slice(0, 9) })} />
                 </ProductField>
               </div>
-              {main && <p className="text-xs text-slate-600">옵션은 쉼표로 나눠 주세요. 사이즈가 비어 있으면 직접 입력받습니다.</p>}
-              {product.showUrl && <label className="grid gap-1 text-sm font-bold">제품 링크
-                <input className={input} name={main ? "product_url" : undefined} type="url" maxLength={500} value={product.url}
-                  onChange={(event) => change(product.id, { url: event.target.value })} />
-              </label>}
-              {main && <label hidden={!showInfo} className={showInfo ? "grid gap-1 text-sm font-bold" : undefined}>
-                제품 정보 및 활동 안내
-                <textarea className={input} name="product_info" disabled={!showInfo} maxLength={2000} rows={3} defaultValue={current?.product_info} />
-              </label>}
+              {main && <p className="text-xs text-slate-500">옵션은 쉼표로 구분 · 사이즈를 비우면 메이트가 직접 입력</p>}
             </div>
           );
         })}
-        {children}
+        <button type="button" data-dirty className="inline-flex min-h-11 w-full items-center justify-center rounded-lg border-2 border-dashed border-slate-300 bg-white text-sm font-bold text-slate-700 hover:border-blue-800 hover:text-blue-900 disabled:opacity-50" disabled={products.length >= 20} onClick={() => {
+          setProducts([...products, { id: crypto.randomUUID(), name: "", sizes: "", colors: "", url: "", showUrl: false, cost: "", code: "" }]);
+        }}>{"+ 제품 추가 "}({products.length}/20)</button>
       </>}
     </MateActionForm>
   );

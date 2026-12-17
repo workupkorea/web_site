@@ -23,7 +23,8 @@ export async function GET(request: Request) {
       if (!(await isAdmin())) return new Response(null, { status: 403 });
       access = "admin";
     }
-    const encoded = await getMateActivityImage(round, activity, access);
+    const wanted = params.get("v");
+    const encoded = await getMateActivityImage(round, activity, access, wanted && /^[0-9a-f-]{36}$/i.test(wanted) ? wanted : null);
     if (!encoded) return new Response(null, { status: 404 });
     return new Response(Uint8Array.from(Buffer.from(encoded, "base64")), {
       headers: { "Content-Type": "image/webp", "Cache-Control": "private, no-store", Vary: "Authorization, Cookie" },

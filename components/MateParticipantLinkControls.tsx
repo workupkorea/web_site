@@ -2,12 +2,13 @@
 
 import { useState, useTransition } from "react";
 import { issueMateParticipantLink } from "@/app/admin/mate/actions";
-import { formatMateDateTime, formatMateShortDate } from "@/lib/mate";
 
 const button = "inline-flex min-h-9 items-center rounded-md border border-slate-300 px-3 text-sm font-bold disabled:opacity-50";
 
-export default function MateParticipantLinkControls({ round, id, version, firstIssuedAt, issuedAt, expired, path }: {
+export default function MateParticipantLinkControls({ round, id, version, issuedAt, expired, path, detail = false }: {
   round: number; id: string; version: number; firstIssuedAt: string | null; issuedAt: string | null; expired: boolean; path: string | null;
+  /** 지원서 상세에서만 재발급 버튼을 보여 준다. 목록은 "발급완료"와 이동만 둔다. */
+  detail?: boolean;
 }) {
   const [status, setStatus] = useState("");
   const [pending, startTransition] = useTransition();
@@ -25,15 +26,15 @@ export default function MateParticipantLinkControls({ round, id, version, firstI
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-1.5">
-      {expired ? <span className="text-xs text-slate-600">활동 종료</span> : <button type="button" className={button} disabled={pending} onClick={issue}>
-        {pending ? "처리 중…" : issuedAt ? "재발급" : "링크 발급"}
-      </button>}
-      {issuedAt && <span className="whitespace-nowrap text-xs text-slate-700">
-        {version > 0 && firstIssuedAt && <> <time dateTime={firstIssuedAt} title={formatMateDateTime(firstIssuedAt)}>{formatMateShortDate(firstIssuedAt)}</time> 최초 발급 · </>}
-        <time dateTime={issuedAt} title={formatMateDateTime(issuedAt)}>{formatMateShortDate(issuedAt)}</time> {version > 0 ? "재발급" : "발급"}
-      </span>}
-      {!expired && path && <a href={path} target="_blank" rel="noreferrer" className={button}>링크 열기</a>}
+    <div className="flex flex-col items-center gap-0.5">
+      <div className="flex items-center gap-1">
+        {expired ? <span className="text-xs text-slate-600">활동 종료</span>
+          : issuedAt && !detail ? <span className={button + " whitespace-nowrap bg-slate-100 text-slate-500 md:min-h-7 md:px-2 md:text-xs"}>발급완료</span>
+          : (!issuedAt || detail) && <button type="button" className={button} disabled={pending} onClick={issue}>
+            {pending ? "처리 중…" : issuedAt ? "링크 재발급" : "링크 발급"}
+          </button>}
+        {!expired && path && !detail && <a href={path} target="_blank" rel="noreferrer" className={button}>이동</a>}
+      </div>
       {status && <span role="status" className="break-all text-xs">{status}</span>}
     </div>
   );

@@ -2,7 +2,7 @@ import ExcelJS from "exceljs";
 import { isAdmin } from "@/lib/admin-auth";
 import {
   MATE_APPLICATION_GENDERS, MATE_GENDERS, MATE_REGION_PREFIXES, MATE_STATUSES, MATE_STYLES,
-  formatMatePhone, mateAddressRegion, parseRound, seoulDate,
+  formatMatePhone, mateAddressRegion, mateSnsHref, parseRound, seoulDate,
   type MateApplication, type MateApplicationFilters,
 } from "@/lib/mate";
 import { listMateApplications } from "@/lib/mate-server";
@@ -55,7 +55,7 @@ export async function GET(request: Request) {
     sheet.views = [{ state: "frozen", ySplit: 1 }];
     const submitted = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", dateStyle: "short", timeStyle: "short" });
     applications.forEach((item, index) => sheet.addRow([
-      index + 1, item.name, item.sns_id, item.feed_styles.map((key) => MATE_STYLES[key]).join(", "),
+      index + 1, item.name, mateSnsHref(item.sns_id), item.feed_styles.map((key) => MATE_STYLES[key]).join(", "),
       MATE_GENDERS[item.gender], formatMatePhone(item.phone), item.height_cm, mateAddressRegion(item.address),
       item.address, MATE_STATUSES[item.status], submitted.format(new Date(item.submitted_at)), item.message || "",
     ]));

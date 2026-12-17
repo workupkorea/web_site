@@ -1,89 +1,90 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { assignMateProducts } from "@/app/admin/mate/activities/actions";
-import { MATE_STYLES, mateSnsText } from "@/lib/mate";
+import { MATE_STYLES } from "@/lib/mate";
 import MateFeedStyleIcon from "./MateFeedStyleIcon";
-
-type FeedStyle = keyof typeof MATE_STYLES;
-type Candidate = { id: string; name: string; snsId: string; styles: FeedStyle[] };
+import { useRoundPick } from "./MateRoundPick";
 
 const chip = "inline-flex min-h-11 items-center gap-1 rounded-md border px-3 text-sm font-bold md:min-h-9";
 
-/** 열려 있는 활동 회차에 보낼 인원을 피드 스타일로 골라 추가한다. */
-export function MateRoundAdd({ round, activity, candidates, products }: {
+/** 활동 회차 바의 "인원 추가" 버튼. 이 회차를 아래 목록에 알리고, 누르면 선택 모드를 켠다. */
+export function MateRoundAddButton({ activity, assigned }: { activity: number; assigned: string[] }) {
+  const { setPicking, setTarget } = useRoundPick();
+  const assignedKey = assigned.join(",");
+
+  // 회차가 바뀌거나 사라지면 선택 모드도 끈다.
+  useEffect(() => {
+    setTarget({ activity, assigned: assignedKey ? assignedKey.split(",") : [] });
+    return () => {
+      setTarget(null);
+      setPicking(false);
+    };
+  }, [activity, assignedKey, setTarget, setPicking]);
+
+  // 인원 추가 줄은 항상 열려 있고, 아래 목록은 곧바로 선택 모드가 된다.
+  useEffect(() => { setPicking(true); }, [setPicking, activity]);
+  return null;
+}
+
+/** "인원 추가"를 누르면 바 아래에 열린다. 전체 대상을 한 번에 추가하거나 아래 운영 중 목록에서 체크한 인원을 추가한다. */
+export function MateRoundAddPanel({ round, activity, assigned, everyone, products }: {
   round: number;
   activity: number;
-  candidates: Candidate[];
+  /** 이미 이 회차에 들어 있는 메이트 */
+  assigned: string[];
+  /** 아직 이 회차에 없는 선정 메이트 전체(피드 스타일 구분 없음) */
+  everyone: { id: string; styles: string[] }[];
   products: { id: string; name: string }[];
 }) {
-  const [open, setOpen] = useState(false);
-  const [style, setStyle] = useState<FeedStyle | "">("");
-  const [checked, setChecked] = useState<string[]>([]);
-  const [picked, setPicked] = useState<string[]>(() => products.length === 1 ? [products[0].id] : []);
+  const pick = useRoundPick();
   const [message, setMessage] = useState("");
   const [pending, startTransition] = useTransition();
-  const shown = candidates.filter((candidate) => !style || candidate.styles.includes(style));
-  // 필터를 바꿔도 앞서 고른 사람은 유지한다.
-  const selected = checked.filter((id) => candidates.some((candidate) => candidate.id === id));
-  const chosen = picked.filter((id) => products.some((product) => product.id === id));
-  const all = shown.length > 0 && shown.every((candidate) => selected.includes(candidate.id));
+  // 제품은 항상 모두 보낸다. 여러 제품 중 고를 개수는 회차 설정에서 정한다.
+  const chosen = products.map((product) => product.id);
+  const selected = pick.selected.filter((id) => !assigned.includes(id));
 
-  function add() {
+  function add(ids: string[], empty: string) {
+    if (!ids.length) { window.alert(empty); return; }
+    if (!chosen.length) { window.alert("보낼 제품을 선택해 주세요."); return; }
     startTransition(async () => {
-      const result = await assignMateProducts(round, activity, selected, chosen);
-      setMessage(result.error ?? result.success ?? "");
-      if (result.success) setChecked([]);
+      let result: Awaited<ReturnType<typeof assignMateProducts>>;
+      try {
+        result = await assignMateProducts(round, activity, ids, chosen);
+      } catch {
+        result = { error: "인원을 추가하지 못했습니다. 잠시 후 다시 시도해 주세요." };
+      }
+      setMessage(result.error ?? "");
+      if (result.error) window.alert(result.error);
+      if (result.success) pick.clear();
     });
   }
 
   return (
-    <div className="mt-3">
-      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}
-        className={chip + (open ? " border-slate-300 bg-slate-50 text-slate-800" : " border-blue-800 bg-blue-800 text-white hover:bg-blue-900")}>
-        {open ? "추가 닫기" : "인원 추가"}
-      </button>
-      {message && <p role="status" className="mt-2 text-sm">{message}</p>}
-      {open && <div className="mt-2 space-y-3 rounded-md border border-blue-200 bg-blue-50/50 p-3">
-        <div role="group" aria-label="피드 스타일" className="flex flex-wrap gap-2">
-          {[["", "전체"], ...Object.entries(MATE_STYLES)].map(([value, label]) => (
-            <button key={value} type="button" aria-pressed={style === value} onClick={() => setStyle(value as FeedStyle | "")}
-              className={chip + (style === value ? " border-blue-800 bg-white text-blue-900" : " border-slate-300 bg-white text-slate-600")}>
-              {value && <span aria-hidden="true"><MateFeedStyleIcon style={value as FeedStyle} /></span>}{label}
-            </button>
-          ))}
+    <div className="space-y-2">
+      {pick.picking && <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-x border-b border-slate-200 bg-blue-50/50 px-3 py-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {(Object.keys(MATE_STYLES) as (keyof typeof MATE_STYLES)[]).map((style) => {
+            const ids = everyone.filter((person) => person.styles.includes(style)).map((person) => person.id);
+            const on = ids.length > 0 && ids.every((id) => pick.selected.includes(id));
+            return <button key={style} type="button" disabled={!ids.length || pending} aria-pressed={on}
+              onClick={() => pick.setSelected(on ? pick.selected.filter((id) => !ids.includes(id)) : [...new Set([...pick.selected, ...ids])])}
+              className={chip + (on ? " border-blue-800 bg-blue-800 text-white" : " border-slate-300 bg-white text-slate-800") + " disabled:opacity-40"}>
+              <MateFeedStyleIcon style={style} />{MATE_STYLES[style]} {ids.length}명
+            </button>;
+          })}
         </div>
-        {shown.length ? <>
-          <label className="inline-flex min-h-11 items-center gap-2 text-sm font-bold md:min-h-9">
-            <input type="checkbox" checked={all} disabled={pending} onChange={() => setChecked(all
-              ? selected.filter((id) => !shown.some((candidate) => candidate.id === id))
-              : [...new Set([...selected, ...shown.map((candidate) => candidate.id)])])} />
-            보이는 {shown.length}명 전체 선택
-          </label>
-          <ul className="grid max-h-72 gap-1 overflow-y-auto sm:grid-cols-2 xl:grid-cols-3">
-            {shown.map((candidate) => <li key={candidate.id}>
-              <label className="flex min-h-11 cursor-pointer items-center gap-2 rounded-md border border-slate-200 bg-white px-2 text-sm">
-                <input type="checkbox" checked={selected.includes(candidate.id)} disabled={pending}
-                  onChange={(event) => setChecked(event.target.checked ? [...selected, candidate.id] : selected.filter((id) => id !== candidate.id))} />
-                {candidate.styles.map((key) => <span key={key} title={MATE_STYLES[key]}><MateFeedStyleIcon style={key} /></span>)}
-                <span className="font-bold">{candidate.name}</span>
-                <span className="min-w-0 truncate text-slate-600">{mateSnsText(candidate.snsId)}</span>
-              </label>
-            </li>)}
-          </ul>
-        </> : <p className="text-sm text-slate-600">{candidates.length ? "이 스타일에 추가할 메이트가 없습니다." : "선정 메이트가 모두 이 회차에 추가되었습니다."}</p>}
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-blue-200 pt-2">
-          <span className="text-sm font-bold">보낼 제품</span>
-          {products.map((product) => <label key={product.id} className="inline-flex min-h-11 items-center gap-2 text-sm md:min-h-9">
-            <input type="checkbox" checked={chosen.includes(product.id)} disabled={pending}
-              onChange={(event) => setPicked(event.target.checked ? [...chosen, product.id] : chosen.filter((id) => id !== product.id))} />
-            {product.name}
-          </label>)}
-          <button type="button" disabled={!selected.length || !chosen.length || pending} onClick={add}
-            className={chip + " ml-auto border-slate-900 bg-slate-900 text-white disabled:opacity-40"}>
-            {pending ? "추가 중…" : selected.length ? `${selected.length}명 추가` : "메이트를 선택해 주세요"}
+        <span className="ml-auto flex flex-wrap items-center gap-2">
+          <button type="button" disabled={pending} onClick={() => add(everyone.map((person) => person.id), "추가할 수 있는 메이트가 없습니다. 이미 모두 추가했거나 개인 링크를 발급하지 않았습니다.")}
+            className={chip + " border-blue-800 bg-white text-blue-900 disabled:opacity-40"}>
+            {pending ? "추가 중…" : `전체 대상 추가 (${everyone.length}명)`}
           </button>
-        </div>
+          <button type="button" disabled={pending} onClick={() => add(selected, "아래 목록에서 추가할 메이트를 먼저 선택해 주세요. 개인 링크를 발급하지 않은 메이트는 선택할 수 없습니다.")}
+            className={chip + " border-slate-900 bg-slate-900 text-white disabled:opacity-40"}>
+            {selected.length ? `선택한 ${selected.length}명 추가` : "목록에서 선택"}
+          </button>
+        </span>
+        {message && <p role="alert" className="w-full text-sm text-red-700">{message}</p>}
       </div>}
     </div>
   );

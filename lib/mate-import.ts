@@ -47,16 +47,18 @@ function parseMateImportRow(row: MateImportRow): MateImportMate | string {
 export function parseMateImport(rows: MateImportRow[]) {
   const mates: MateImportMate[] = [];
   const errors: string[] = [];
+  // 파일 안에서 아이디가 겹치면 처음 나온 행만 등록한다.
+  const duplicates: string[] = [];
   const seen = new Set<string>();
   rows.forEach((row, index) => {
     const result = parseMateImportRow(row);
     const line = `${index + 2}행`;
     if (typeof result === "string") errors.push(`${line}: ${result}`);
-    else if (seen.has(result.sns_id)) errors.push(`${line}: 인스타그램 아이디 ${result.sns_id}가 파일 안에서 중복됩니다.`);
+    else if (seen.has(result.sns_id)) duplicates.push(`${line}: ${result.sns_id}`);
     else {
       seen.add(result.sns_id);
       mates.push(result);
     }
   });
-  return { mates, errors };
+  return { mates, errors, duplicates };
 }

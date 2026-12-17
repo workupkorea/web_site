@@ -65,7 +65,7 @@ export default async function MateResultsPage({ searchParams }: {
     if (group) group.push(submission);
     else submissionsByActivity.set(submission.activity_no, [submission]);
   }
-  const backHref = selected ? `/admin/mate?round=${selected.round}` : "/admin/mate";
+  const backHref = selected ? `/admin/mate?round=${selected.round}&stage=operations` : "/admin/mate";
 
   function pageHref(next: number) {
     const query = new URLSearchParams({ round: String(selected?.round), page: String(next) });
@@ -77,7 +77,7 @@ export default async function MateResultsPage({ searchParams }: {
     <main className="min-h-[calc(100vh-3rem)] w-full min-w-0 bg-[#f5f4ef] text-[#24332d]">
       <header className="border-b-4 border-[#bda06e] bg-[#1b2b26] text-[#fcfaf4]">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5 py-7 sm:px-8 sm:py-9">
-          <h1 className="text-2xl font-black tracking-tight sm:text-4xl">워크업 메이트 콘텐츠 취합</h1>
+          <h1 className="text-2xl font-black tracking-tight sm:text-4xl">워크업 메이트{selected ? ` ${selected.round}기` : ""} 콘텐츠 취합</h1>
           <Link href={backHref} className="inline-flex min-h-11 items-center rounded-md border border-[#637369] px-3 text-sm font-semibold hover:bg-white/10">메이트 관리</Link>
         </div>
       </header>

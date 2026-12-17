@@ -1,11 +1,12 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { createAdminClient } from "./supabase-server";
 import { seoulDate, type MateApplication } from "./mate";
-import { mateActivityFor, mateActivityProducts, type MateActivity, type MateActivityProgress, type MateAssignment, type MatePortal,
+import { MATE_IMAGE_MAX, mateActivityFor, mateDeadlinePassed, matePickCount, mateActivityProducts, mateResponseProducts, type MateActivity, type MateActivityProgress, type MateAssignment, type MatePortal,
   type MatePortalResponse, type MateProductSelection, type MateProductSelectionInput, type MateProfile, type MateResponse } from "./mate-activities";
 import { localMatePreview } from "./mate-server";
 import { readMatePreview, writeMatePreview } from "./mate-preview-store";
 import { verifyMateParticipant } from "./mate-participant-token";
+import { logAudit } from "./audit-server";
 
 const ACTIVITIES = "mate_activities";
 const RESPONSES = "mate_activity_responses";
@@ -19,16 +20,17 @@ type MateShipment = Pick<MateResponse, "choice" | "size" | "color" | "additional
 };
 
 export class MateActivityClosedError extends Error {}
+export class MateDeadlinePassedError extends Error {}
 
 export async function listMateActivities(round: number, publishedOnly = false) {
   if (localMatePreview) {
     const data = readMatePreview().activities.filter((activity) => activity.round === round && (!publishedOnly || activity.published))
       .sort((a, b) => b.activity_no - a.activity_no);
-    return { data: data.map(({ round, activity_no, product_name, product_info, product_url, published, product_image_version, size_options, color_options, additional_products, unit_cost, source_code, closed_at }) =>
-      ({ round, activity_no, product_name, product_info, product_url, published, product_image_version, size_options, color_options, additional_products, unit_cost, source_code, closed_at })), error: null };
+    return { data: data.map(({ round, activity_no, product_name, product_info, product_url, published, product_image_version, product_image_versions, product_image_owners, size_options, color_options, additional_products, unit_cost, source_code, closed_at, response_deadline, product_pick_count }) =>
+      ({ round, activity_no, product_name, product_info, product_url, published, product_image_version, product_image_versions, product_image_owners, size_options, color_options, additional_products, unit_cost, source_code, closed_at, response_deadline, product_pick_count })), error: null };
   }
   let query = createAdminClient().from(ACTIVITIES)
-    .select("round,activity_no,product_name,product_info,product_url,product_image_version,size_options,color_options,additional_products,unit_cost,source_code,published,closed_at").eq("round", round).order("activity_no", { ascending: false });
+    .select("round,activity_no,product_name,product_info,product_url,product_image_version,product_image_versions,product_image_owners,size_options,color_options,additional_products,unit_cost,source_code,published,closed_at,response_deadline,product_pick_count").eq("round", round).order("activity_no", { ascending: false });
   if (publishedOnly) query = query.eq("published", true);
   const { data, error } = await query;
   return { data: data as MateActivity[] | null, error };
@@ -52,6 +54,75 @@ export async function listMateAssignments(round: number, activity?: number, appl
     assignments.push(...(data as MateAssignment[]));
     if (data.length < batchSize) return { data: assignments, error: null };
   }
+}
+
+/** 회차에 제품이 늘어나면 이미 대상으로 지정된 메이트에게도 새 제품을 함께 보낸다(종료된 회차 제외). */
+export async function extendMateAssignments(round: number, activity: number) {
+  // 메이트가 이미 고른 제품(고를 개수와 같은 길이)은 그대로 둔다.
+  if (localMatePreview) {
+    const preview = readMatePreview();
+    const item = preview.activities.find((entry) => entry.round === round && entry.activity_no === activity);
+    if (!item || item.closed_at) return;
+    const all = mateActivityProducts(item).map((product) => product.id);
+    const keep = matePickCount(item);
+    for (const assignment of preview.assignments ?? []) {
+      if (assignment.round === round && assignment.activity_no === activity && !(keep && assignment.product_ids.length === keep)) {
+        assignment.product_ids = [...new Set([...assignment.product_ids, ...all])];
+      }
+    }
+    writeMatePreview(preview);
+    return;
+  }
+  const db = createAdminClient();
+  const found = await db.from(ACTIVITIES).select("closed_at,size_options,color_options,additional_products,product_name,unit_cost,source_code,product_pick_count")
+    .eq("round", round).eq("activity_no", activity).maybeSingle();
+  if (found.error || !found.data || found.data.closed_at) return;
+  const all = mateActivityProducts(found.data as MateActivity).map((product) => product.id);
+  const keep = matePickCount(found.data as MateActivity);
+  const current = await listMateAssignments(round, activity);
+  for (const assignment of current.data) {
+    if (keep && assignment.product_ids.length === keep) continue;
+    const next = [...new Set([...assignment.product_ids, ...all])];
+    if (next.length === assignment.product_ids.length) continue;
+    await db.from(ASSIGNMENTS).update({ product_ids: next }).eq("round", round).eq("activity_no", activity).eq("application_id", assignment.application_id);
+  }
+}
+
+/** 개인 링크를 발급받은 메이트만 남긴다. 링크가 없으면 회차 안내를 받을 수 없다. */
+export async function onlyLinkIssued(round: number, ids: string[]) {
+  if (localMatePreview) {
+    return readMatePreview().applications.filter((entry) => entry.round === round && ids.includes(entry.id) && entry.link_issued_at).map((entry) => entry.id);
+  }
+  const { data } = await createAdminClient().from(APPLICATIONS).select("id").eq("round", round).in("id", ids).not("link_issued_at", "is", null);
+  return (data ?? []).map((row: { id: string }) => row.id);
+}
+
+export type MateRoundTally = { assigned: number; joined: number; declined: number };
+
+/** 기수 전체에서 사람별로 지정받은 회차, 참여한 회차, 거절한 회차 수 */
+export async function tallyMateRound(round: number): Promise<Record<string, MateRoundTally>> {
+  const tally: Record<string, MateRoundTally> = {};
+  const entry = (id: string) => tally[id] ??= { assigned: 0, joined: 0, declined: 0 };
+  const assignments = await listMateAssignments(round);
+  for (const item of assignments.data) entry(item.application_id).assigned += 1;
+  const responses: Pick<MateResponse, "application_id" | "choice">[] = [];
+  if (localMatePreview) {
+    responses.push(...readMatePreview().responses.filter((item) => item.round === round));
+  } else {
+    const batchSize = 1000;
+    for (let offset = 0; ; offset += batchSize) {
+      const { data, error } = await createAdminClient().from(RESPONSES).select("application_id,choice").eq("round", round)
+        .order("activity_no").order("application_id").range(offset, offset + batchSize - 1);
+      if (error || !data) break;
+      responses.push(...(data as typeof responses));
+      if (data.length < batchSize) break;
+    }
+  }
+  for (const item of responses) {
+    if (item.choice === "yes") entry(item.application_id).joined += 1;
+    else if (item.choice === "no") entry(item.application_id).declined += 1;
+  }
+  return tally;
 }
 
 /** 선정 메이트에게 제품을 지정한다(빈 목록은 대상 제외). 종료된 회차 등은 null */
@@ -182,22 +253,81 @@ export async function setMateActivityClosed(round: number, activity: number, clo
   return !existing.error && Boolean(existing.data) && Boolean(existing.data?.closed_at) === closed;
 }
 
-export async function getMateActivityImage(round: number, activity: number, access: "admin" | "participant" | { publicVersion: string }) {
+export async function getMateActivityImage(round: number, activity: number, access: "admin" | "participant" | { publicVersion: string }, version?: string | null) {
   const publicVersion = typeof access === "object" ? access.publicVersion : null;
+  const want = publicVersion ?? version ?? null;
+  let row: { product_image_webp?: string | null; product_image_version?: string | null; product_image_versions?: string[] | null; product_images_webp?: Record<string, string> | null } | null;
   if (localMatePreview) {
     const preview = readMatePreview();
     if (publicVersion && !preview.rounds.some((cohort) => cohort.round === round && cohort.published)) return null;
-    const item = preview.activities.find((entry) => entry.round === round && entry.activity_no === activity
-      && (access === "admin" || entry.published) && (!publicVersion || entry.product_image_version === publicVersion));
-    return item?.product_image_webp ?? null;
+    row = preview.activities.find((entry) => entry.round === round && entry.activity_no === activity && (access === "admin" || entry.published)) ?? null;
+  } else {
+    let query = createAdminClient().from(ACTIVITIES).select("product_image_webp,product_image_version,product_image_versions,product_images_webp,mate_rounds!inner(published)")
+      .eq("round", round).eq("activity_no", activity);
+    if (access !== "admin") query = query.eq("published", true);
+    if (publicVersion) query = query.eq("mate_rounds.published", true);
+    const { data, error } = await query.maybeSingle();
+    if (error) throw error;
+    row = data;
   }
-  let query = createAdminClient().from(ACTIVITIES).select("product_image_webp,mate_rounds!inner(published)")
-    .eq("round", round).eq("activity_no", activity);
-  if (access !== "admin") query = query.eq("published", true);
-  if (publicVersion) query = query.eq("mate_rounds.published", true).eq("product_image_version", publicVersion);
-  const { data, error } = await query.maybeSingle();
-  if (error) throw error;
-  return data?.product_image_webp ?? null;
+  if (!row) return null;
+  const extras = row.product_image_versions ?? [];
+  if (!want) return row.product_image_webp ?? (extras[0] ? row.product_images_webp?.[extras[0]] ?? null : null);
+  if (want === row.product_image_version) return row.product_image_webp ?? null;
+  return extras.includes(want) ? row.product_images_webp?.[want] ?? null : null;
+}
+
+type ImageRow = { product_image_version: string | null; product_image_versions: string[] | null; product_images_webp: Record<string, string> | null; product_image_owners?: Record<string, string> | null };
+
+/** 제품 사진 한 장을 추가한다. 새 버전 id, 없는 회차면 "missing", 한도 초과면 "full" */
+export async function addMateActivityImage(round: number, activity: number, webp: string, productId: string | null = null): Promise<string | "missing" | "full"> {
+  const version = randomUUID();
+  const apply = (row: ImageRow) => {
+    const versions = row.product_image_versions ?? [];
+    if ((row.product_image_version ? 1 : 0) + versions.length >= MATE_IMAGE_MAX) return null;
+    return { product_image_versions: [...versions, version], product_images_webp: { ...(row.product_images_webp ?? {}), [version]: webp },
+      product_image_owners: productId ? { ...(row.product_image_owners ?? {}), [version]: productId } : (row.product_image_owners ?? {}) };
+  };
+  if (localMatePreview) {
+    const preview = readMatePreview();
+    const item = preview.activities.find((entry) => entry.round === round && entry.activity_no === activity);
+    if (!item) return "missing";
+    const patch = apply({ product_image_version: item.product_image_version ?? null, product_image_versions: item.product_image_versions ?? null, product_images_webp: item.product_images_webp ?? null, product_image_owners: item.product_image_owners ?? null });
+    if (!patch) return "full";
+    Object.assign(item, patch);
+    writeMatePreview(preview);
+    return version;
+  }
+  const table = createAdminClient().from(ACTIVITIES);
+  const { data, error } = await table.select("product_image_version,product_image_versions,product_images_webp,product_image_owners").eq("round", round).eq("activity_no", activity).maybeSingle();
+  if (error || !data) return "missing";
+  const patch = apply(data as ImageRow);
+  if (!patch) return "full";
+  const result = await table.update(patch).eq("round", round).eq("activity_no", activity).select("activity_no").maybeSingle();
+  return result.error || !result.data ? "missing" : version;
+}
+
+export async function removeMateActivityImage(round: number, activity: number, version: string) {
+  const apply = (row: ImageRow) => {
+    if (row.product_image_version === version) return { product_image_version: null, product_image_webp: null };
+    const versions = (row.product_image_versions ?? []).filter((entry) => entry !== version);
+    const { [version]: _removed, ...rest } = row.product_images_webp ?? {};
+    const { [version]: _owner, ...owners } = row.product_image_owners ?? {};
+    return { product_image_versions: versions, product_images_webp: rest, product_image_owners: owners };
+  };
+  if (localMatePreview) {
+    const preview = readMatePreview();
+    const item = preview.activities.find((entry) => entry.round === round && entry.activity_no === activity);
+    if (!item) return false;
+    Object.assign(item, apply({ product_image_version: item.product_image_version ?? null, product_image_versions: item.product_image_versions ?? null, product_images_webp: item.product_images_webp ?? null, product_image_owners: item.product_image_owners ?? null }));
+    writeMatePreview(preview);
+    return true;
+  }
+  const table = createAdminClient().from(ACTIVITIES);
+  const { data, error } = await table.select("product_image_version,product_image_versions,product_images_webp,product_image_owners").eq("round", round).eq("activity_no", activity).maybeSingle();
+  if (error || !data) return false;
+  const result = await table.update(apply(data as ImageRow)).eq("round", round).eq("activity_no", activity).select("activity_no").maybeSingle();
+  return !result.error && Boolean(result.data);
 }
 
 export async function mateParticipantForRequest(request: Request) {
@@ -212,7 +342,7 @@ export async function listMateActivityResponses(round: number, activity: number,
     return { data: readMatePreview().responses.filter((item) => item.round === round && item.activity_no === activity && ids.includes(item.application_id)), error: null };
   }
   const { data, error } = await createAdminClient().from(RESPONSES)
-    .select("round,activity_no,application_id,choice,size,color,result_instagram_url,result_submitted_at,additional_selections,updated_at")
+    .select("round,activity_no,application_id,choice,size,color,result_instagram_url,result_submitted_at,additional_selections,decline_reason,updated_at")
     .eq("round", round).eq("activity_no", activity).in("application_id", ids);
   return { data: data as MateResponse[] | null, error };
 }
@@ -327,19 +457,28 @@ export async function loadMatePortal(participant: Participant): Promise<MatePort
   const { round, id } = participant;
   const answers = localMatePreview
     ? { data: readMatePreview().responses.filter((item) => item.round === round && item.application_id === id), error: null }
-    : await createAdminClient().from(RESPONSES).select("activity_no,choice,size,color,result_instagram_url,result_submitted_at,additional_selections,updated_at").eq("round", round).eq("application_id", id);
+    : await createAdminClient().from(RESPONSES).select("activity_no,choice,size,color,result_instagram_url,result_submitted_at,additional_selections,decline_reason,updated_at").eq("round", round).eq("application_id", id);
   const activities = await listMateActivities(round);
   if (activities.error || answers.error) throw activities.error || answers.error;
   const byNumber = new Map<number, MatePortalResponse>((answers.data ?? []).map((item) => [item.activity_no, {
     choice: item.choice, size: item.size, color: item.color ?? null,
     result_instagram_url: item.result_instagram_url ?? null, result_submitted_at: item.result_submitted_at ?? null,
-    additional_selections: item.additional_selections ?? [], updated_at: item.updated_at,
+    additional_selections: item.additional_selections ?? [], decline_reason: item.decline_reason ?? null, updated_at: item.updated_at,
   }]));
   const assignments = await listMateAssignments(round, undefined, id);
   if (assignments.error) throw assignments.error;
   const assigned = new Map(assignments.data.map((item) => [item.activity_no, item.product_ids]));
   // 제품을 지정받은 회차만 본인에게 보인다.
-  const available = (activities.data ?? []).flatMap((activity) => mateActivityFor(activity, assigned.get(activity.activity_no)) ?? []);
+  // 고르는 회차는 지정받은 대상이면 전체 제품을 보여 주고, 이미 고른 제품은 별도로 표시한다.
+  const picking = new Map<number, MateActivity>();
+  const available = (activities.data ?? []).flatMap((activity) => {
+    const own = assigned.get(activity.activity_no);
+    if (own?.length && matePickCount(activity)) {
+      picking.set(activity.activity_no, activity);
+      return mateActivityFor(activity, mateActivityProducts(activity).map((product) => product.id)) ?? [];
+    }
+    return mateActivityFor(activity, own) ?? [];
+  });
   const stamp = createHash("sha256").update("workup-mate-number:" + id).digest("hex").slice(0, 12);
   const number = (Number.parseInt(stamp, 16) % 10_000_000_000).toString().padStart(10, "0");
   return {
@@ -350,11 +489,21 @@ export async function loadMatePortal(participant: Participant): Promise<MatePort
       const response = byNumber.get(activity_no);
       return response ? [{ activity_no, product_name, response }] : [];
     }),
-    activities: available.filter((activity) => activity.published).map(({ activity_no, product_name, product_info, product_url, product_image_version, size_options, color_options, additional_products, closed_at }) => ({
-      activity_no, product_name, product_info, product_url, product_image_version, size_options, color_options, closed_at,
+    activities: available.filter((activity) => activity.published).map(({ activity_no, product_name, product_info, product_url, product_image_version, product_image_versions, product_image_owners, size_options, color_options, additional_products, closed_at, response_deadline }) => ({
+      activity_no, product_name, product_info, product_url, product_image_version, product_image_versions, product_image_owners, size_options, color_options, closed_at, response_deadline,
       additional_products: additional_products?.map(({ id, name, size_options, color_options, product_url }) =>
         ({ id, name, size_options, color_options, product_url })),
       response: byNumber.get(activity_no) ?? null,
+      ...(picking.has(activity_no) ? (() => {
+        const source = picking.get(activity_no)!;
+        const count = matePickCount(source);
+        const mine = assigned.get(activity_no) ?? [];
+        return { pick: {
+          count,
+          products: mateActivityProducts(source).map(({ id, name, size_options, color_options, product_url }) => ({ id, name, size_options, color_options, product_url })),
+          picked: byNumber.get(activity_no)?.choice === "yes" && mine.length === count ? mine : [],
+        } };
+      })() : {}),
     })),
   };
 }
@@ -376,16 +525,45 @@ export async function updateMateProfile(participant: Participant, patch: Partial
   return error || !data ? "failed" : "saved";
 }
 
+/** 고르는 회차의 선택을 검증하고, 기존 저장 구조(첫 제품 + 추가 제품)로 바꾼다. 고른 제품은 활동 회차의 제품 순서를 따른다. */
+function pickSelection(activity: MateActivity, picks: MateProductSelectionInput[]) {
+  const count = matePickCount(activity);
+  const products = mateActivityProducts(activity);
+  if (!count || picks.length !== count) return null;
+  const ordered = products.flatMap((product) => {
+    const pick = picks.find((item) => item.product_id === product.id);
+    if (!pick) return [];
+    const badSize = !pick.size || (product.size_options.length > 0 && !product.size_options.includes(pick.size));
+    const badColor = product.color_options.length > 0 && (!pick.color || !product.color_options.includes(pick.color));
+    return badSize || badColor ? [null] : [{ product, pick }];
+  });
+  if (ordered.length !== count || ordered.some((item) => item === null)) return null;
+  const chosen = ordered as { product: (typeof products)[number]; pick: MateProductSelectionInput }[];
+  return {
+    ids: chosen.map(({ product }) => product.id),
+    size: chosen[0].pick.size, color: chosen[0].pick.color,
+    additional: chosen.slice(1).map(({ pick }) => pick),
+  };
+}
+
 export async function saveMateResponse(participant: Participant, activity: number, choice: MateResponse["choice"],
-  size: string | null, color: string | null, additional: MateProductSelectionInput[]): Promise<MatePortalResponse | null> {
+  size: string | null, color: string | null, additional: MateProductSelectionInput[], reason: string | null = null, picks: MateProductSelectionInput[] | null = null, byAdmin = false): Promise<MatePortalResponse | null> {
   if (localMatePreview) {
     const preview = readMatePreview();
     if (!preview.applications.some((item) => activeParticipant(item, participant.id, participant.link_version))) return null;
     const found = preview.activities.find((item) => item.round === participant.round && item.activity_no === activity && item.published);
-    const available = found && mateActivityFor(found, preview.assignments?.find((item) => item.round === participant.round
-      && item.activity_no === activity && item.application_id === participant.id)?.product_ids);
+    const mine = preview.assignments?.find((item) => item.round === participant.round
+      && item.activity_no === activity && item.application_id === participant.id);
+    if (found && mine && !found.closed_at && choice === "yes" && matePickCount(found)) {
+      const picked = pickSelection(found, picks ?? []);
+      if (!picked) return null;
+      mine.product_ids = picked.ids;
+      size = picked.size; color = picked.color; additional = picked.additional;
+    }
+    const available = found && mateActivityFor(found, mine?.product_ids);
     if (!available) return null;
     if (available.closed_at) throw new MateActivityClosedError();
+    if (!byAdmin && mateDeadlinePassed(available.response_deadline, seoulDate())) throw new MateDeadlinePassedError();
     const normalized: MateProductSelection[] = [];
     if (choice === "yes") {
       if (!size || (available.size_options?.length && !available.size_options.includes(size))
@@ -400,14 +578,25 @@ export async function saveMateResponse(participant: Participant, activity: numbe
       }
     }
     const response = { round: participant.round, application_id: participant.id, activity_no: activity,
-      choice, size, color, additional_selections: normalized, updated_at: new Date().toISOString() };
+      choice, size, color, additional_selections: normalized, decline_reason: choice === "no" ? reason : null, updated_at: new Date().toISOString() };
     const index = preview.responses.findIndex((item) => item.round === response.round && item.activity_no === activity && item.application_id === participant.id);
     if (index < 0) preview.responses.push(response);
     else preview.responses[index] = { ...preview.responses[index], ...response };
     writeMatePreview(preview);
-    return { choice, size, color, additional_selections: normalized, updated_at: response.updated_at };
+    return { choice, size, color, additional_selections: normalized, decline_reason: response.decline_reason, updated_at: response.updated_at };
   }
   const db = createAdminClient();
+  const due = await db.from(ACTIVITIES).select("response_deadline,product_pick_count,product_name,product_url,size_options,color_options,additional_products,unit_cost,source_code")
+    .eq("round", participant.round).eq("activity_no", activity).maybeSingle();
+  if (!byAdmin && mateDeadlinePassed(due.data?.response_deadline as string | null | undefined, seoulDate())) throw new MateDeadlinePassedError();
+  if (choice === "yes" && due.data && matePickCount(due.data as MateActivity)) {
+    const picked = pickSelection(due.data as MateActivity, picks ?? []);
+    if (!picked) return null;
+    const narrowed = await db.from(ASSIGNMENTS).update({ product_ids: picked.ids })
+      .eq("round", participant.round).eq("activity_no", activity).eq("application_id", participant.id).select("activity_no").maybeSingle();
+    if (narrowed.error || !narrowed.data) return null;
+    size = picked.size; color = picked.color; additional = picked.additional;
+  }
   const { data, error } = await db.rpc("save_mate_activity_response", {
     p_round: participant.round, p_activity_no: activity, p_application_id: participant.id, p_choice: choice,
     p_size: size, p_color: color, p_link_version: participant.link_version, p_additional_selections: additional,
@@ -416,11 +605,89 @@ export async function saveMateResponse(participant: Participant, activity: numbe
   if (error) throw error;
   if (!Array.isArray(data)) return null;
 
-  const { data: saved } = await db.from(RESPONSES).select("choice,size,color,additional_selections,updated_at")
+  await db.from(RESPONSES).update({ decline_reason: choice === "no" ? reason : null })
+    .eq("round", participant.round).eq("activity_no", activity).eq("application_id", participant.id);
+  const { data: saved } = await db.from(RESPONSES).select("choice,size,color,additional_selections,decline_reason,updated_at")
     .eq("round", participant.round).eq("activity_no", activity).eq("application_id", participant.id).maybeSingle();
   return saved as MatePortalResponse | null
-    ?? { choice, size, color, additional_selections: data as MateProductSelection[], updated_at: null };
+    ?? { choice, size, color, additional_selections: data as MateProductSelection[], decline_reason: choice === "no" ? reason : null, updated_at: null };
 }
+async function mateLinkVersion(round: number, id: string) {
+  if (localMatePreview) {
+    const found = readMatePreview().applications.find((item) => item.round === round && item.id === id);
+    return found ? { version: found.link_version, name: found.name } : null;
+  }
+  const { data } = await createAdminClient().from("mate_applications").select("link_version,name").eq("round", round).eq("id", id).maybeSingle();
+  return data ? { version: Number(data.link_version ?? 0), name: String(data.name ?? "") } : null;
+}
+
+/** 관리자가 이 회차 응답을 고친 기록(최신순). 활동 로그에서 읽는다. */
+export async function listMateResponseEdits(round: number, activity: number) {
+  if (localMatePreview) {
+    return (readMatePreview().responseEdits ?? []).filter((item) => item.round === round && item.activity_no === activity)
+      .sort((a, b) => b.created_at.localeCompare(a.created_at)).map(({ actor_name, summary, created_at, target_id }) => ({ actor_name, summary, created_at, target_id: target_id as string | null }));
+  }
+  try {
+    const { data } = await createAdminClient().from("audit_logs").select("actor_name,summary,created_at,target_id")
+      .eq("resource", "mate_response").like("summary", `메이트 ${round}기 ${activity}회차 %`).order("created_at", { ascending: false }).limit(50);
+    return (data ?? []) as { actor_name: string; summary: string; created_at: string; target_id: string | null }[];
+  } catch {
+    return [];
+  }
+}
+
+/** 응답을 "참여 · 제품 사이즈 컬러" 한 줄로 요약한다. 로그용. */
+function describeMateResponse(productName: string, response?: Pick<MateResponse, "choice" | "size" | "color" | "additional_selections" | "decline_reason">) {
+  if (!response) return "미응답";
+  if (response.choice === "no") return `불참${response.decline_reason ? `(${response.decline_reason})` : ""}`;
+  const items = mateResponseProducts(productName, response).map((item) => [item.name, item.size, item.color].filter(Boolean).join(" "));
+  return `참여 ${items.join(" | ")}`;
+}
+
+/** 관리자가 메이트의 응답을 대신 고친다. 마감 기한은 무시하고, 종료된 회차는 고칠 수 없다. */
+export async function adminSetMateResponse(round: number, activity: number, id: string,
+  input: { choice: "yes" | "no"; reason: string | null; selections: MateProductSelectionInput[] }): Promise<"saved" | "invalid" | "closed" | "missing"> {
+  const listed = await listMateActivities(round);
+  const item = listed.data?.find((entry) => entry.activity_no === activity);
+  if (!item) return "missing";
+  if (item.closed_at) return "closed";
+  const link = await mateLinkVersion(round, id);
+  if (link === null) return "missing";
+  const participant = { round, id, link_version: link.version } as Participant;
+  const before = (await listMateActivityResponses(round, activity, [id])).data?.[0];
+  try {
+    let saved: MatePortalResponse | null;
+    if (input.choice === "no") {
+      if (!input.reason) return "invalid";
+      saved = await saveMateResponse(participant, activity, "no", null, null, [], input.reason, null, true);
+    } else if (matePickCount(item)) {
+      saved = await saveMateResponse(participant, activity, "yes", null, null, [], null, input.selections, true);
+    } else {
+      const assigned = await listMateAssignments(round, activity, id);
+      const ids = assigned.data[0]?.product_ids ?? [];
+      const ordered = mateActivityProducts(item).filter((product) => ids.includes(product.id));
+      const picked = ordered.map((product) => input.selections.find((entry) => entry.product_id === product.id));
+      if (!ordered.length || picked.some((entry) => !entry)) return "invalid";
+      const [first, ...rest] = picked as MateProductSelectionInput[];
+      saved = await saveMateResponse(participant, activity, "yes", first.size, first.color, rest, null, null, true);
+    }
+    if (!saved) return "invalid";
+    const after = (await listMateActivityResponses(round, activity, [id])).data?.[0];
+    const summary = `메이트 ${round}기 ${activity}회차 '${link.name}' 응답 수정: ${describeMateResponse(item.product_name, before)} → ${describeMateResponse(item.product_name, after)}`;
+    if (localMatePreview) {
+      const preview = readMatePreview();
+      preview.responseEdits = [...(preview.responseEdits ?? []), { round, activity_no: activity, actor_name: "관리자", summary, created_at: new Date().toISOString(), target_id: id }];
+      writeMatePreview(preview);
+    } else {
+      await logAudit({ action: "update", resource: "mate_response", resourceLabel: "메이트 응답", target: link.name, targetId: id, summary });
+    }
+    return "saved";
+  } catch (error) {
+    if (error instanceof MateActivityClosedError) return "closed";
+    throw error;
+  }
+}
+
 export async function submitMateActivityResult(participant: Participant, activity: number, instagramUrl: string) {
   if (localMatePreview) {
     const preview = readMatePreview();

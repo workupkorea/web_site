@@ -1,5 +1,4 @@
 "use server";
-import { randomUUID } from "node:crypto";
 import sharp from "sharp";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -7,7 +6,7 @@ import { isAdmin } from "@/lib/admin-auth";
 import { parseRound, readMateField, type MateActionState } from "@/lib/mate";
 import { mateSizeLabels, validMateProductUrl, type MateAdminActivityProduct, type MateInventoryProduct } from "@/lib/mate-activities";
 import { createAdminClient } from "@/lib/supabase-server";
-import { setMateActivityClosed, storeMateActivity, type MateActivityImageChange, setMateAssignments } from "@/lib/mate-activity-server";
+import { addMateActivityImage, removeMateActivityImage, setMateActivityClosed, storeMateActivity, setMateAssignments, onlyLinkIssued, extendMateAssignments, adminSetMateResponse } from "@/lib/mate-activity-server";
 import { saveMateComment, saveMateRating } from "@/lib/mate-rating-server";
 import { MATE_COMMENT_MAX, validMateRating } from "@/lib/mate-ratings";
 
@@ -76,48 +75,32 @@ async function saveActivity(form: FormData, inline: boolean): Promise<MateAction
   const source = readMateField(form, "source_code");
   const cost = parseCost(readMateField(form, "unit_cost"));
   const additional = parseAdditionalProducts(readMateField(form, "additional_products"));
+  const pickRaw = Number.parseInt(readMateField(form, "product_pick_count"), 10);
+  const pickCount = Number.isInteger(pickRaw) && additional && pickRaw > 0 && pickRaw <= additional.length ? pickRaw : 0;
   if (source.length > 100 || cost === undefined || !additional) return { error: "제품의 옵션과 원가를 확인해 주세요." };
-  const encodedImage = readMateField(form, "product_image_webp");
-  let image: MateActivityImageChange | undefined;
-  if (encodedImage) {
-    if (encodedImage.length > 880_000 || !/^[A-Za-z0-9+/]+={0,2}$/.test(encodedImage)) {
-      return { error: "이미지 크기나 형식을 확인해 주세요." };
-    }
-    try {
-      const source = Buffer.from(encodedImage, "base64");
-      if (source.toString("ascii", 0, 4) !== "RIFF" || source.toString("ascii", 8, 12) !== "WEBP") {
-        return { error: "이미지 형식을 확인해 주세요." };
-      }
-      const output = await sharp(source, { limitInputPixels: 1280 * 1280 }).webp({ quality: 80 }).toBuffer();
-      const webp = output.toString("base64");
-      if (webp.length > 880_000) return { error: "이미지가 너무 큽니다. 더 작은 사진을 선택해 주세요." };
-      image = { product_image_webp: webp, product_image_version: randomUUID() };
-    } catch {
-      return { error: "이미지를 열 수 없습니다. 다른 사진을 선택해 주세요." };
-    }
-  } else if (form.get("remove_product_image") === "yes") {
-    image = { product_image_webp: null, product_image_version: null };
-  }
-
   const create = form.get("mode") === "create";
   const published = form.get("published") === "yes";
+  const deadlineText = readMateField(form, "response_deadline");
+  if (deadlineText && !/^\d{4}-\d{2}-\d{2}$/.test(deadlineText)) return { error: "마감 기한을 확인해 주세요." };
   const result = await storeMateActivity({
     round, activity_no: activity, product_name: name, product_info: info, product_url: url || null,
     size_options: sizes, color_options: colors, source_code: source || null, unit_cost: cost,
-    additional_products: additional, published,
-  }, create, image, {
+    additional_products: additional, published, response_deadline: deadlineText || null,
+    product_pick_count: pickCount || null,
+  }, create, undefined, {
     link: form.get("product_link_edit") !== "yes",
     info: form.get("product_info_edit") !== "yes",
   });
   if (result === "duplicate") return { error: "이 기수에 이미 같은 활동 회차가 있습니다." };
   if (result !== "saved") return { error: "활동 회차를 저장하지 못했습니다." };
+  if (!create) await extendMateAssignments(round, activity);
   revalidatePath("/admin/mate");
   revalidatePath("/admin/mate/activities");
   revalidatePath("/admin/mate/results");
   revalidatePath(`/mate/${round}`);
   const path = `/admin/mate/activities/${round}/${activity}`;
   revalidatePath(path);
-  if (create) redirect(inline ? `/admin/mate?round=${round}&activity=${activity}` : path);
+  if (create) redirect(inline ? `/admin/mate?round=${round}&stage=operations&activity=${activity}` : path);
   return { success: published ? "저장했습니다. 제품을 지정한 메이트에게 이 회차가 보입니다." : "비공개 상태로 저장했습니다." };
 }
 export async function saveMateActivity(_: MateActionState, form: FormData): Promise<MateActionState> {
@@ -137,7 +120,10 @@ export async function assignMateProducts(round: number, activity: number, ids: s
     || productIds.some((id) => typeof id !== "string" || !/^(main|[0-9a-f-]{36})$/.test(id))) {
     return { error: "메이트와 제품을 다시 선택해 주세요." };
   }
-  const result = await setMateAssignments(round, activity, [...new Set(ids)], [...new Set(productIds)]);
+  // 추가할 때는 개인 링크를 발급한 메이트만 받는다(제외는 그대로 허용).
+  const target = productIds.length ? await onlyLinkIssued(round, [...new Set(ids)]) : [...new Set(ids)];
+  if (!target.length) return { error: "개인 링크를 발급한 메이트만 회차에 추가할 수 있습니다." };
+  const result = await setMateAssignments(round, activity, target, [...new Set(productIds)]);
   if (!result) return { error: "제품을 지정하지 못했습니다. 회차가 종료되었거나 제품이 바뀌었을 수 있습니다." };
   revalidatePath("/admin/mate");
   revalidatePath("/admin/mate/overview");
@@ -189,4 +175,56 @@ export async function rateMateResult(round: number, activity: number, applicatio
   if (!(await saveMateRating(round, activity, applicationId, score))) return { error: "평가결과를 저장하지 못했습니다." };
   revalidateMateResults();
   return { success: "평가결과를 저장했습니다." };
+}
+
+/** 제품 사진 한 장을 올린다(여러 장은 화면에서 한 장씩 호출). */
+export async function uploadMateActivityImage(round: number, activity: number, encoded: string, productId: string | null = null): Promise<MateActionState & { version?: string }> {
+  if (!(await isAdmin())) return { error: "관리자 로그인이 필요합니다." };
+  if (!parseRound(String(round)) || !parseRound(String(activity))) return { error: "회차를 다시 선택해 주세요." };
+  if (typeof encoded !== "string" || encoded.length > 880_000 || !/^[A-Za-z0-9+/]+={0,2}$/.test(encoded)) return { error: "이미지 크기나 형식을 확인해 주세요." };
+  try {
+    const source = Buffer.from(encoded, "base64");
+    if (source.toString("ascii", 0, 4) !== "RIFF" || source.toString("ascii", 8, 12) !== "WEBP") return { error: "이미지 형식을 확인해 주세요." };
+    const output = await sharp(source, { limitInputPixels: 1280 * 1280 }).webp({ quality: 80 }).toBuffer();
+    const webp = output.toString("base64");
+    if (webp.length > 880_000) return { error: "이미지가 너무 큽니다. 더 작은 사진을 선택해 주세요." };
+    if (productId !== null && !/^(main|[0-9a-f-]{36})$/.test(productId)) return { error: "제품을 다시 선택해 주세요." };
+    const result = await addMateActivityImage(round, activity, webp, productId);
+    if (result === "full") return { error: "사진은 회차당 최대 8장까지 올릴 수 있습니다." };
+    if (result === "missing") return { error: "회차를 찾지 못했습니다." };
+    revalidatePath("/admin/mate");
+    revalidatePath(`/mate/${round}`);
+    return { success: "등록했습니다.", version: result };
+  } catch {
+    return { error: "이미지를 열 수 없습니다. 다른 사진을 선택해 주세요." };
+  }
+}
+
+export async function deleteMateActivityImage(round: number, activity: number, version: string): Promise<MateActionState> {
+  if (!(await isAdmin())) return { error: "관리자 로그인이 필요합니다." };
+  if (!parseRound(String(round)) || !parseRound(String(activity)) || typeof version !== "string" || !/^[0-9a-f-]{36}$/i.test(version)) return { error: "사진을 다시 선택해 주세요." };
+  if (!(await removeMateActivityImage(round, activity, version))) return { error: "사진을 삭제하지 못했습니다." };
+  revalidatePath("/admin/mate");
+  revalidatePath(`/mate/${round}`);
+  return { success: "삭제했습니다." };
+}
+
+export async function updateMateResponseByAdmin(round: number, activity: number, id: string,
+  input: { choice: "yes" | "no"; reason?: string; selections?: { product_id: string; size: string; color: string | null }[] }): Promise<MateActionState> {
+  if (!(await isAdmin())) return { error: "관리자 로그인이 필요합니다." };
+  if (!Number.isInteger(round) || !Number.isInteger(activity) || !/^[0-9a-f-]{36}$/.test(id) || (input.choice !== "yes" && input.choice !== "no")) {
+    return { error: "입력 내용을 확인해 주세요." };
+  }
+  const reason = input.choice === "no" ? (input.reason ?? "").trim() : null;
+  if (input.choice === "no" && (!reason || reason.length > 300)) return { error: "불참 사유를 입력해 주세요. (300자 이내)" };
+  const selections = (input.selections ?? []).map(({ product_id, size, color }) => ({
+    product_id: String(product_id), size: String(size ?? "").trim().slice(0, 60), color: color ? String(color).trim().slice(0, 60) : null,
+  }));
+  const result = await adminSetMateResponse(round, activity, id, { choice: input.choice, reason, selections });
+  if (result === "closed") return { error: "종료된 회차의 응답은 고칠 수 없습니다." };
+  if (result !== "saved") return { error: "응답을 저장하지 못했습니다. 제품과 옵션을 확인해 주세요." };
+  revalidatePath("/admin/mate");
+  revalidatePath("/admin/mate/activities");
+  revalidatePath(`/mate/${round}`);
+  return { success: "응답을 수정했습니다." };
 }

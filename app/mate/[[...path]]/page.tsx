@@ -8,7 +8,7 @@ import MateAddressField from "@/components/MateAddressField";
 import MateHeightInput from "@/components/MateHeightInput";
 import MatePhoneInput from "@/components/MatePhoneInput";
 import { isAdmin } from "@/lib/admin-auth";
-import { mateActivityImageHref } from "@/lib/mate-activities";
+import { mateActivityImageHref, mateActivityImageVersions } from "@/lib/mate-activities";
 import { listMateActivities } from "@/lib/mate-activity-server";
 import { MATE_APPLICATION_GENDERS, MATE_APPLICATION_REQUIREMENTS, MATE_STYLES, formatMateDate, mateRoundStatus, parseRound, MATE_CONSENT_VERSION, MATE_SNS_LABEL, MATE_SNS_MAX } from "@/lib/mate";
 import { listMateRounds } from "@/lib/mate-server";
@@ -69,11 +69,11 @@ export default async function MatePage({ params, searchParams }: {
   const quotas = [round.outdoor_quota, round.work_quota, round.lifestyle_quota];
   const showForm = canApply || preview;
   const activities = await listMateActivities(round.round, true);
-  const productImages = (activities.data ?? []).flatMap(({ activity_no, product_name, product_image_version }) =>
-    product_image_version ? [{
-      activity_no, product_name,
-      src: mateActivityImageHref(round.round, activity_no, product_image_version, preview ? undefined : "recruitment"),
-    }] : []).reverse();
+  const productImages = [...(activities.data ?? [])].reverse().flatMap((activity) =>
+    mateActivityImageVersions(activity).map((version) => ({
+      key: `${activity.activity_no}:${version}`, activity_no: activity.activity_no, product_name: activity.product_name,
+      src: mateActivityImageHref(round.round, activity.activity_no, version, preview ? undefined : "recruitment"),
+    })));
 
   return (
     <main className="bg-[#f3f5f0] text-[#191d18] [font-family:Pretendard,'Noto_Sans_KR',sans-serif]">
@@ -131,8 +131,8 @@ export default async function MatePage({ params, searchParams }: {
               {productImages.length > 0 && <div className="mt-3 space-y-2">
                 <h4 className="text-sm font-[700] text-[#273428]">활동 제품 사진</h4>
                 <div className="grid grid-cols-2 gap-2">
-                  {productImages.map(({ activity_no, product_name, src }) => (
-                    <figure key={activity_no} className="min-w-0 overflow-hidden rounded-lg border border-[#d6dbd3] bg-white">
+                  {productImages.map(({ key, activity_no, product_name, src }) => (
+                    <figure key={key} className="min-w-0 overflow-hidden rounded-lg border border-[#d6dbd3] bg-white">
                       <Image src={src} alt={product_name} width={480} height={360} unoptimized
                         className="aspect-[4/3] w-full bg-[#eef2eb] object-contain" />
                       <figcaption className="break-keep px-2 py-1.5 text-xs font-semibold">

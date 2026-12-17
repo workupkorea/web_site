@@ -24,7 +24,7 @@ export default async function MateOverviewPage({ searchParams }: { searchParams:
     listMateActivities(selected.round),
     listMateActivityProgress(selected.round),
   ]) : [null, null];
-  const management = selected ? `/admin/mate?round=${selected.round}` : "/admin/mate";
+  const management = selected ? `/admin/mate?round=${selected.round}&stage=operations` : "/admin/mate";
   const results = `/admin/mate/results?round=${selected?.round}`;
 
   return (

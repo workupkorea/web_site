@@ -29,7 +29,7 @@ export default function ActivityStatistics({ round, activities, progress, failed
   }).sort((a, b) => a.activity.activity_no - b.activity.activity_no);
   const { counts, costs } = summarizeMateActivities(rows);
   const replied = counts.joined + counts.declined;
-  const management = `/admin/mate?round=${round}`;
+  const management = `/admin/mate?round=${round}&stage=${archived ? "ended" : "operations"}`;
   const results = `/admin/mate/results?round=${round}`;
 
   if (failed || activities.some((activity) => hasMateActivityStarted(activity) && !byActivity.has(activity.activity_no))) {

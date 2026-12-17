@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "mate:seed": "node scripts/seed-mate-preview.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1085.0",
