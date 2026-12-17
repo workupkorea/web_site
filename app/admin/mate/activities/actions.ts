@@ -4,9 +4,9 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { isAdmin } from "@/lib/admin-auth";
 import { parseRound, readMateField, type MateActionState } from "@/lib/mate";
-import { mateSizeLabels, validMateProductUrl, type MateAdminActivityProduct, type MateInventoryProduct } from "@/lib/mate-activities";
+import { mateInstagramResultUrl, mateSizeLabels, validMateProductUrl, type MateAdminActivityProduct, type MateInventoryProduct } from "@/lib/mate-activities";
 import { createAdminClient } from "@/lib/supabase-server";
-import { addMateActivityImage, removeMateActivityImage, setMateActivityClosed, storeMateActivity, setMateAssignments, onlyLinkIssued, extendMateAssignments, adminSetMateResponse } from "@/lib/mate-activity-server";
+import { addMateActivityImage, removeMateActivityImage, setMateActivityClosed, storeMateActivity, setMateAssignments, onlyLinkIssued, extendMateAssignments, adminSetMateResponse, adminSetMateResult } from "@/lib/mate-activity-server";
 import { saveMateComment, saveMateRating } from "@/lib/mate-rating-server";
 import { MATE_COMMENT_MAX, validMateRating } from "@/lib/mate-ratings";
 
@@ -81,11 +81,12 @@ async function saveActivity(form: FormData, inline: boolean): Promise<MateAction
   const create = form.get("mode") === "create";
   const published = form.get("published") === "yes";
   const deadlineText = readMateField(form, "response_deadline");
-  if (deadlineText && !/^\d{4}-\d{2}-\d{2}$/.test(deadlineText)) return { error: "마감 기한을 확인해 주세요." };
+  const resultDeadlineText = readMateField(form, "result_deadline");
+  if ((deadlineText && !/^\d{4}-\d{2}-\d{2}$/.test(deadlineText)) || (resultDeadlineText && !/^\d{4}-\d{2}-\d{2}$/.test(resultDeadlineText))) return { error: "마감 기한을 확인해 주세요." };
   const result = await storeMateActivity({
     round, activity_no: activity, product_name: name, product_info: info, product_url: url || null,
     size_options: sizes, color_options: colors, source_code: source || null, unit_cost: cost,
-    additional_products: additional, published, response_deadline: deadlineText || null,
+    additional_products: additional, published, response_deadline: deadlineText || null, result_deadline: resultDeadlineText || null,
     product_pick_count: pickCount || null,
   }, create, undefined, {
     link: form.get("product_link_edit") !== "yes",
@@ -207,6 +208,22 @@ export async function deleteMateActivityImage(round: number, activity: number, v
   revalidatePath("/admin/mate");
   revalidatePath(`/mate/${round}`);
   return { success: "삭제했습니다." };
+}
+
+export async function updateMateResultByAdmin(round: number, activity: number, id: string, rawUrl: string): Promise<MateActionState> {
+  if (!(await isAdmin())) return { error: "관리자 로그인이 필요합니다." };
+  if (!Number.isInteger(round) || !Number.isInteger(activity) || !/^[0-9a-f-]{36}$/.test(id)) return { error: "입력 내용을 확인해 주세요." };
+  const text = rawUrl.trim();
+  const url = text ? mateInstagramResultUrl(text) : null;
+  if (text && !url) return { error: "인스타그램 게시물 또는 릴스 링크를 확인해 주세요." };
+  const result = await adminSetMateResult(round, activity, id, url);
+  if (result === "closed") return { error: "종료된 회차의 결과물은 고칠 수 없습니다." };
+  if (result !== "saved") return { error: "참여 응답이 있는 메이트만 고칠 수 있습니다." };
+  revalidatePath("/admin/mate");
+  revalidatePath("/admin/mate/activities");
+  revalidatePath("/admin/mate/results");
+  revalidatePath(`/mate/${round}`);
+  return { success: "결과물을 수정했습니다." };
 }
 
 export async function updateMateResponseByAdmin(round: number, activity: number, id: string,

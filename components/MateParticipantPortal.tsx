@@ -8,11 +8,11 @@ import MateInfoText from "./MateInfoText";
 import MatePhoneInput from "./MatePhoneInput";
 import { MateActivityResult, MateParticipationHistory, type MateHistoryEntry } from "./MateParticipationHistory";
 
-const card = "grid min-w-0 gap-3 border border-[#d6c5ad] bg-white p-3";
-const cardTitle = "col-span-full -mx-1 w-full bg-[#efe3d1] px-2 py-1.5 text-sm font-extrabold text-[#4a3d2c]";
-const panel = "rounded-sm border border-[#d9d7d0] bg-white";
-const field = "min-h-11 w-full min-w-0 rounded-sm border border-[#bfbcb3] bg-white px-3 py-2 text-base font-normal focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#95501f]";
-const button = "min-h-11 rounded-sm bg-[#221f1b] px-5 py-2 text-sm font-bold text-white hover:bg-[#484037] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#95501f] disabled:opacity-60";
+const card = "grid min-w-0 gap-3 border border-[#e7dfd2] bg-white p-3 shadow-[0_1px_0_#f1ebe0]";
+const cardTitle = "col-span-full -mx-3 -mt-3 mb-0.5 w-[calc(100%+1.5rem)] bg-[#221f1b] px-3 py-2 text-sm font-extrabold tracking-tight text-white";
+const panel = "border border-[#e4e0d6] bg-white";
+const field = "min-h-12 w-full min-w-0 border border-[#cfcabd] bg-white px-3 py-2 text-base font-medium transition-colors hover:border-[#221f1b] focus-visible:border-[#ed6d0f] focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-[#ffd9b8]";
+const button = "min-h-12 bg-[#221f1b] px-5 py-2 text-sm font-extrabold tracking-tight text-white transition-colors hover:bg-[#ed6d0f] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#95501f] disabled:opacity-60";
 const disclosure = "flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 py-2.5 text-sm font-bold hover:bg-[#f3f1ed] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#95501f] [&::-webkit-details-marker]:hidden";
 type Activity = MatePortal["activities"][number];
 type Save = (payload: object) => Promise<string | null>;
@@ -43,6 +43,7 @@ function ActivityCard({ round, activity, profile, save }: { round: number; activ
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pick && choice === "yes" && chosen.length !== pick.count) { setMessage(`제품을 ${pick.count}개 선택해 주세요.`); return; }
+    if (!window.confirm("제출하면 직접 수정할 수 없습니다. 제출할까요?")) return;
     setPending(true);
     const selections = optionProducts.map((product) => ({
       product_id: product.id, size: extra[product.id]?.size,
@@ -106,7 +107,7 @@ function ActivityCard({ round, activity, profile, save }: { round: number; activ
       ...(response.additional_selections ?? []).map((item) => ({ name: item.product_name, size: item.size ?? "", color: item.color ?? "" }))];
   const heading = <>
     <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
-      <span className="shrink-0 bg-[#26221d] px-2 py-1 text-xs leading-none font-bold text-white tabular-nums">{activity.activity_no}회차</span>
+      <span className="shrink-0 bg-[#ed6d0f] px-2.5 py-1 text-xs leading-none font-extrabold text-white tabular-nums">{activity.activity_no}회차</span>
       <span className="min-w-0 break-words text-xl leading-snug font-extrabold tracking-tight">{pick ? `제품 ${pick.products.length}개 중 ${pick.count}개 선택` : activity.product_name}</span>
     </span>
     <span className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-xs font-semibold before:size-1.5 before:rounded-full before:bg-current ${status === "응답 필요"
@@ -114,12 +115,17 @@ function ActivityCard({ round, activity, profile, save }: { round: number; activ
   </>;
   const content = (
     <div className="border-t border-[#e5e1d9] px-4 py-4">
-      {activity.response_deadline && <p className={`mt-3 px-3 py-2 text-sm font-bold ${expired ? "bg-[#f1ece4] text-[#7a6d5c]" : "bg-[#fff1e3] text-[#9b4a10]"}`}>
-        {expired ? `응답 접수가 ${mateDeadlineLabel(activity.response_deadline)}에 마감되었습니다.` : `${mateDeadlineLabel(activity.response_deadline)}까지 응답해 주세요.`}
-      </p>}
+      <p role="note" className="border-l-4 border-[#b42318] bg-[#fef3f2] px-3 py-2 text-[13px] font-extrabold whitespace-nowrap text-[#b42318]">
+        ⚠️ 제출 후에는 수정할 수 없습니다. 꼭 확인 후 제출하세요.
+      </p>
+      {activity.response_deadline && <div className="mt-3 space-y-1">
+        {activity.response_deadline && <p className={`px-3 py-2 text-sm font-bold ${expired ? "bg-[#f1ece4] text-[#7a6d5c]" : "bg-[#fff1e3] text-[#9b4a10]"}`}>
+          {expired ? `응답 접수가 ${mateDeadlineLabel(activity.response_deadline)}에 마감되었습니다.` : `${mateDeadlineLabel(activity.response_deadline)}까지 응답해 주세요.`}
+        </p>}
+      </div>}
       {activity.response && !editing ? <div className="mt-4 space-y-3">
-        <div className="border border-[#e0b98f] bg-[#fdf6ec] p-3">
-          <p className="text-xs font-extrabold tracking-wide text-[#9b4a10]">제출한 응답</p>
+        <div className="border border-[#221f1b] bg-white p-4 shadow-[5px_5px_0_#ed6d0f]">
+          <p className="text-[11px] font-black tracking-[0.18em] text-[#ed6d0f]">제출 완료 · 제출한 응답</p>
           {activity.response.choice === "no"
             ? <p className="mt-2 text-sm"><strong>불참</strong>{activity.response.decline_reason ? ` · ${activity.response.decline_reason}` : ""}</p>
             : <ul className="mt-2 space-y-1.5 text-sm">
@@ -129,21 +135,20 @@ function ActivityCard({ round, activity, profile, save }: { round: number; activ
               </li>)}
             </ul>}
         </div>
-        {activity.response.choice === "yes" && <dl className="border border-[#e0dcd3] bg-[#f7f5ef] p-3 text-sm">
-          <dt className="text-xs font-extrabold tracking-wide text-[#645b51]">배송지</dt>
+        {activity.response.choice === "yes" && <dl className="border border-[#e4e0d6] bg-[#faf8f3] p-4 text-sm">
+          <dt className="text-[11px] font-black tracking-[0.18em] text-[#8a7f6e]">배송지</dt>
           <dd className="mt-2 break-words">{profile.name} · {formatMatePhone(profile.phone)}</dd>
           <dd className="break-words">{profile.address}</dd>
         </dl>}
-        {!expired && <div className="flex justify-end"><button type="button" onClick={() => setEditing(true)}
-          className="min-h-11 rounded-sm border border-[#bfbcb3] bg-white px-4 text-sm font-bold hover:bg-[#f3f1ed]">응답 수정</button></div>}
+        <p className="text-xs text-[#645b51]">제출한 응답은 직접 수정할 수 없습니다. 수정이 필요하면 담당자에게 문의해 주세요.</p>
       </div> : <form onSubmit={submit} className="space-y-4 [&:not(:first-child)]:mt-4">
-        <div className="space-y-3 border border-[#e0b98f] bg-[#fdf6ec] p-3">
-          <p className="text-xs font-extrabold tracking-wide text-[#9b4a10]">응답 입력</p>
+        <div className="space-y-4 border border-[#221f1b] bg-white p-4 shadow-[5px_5px_0_#ed6d0f]">
+          <p className="text-[11px] font-black tracking-[0.18em] text-[#ed6d0f]">STEP 1 · 응답 입력</p>
           <fieldset>
             <legend className="text-sm font-bold">참여 여부</legend>
             <div className="mt-2 grid grid-cols-2 gap-2">
               {([["yes", "참여"], ["no", "불참"]] as const).map(([value, label]) => (
-                <label key={value} className="flex min-h-11 cursor-pointer items-center gap-2 border border-[#d8d4cb] px-3 text-sm font-semibold has-[:checked]:border-[#9b5020] has-[:checked]:bg-[#f9eee1]">
+                <label key={value} className="flex min-h-12 cursor-pointer items-center justify-center gap-2 border border-[#cfcabd] px-3 text-base font-extrabold transition-colors hover:border-[#221f1b] has-[:checked]:border-[#221f1b] has-[:checked]:bg-[#221f1b] has-[:checked]:text-white">
                   <input type="radio" name="choice" className="accent-[#221f1b]" checked={choice === value} onChange={() => setChoice(value)} required />{label}
                 </label>
               ))}
@@ -174,7 +179,7 @@ function ActivityCard({ round, activity, profile, save }: { round: number; activ
             <legend className="mb-1 p-0 text-sm font-bold">제품 선택 · {pick.count}개</legend>
             {pick.products.map((product) => {
               const on = chosen.includes(product.id);
-              return <div key={product.id} className="grid gap-2 border border-[#d8d4cb] px-3 has-[input:checked]:border-[#9b5020] has-[input:checked]:bg-[#f9eee1]">
+              return <div key={product.id} className="grid gap-2 border border-[#cfcabd] px-3 transition-colors has-[input:checked]:border-[#221f1b] has-[input:checked]:bg-[#faf8f3] has-[input:checked]:shadow-[3px_3px_0_#ed6d0f]">
                 <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm font-semibold">
                   {pick.count === 1
                     ? <input type="radio" name={`pick-${activity.activity_no}`} className="accent-[#221f1b]" checked={on} onChange={() => setChosen([product.id])} />
@@ -188,14 +193,15 @@ function ActivityCard({ round, activity, profile, save }: { round: number; activ
             })}
             <p className="text-xs text-[#645b51]">{pick.count === 1 ? "한 가지를 골라 주세요." : `${chosen.length}/${pick.count}개 선택`}</p>
           </fieldset>}
-          <div className="flex flex-wrap items-center justify-end gap-3">
-            {message && <p role="status" className="mr-auto text-sm">{message}</p>}
-            <button className={button} disabled={pending || expired}>{expired ? "응답 마감" : "응답 제출"}</button>
+          <div className="grid gap-2">
+            {message && <p role="status" className="text-sm">{message}</p>}
+            <p className="text-center text-xs font-bold text-[#b42318]">제출 후에는 수정할 수 없습니다.</p>
+            <button className={button + " min-h-14 w-full bg-[#ed6d0f] text-base hover:bg-[#221f1b]"} disabled={pending || expired}>{expired ? "응답 마감" : "응답 제출"}</button>
           </div>
         </div>
         {(mateActivityImagesOf(activity, null).length > 0 || activity.product_info || activity.product_url || (!pick && (products.length > 0 || mateActivityImagesOf(activity, MATE_MAIN_PRODUCT).length > 0))) &&
-        <div className="space-y-3 border border-[#e0dcd3] bg-[#f7f5ef] p-3">
-          <p className="text-xs font-extrabold tracking-wide text-[#645b51]">제품 안내</p>
+        <div className="space-y-3 border border-[#e4e0d6] bg-[#faf8f3] p-4">
+          <p className="text-[11px] font-black tracking-[0.18em] text-[#8a7f6e]">제품 안내</p>
           {mateActivityImagesOf(activity, null).map((version) => <MateActivityImage key={version}
             url={mateActivityImageHref(round, activity.activity_no, version)} alt={activity.product_name} />)}
           {activity.product_info && <MateInfoText text={activity.product_info} className="text-sm leading-relaxed text-[#5e554a]" />}
@@ -216,8 +222,8 @@ function ActivityCard({ round, activity, profile, save }: { round: number; activ
       {activity.response?.choice === "yes" && <MateActivityResult activity={activity} save={save} />}
     </div>
   );
-  return <section className={`${panel} shadow-[0_10px_25px_-23px_#403b32]`}>
-    <h3 className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t-2 border-[#ed6d0f] bg-[#f7f5ef] px-4 py-4">{heading}</h3>
+  return <section className={`${panel} shadow-[0_18px_40px_-28px_rgba(34,31,27,0.55)]`}>
+    <h3 className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t-4 border-[#221f1b] bg-[#faf8f3] px-4 py-4">{heading}</h3>
     {content}
   </section>;
 }
@@ -381,28 +387,28 @@ export default function MateParticipantPortal() {
   }
   const history = [...historyByRound.values()].sort((a, b) => b.activity_no - a.activity_no);
   return (
-    <main className="min-h-screen bg-[#f4f2ed] text-[#221f1b]">
-      {portal && <header className="border-b border-[#40372e] bg-[#221f1b] text-[#fbf8f1]">
-        <div className="mx-auto flex max-w-[30rem] flex-wrap items-center justify-between gap-x-5 gap-y-3 px-4 py-5">
+    <main className="min-h-screen bg-[#f6f3ec] text-[#221f1b] antialiased [background-image:radial-gradient(circle_at_top,#fff_0,#f6f3ec_55%)]">
+      {portal && <header className="relative overflow-hidden border-b-4 border-[#ed6d0f] bg-[#1a1815] text-[#fbf8f1] before:pointer-events-none before:absolute before:-top-24 before:-right-16 before:size-64 before:rounded-full before:bg-[#ed6d0f]/25 before:blur-3xl">
+        <div className="relative mx-auto flex max-w-[30rem] flex-wrap items-center justify-between gap-x-5 gap-y-4 px-5 py-7">
           <div className="min-w-0">
-            <h1 className="text-[1.8rem] leading-[1.05] font-black tracking-[-0.055em]">
+            <h1 className="text-[2.1rem] leading-[1] font-black tracking-[-0.06em]">
               WORKUP MATE <span className="whitespace-nowrap text-[#ff9c55]">{portal.round}기</span>
             </h1>
             <p className="mt-2 break-words text-sm text-[#d8d1c5]"><strong className="font-semibold text-[#fbf8f1]">{mateSnsText(portal.profile.sns_id)}</strong>님, 함께해 주셔서 감사합니다.</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-3 border border-[#6b5f50] bg-[#2d2821] px-3 py-2">
+            <div className="flex items-center gap-3 border border-white/15 bg-white/5 px-3 py-2 backdrop-blur">
               <p className="text-[11px] font-bold tracking-[0.13em] text-[#e6b58d]">MATE NO.</p>
               <p aria-label={`메이트 번호 ${portal.mate_no}`} className="font-mono text-sm font-semibold tabular-nums tracking-[0.06em]">{portal.mate_no}</p>
             </div>
             {([["history", "참여 이력"], ["profile", "정보 수정"]] as const).map(([key, label]) =>
               <button key={key} type="button" aria-pressed={view === key} onClick={() => setView(view === key ? null : key)}
                 className={`min-h-11 border px-3 text-sm font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ff9c55] ${view === key
-                  ? "border-[#ff9c55] bg-[#ff9c55] text-[#221f1b]" : "border-[#6b5f50] bg-[#2d2821] text-[#fbf8f1] hover:bg-[#3a342b]"}`}>{label}</button>)}
+                  ? "border-[#ff9c55] bg-[#ff9c55] text-[#221f1b]" : "border-white/20 bg-white/5 text-[#fbf8f1] hover:bg-white/15"}`}>{label}</button>)}
           </div>
         </div>
       </header>}
-      <div className="mx-auto max-w-[30rem] space-y-4 px-4 py-5">
+      <div className="mx-auto max-w-[30rem] space-y-4 px-4 pt-6 pb-12">
         {!portal && <h1 className="text-3xl font-black">WORKUP MATE</h1>}
         {error && <p role="alert" className={`p-4 ${panel}`}>{error}</p>}
         {!portal && !error && <p role="status">활동 정보를 불러오는 중입니다.</p>}
@@ -411,7 +417,7 @@ export default function MateParticipantPortal() {
             {view === "history" ? <MateParticipationHistory history={history} bare /> : <ProfileForm profile={portal.profile} save={save} bare />}
           </div>}
           <section aria-labelledby="mate-portal-activities" className="min-w-0 space-y-2.5">
-            <h2 id="mate-portal-activities" className="mb-3 text-[1.4rem] font-extrabold tracking-[-0.035em]">활동 회차</h2>
+            <h2 id="mate-portal-activities" className="mb-3 flex items-center gap-2 text-[1.35rem] font-black tracking-[-0.04em] before:h-5 before:w-1.5 before:bg-[#ed6d0f]">활동 회차</h2>
             {latest && !latest.closed_at
               ? <ActivityCard round={portal.round} activity={latest} profile={portal.profile} save={save} key={latest.activity_no} />
               : <p className={`p-4 ${panel}`}>현재 응답할 수 있는 활동 회차가 없습니다.</p>}

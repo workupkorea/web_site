@@ -1,7 +1,7 @@
 import { parseRound } from "@/lib/mate";
 import { mateInstagramResultUrl, type MateProductSelectionInput } from "@/lib/mate-activities";
 import { mateProfilePatch } from "@/lib/mate-profile";
-import { loadMatePortal, MateActivityClosedError, MateDeadlinePassedError, mateParticipantForRequest, saveMateResponse, submitMateActivityResult, updateMateProfile } from "@/lib/mate-activity-server";
+import { loadMatePortal, MateActivityClosedError, MateAlreadySubmittedError, MateDeadlinePassedError, mateParticipantForRequest, saveMateResponse, submitMateActivityResult, updateMateProfile } from "@/lib/mate-activity-server";
 
 function json(data: unknown, status = 200) {
   return Response.json(data, { status, headers: { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer", Vary: "Authorization" } });
@@ -79,7 +79,8 @@ export async function PATCH(request: Request) {
     return response ? json({ ok: true, activity_no: activity, response })
       : json({ error: "공개 여부나 제품 옵션이 변경되었습니다. 화면을 새로고침해 주세요." }, 409);
   } catch (error) {
-    if (error instanceof MateDeadlinePassedError) return json({ error: "응답 접수 기한이 지났습니다. 문의가 필요하면 워크업 담당자에게 연락해 주세요." }, 409);
+    if (error instanceof MateAlreadySubmittedError) return json({ error: "이미 제출했습니다. 수정이 필요하면 워크업 담당자에게 문의해 주세요." }, 409);
+    if (error instanceof MateDeadlinePassedError) return json({ error: "접수 기한이 지났습니다. 문의가 필요하면 워크업 담당자에게 연락해 주세요." }, 409);
     if (error instanceof MateActivityClosedError) return json({ error: "종료된 회차입니다. 응답과 결과물은 참여 이력에서 확인할 수 있습니다." }, 409);
     return unavailable();
   }

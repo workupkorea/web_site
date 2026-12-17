@@ -2,7 +2,7 @@
 
 import MateInfoText from "./MateInfoText";
 import { useState, type FormEvent } from "react";
-import { formatMateSize, type MatePortal } from "@/lib/mate-activities";
+import { formatMateSize, mateDeadlineLabel, mateDeadlinePassed, type MatePortal } from "@/lib/mate-activities";
 import { formatMateDateTime, formatMateShortDate } from "@/lib/mate";
 
 type Save = (payload: object) => Promise<string | null>;
@@ -12,23 +12,36 @@ export function MateActivityResult({ activity, save }: { activity: MatePortal["a
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState("");
   const submitted = activity.response?.result_instagram_url;
+  const expired = mateDeadlinePassed(activity.result_deadline, new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" }));
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!window.confirm("제출하면 직접 수정할 수 없습니다. 제출할까요?")) return;
     setPending(true);
     setMessage(await save({ type: "result", activity_no: activity.activity_no, instagram_url: url }) ?? "결과물 링크를 저장했습니다.");
     setPending(false);
   }
 
+  if (submitted) return (
+    <div className="mt-5 grid gap-1 border-t-4 border-[#221f1b] bg-[#faf8f3] p-4">
+      <p className="text-sm font-bold">인스타그램 결과물 제출 완료</p>
+      <a href={submitted} target="_blank" rel="noreferrer" className="inline-flex min-h-11 w-fit items-center text-sm font-semibold underline underline-offset-4">제출한 링크 열기</a>
+      <p className="text-xs text-[#645b51]">제출한 결과물은 직접 수정할 수 없습니다. 수정이 필요하면 담당자에게 문의해 주세요.</p>
+    </div>
+  );
+
   return (
-    <form onSubmit={submit} className="mt-5 grid items-end gap-2 border-t border-[#e5e1d9] bg-[#f7f5ef] p-3">
+    <form onSubmit={submit} className="mt-5 grid items-end gap-2 border-t-4 border-[#221f1b] bg-[#faf8f3] p-4">
+      {activity.result_deadline && <p className={`px-3 py-2 text-sm font-bold ${expired ? "bg-[#f1ece4] text-[#7a6d5c]" : "bg-[#fff1e3] text-[#9b4a10]"}`}>
+        {expired ? `결과물 제출이 ${mateDeadlineLabel(activity.result_deadline)}에 마감되었습니다.` : `결과물은 ${mateDeadlineLabel(activity.result_deadline)}까지 제출해 주세요.`}
+      </p>}
       <label className="grid min-w-0 gap-2 text-sm font-bold">인스타그램 결과물 링크
         <input type="url" inputMode="url" value={url} onChange={(event) => setUrl(event.target.value)}
-          className="min-h-11 w-full min-w-0 rounded-sm border border-[#bfbcb3] bg-white px-3 py-2 text-base font-normal focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#95501f]"
-          maxLength={500} placeholder="https://www.instagram.com/…" required />
+          className="min-h-11 w-full min-w-0 border border-[#cfcabd] bg-white px-3 py-2 text-base font-medium hover:border-[#221f1b] focus-visible:border-[#ed6d0f] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#95501f]"
+          maxLength={500} placeholder="https://www.instagram.com/…" required disabled={expired} />
       </label>
-      <button className="min-h-11 justify-self-end rounded-sm border border-[#bfbcb3] bg-white px-4 py-2 text-sm font-bold text-[#221f1b] hover:bg-[#f9eee1] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#95501f] disabled:opacity-60" disabled={pending}>
-          {submitted ? "결과물 링크 수정" : "결과물 제출"}
+      <button disabled={pending || expired} className="min-h-12 w-full justify-self-end bg-[#221f1b] px-4 py-2 text-sm font-extrabold text-white hover:bg-[#ed6d0f] disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#95501f] disabled:opacity-60">
+          {expired ? "제출 마감" : "결과물 제출"}
       </button>
       {submitted && <a href={submitted} target="_blank" rel="noreferrer" className="inline-flex min-h-11 w-fit items-center text-sm font-semibold underline underline-offset-4">제출한 링크 열기</a>}
       {message && <p role="status" className="text-sm">{message}</p>}

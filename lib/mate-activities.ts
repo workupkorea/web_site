@@ -52,6 +52,8 @@ export type MateActivity = {
   closed_at?: string | null;
   /** 응답 접수 마감일(서울 기준 해당 일자 끝까지). 없으면 기한 없음 */
   response_deadline?: string | null;
+  /** 결과물(인스타그램 링크) 제출 마감일 */
+  result_deadline?: string | null;
   /** 제품이 여러 개일 때 메이트가 고르는 개수. 없으면 지정한 제품을 모두 받는다 */
   product_pick_count?: number | null;
 };

@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { updateMateResponseByAdmin } from "@/app/admin/mate/activities/actions";
+import { updateMateResponseByAdmin, updateMateResultByAdmin } from "@/app/admin/mate/activities/actions";
 import { MATE_RANDOM_COLOR, formatMateSize, mateRandomColor } from "@/lib/mate-activities";
 
 type Product = { id: string; name: string; size_options: string[]; color_options: string[] };
@@ -22,12 +22,40 @@ export function MateTableEditProvider({ children }: { children: ReactNode }) {
 export function MateTableEditToggle() {
   const { editing, setEditing } = useContext(TableEdit);
   return <button type="button" aria-pressed={editing} onClick={() => setEditing(!editing)}
-    className={button + (editing ? " !border-blue-800 !bg-blue-800 !text-white hover:!bg-blue-900" : "")}>{editing ? "테이블 수정 끝내기" : "테이블 수정"}</button>;
+    className={button + (editing ? " !border-blue-800 !bg-blue-800 !text-white hover:!bg-blue-900" : "")}>{editing ? "개별수정 끝내기" : "개별수정"}</button>;
 }
 
 /** 표 수정 모드이면 edit, 아니면 view를 보여 준다. */
 export function MateEditSwitch({ view, edit }: { view: ReactNode; edit: ReactNode }) {
   return useContext(TableEdit).editing ? edit : view;
+}
+
+/** 개별수정 모드일 때만 children을 보여 준다. */
+export function MateEditOnly({ children }: { children: ReactNode }) {
+  return useContext(TableEdit).editing ? children : null;
+}
+
+/** 개별수정 모드에서 결과물 링크를 바로 고친다. 비우고 저장하면 제출이 취소된다. */
+export function MateResultEditor({ round, activity, applicationId, initial }: { round: number; activity: number; applicationId: string; initial: string }) {
+  const router = useRouter();
+  const [url, setUrl] = useState(initial);
+  const [message, setMessage] = useState("");
+  const [pending, startTransition] = useTransition();
+  function save() {
+    startTransition(async () => {
+      const result = await updateMateResultByAdmin(round, activity, applicationId, url);
+      setMessage(result.error ?? (result.success ? "저장했습니다." : ""));
+      if (result.success) router.refresh();
+    });
+  }
+  return <div className="w-full space-y-1 text-left text-sm font-normal">
+    <div className="flex items-center gap-2">
+      <span className="shrink-0 text-xs font-bold text-slate-700">결과물 링크</span>
+      <input type="url" inputMode="url" aria-label="결과물 링크" className={field} value={url} maxLength={500} onChange={(event) => setUrl(event.target.value)} placeholder="https://www.instagram.com/…" />
+      <button type="button" className={button + " !min-h-8 shrink-0 !px-2 text-xs"} disabled={pending} onClick={save}>{pending ? "저장 중…" : "저장"}</button>
+    </div>
+    {message && <p role="alert" className={`text-xs ${message === "저장했습니다." ? "text-emerald-700" : "text-red-700"}`}>{message}</p>}
+  </div>;
 }
 
 /** 메이트가 잘못 낸 응답을 관리자가 대신 고친다. pickCount가 있으면 제품 중에서 그 개수만큼 고르는 회차다. */

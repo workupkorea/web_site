@@ -111,15 +111,19 @@ export default function MateActivityProductsField({ current, nextNumber, round, 
   return (
     <MateActionForm formId={formId} action={inline ? saveInlineMateActivity : saveMateActivity} className="space-y-3"
       buttonClassName="inline-flex min-h-9 items-center justify-center rounded-md border border-slate-300 bg-white px-3 text-sm font-bold text-slate-800 hover:bg-slate-50 disabled:opacity-50"
-      submitLabel={current ? "회차 설정 저장" : "활동 회차 등록"}
+      submitLabel={current ? "회차 저장" : "활동 회차 등록"}
       successContent={inline && !current ? <p>회차 목록에서 등록한 회차를 열 수 있습니다.</p> : undefined}
       submitLeading={<>
         <label className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 whitespace-nowrap text-sm font-bold text-slate-700" title="제품을 지정한 메이트에게만 보입니다.">
           <input type="checkbox" name="published" value="yes" form={formId} checked={published} onChange={(event) => setPublished(event.target.checked)} className="size-4 accent-emerald-600" />공개
         </label>
-        {published && <label className="inline-flex min-h-9 items-center gap-1.5 whitespace-nowrap text-sm font-bold text-emerald-800">응답 마감
+        {published && <label className="inline-flex min-h-9 items-center gap-1.5 whitespace-nowrap text-sm font-bold text-emerald-800">응답
           <input type="date" name="response_deadline" form={formId} defaultValue={current?.response_deadline ?? ""} min={new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" })}
             className="min-h-9 rounded-md border border-emerald-300 bg-emerald-50 px-2 text-sm font-bold text-emerald-900" title="이 날짜까지 응답을 받습니다. 비우면 기한이 없습니다." />
+        </label>}
+        {published && <label className="inline-flex min-h-9 items-center gap-1.5 whitespace-nowrap text-sm font-bold text-emerald-800">결과물
+          <input type="date" name="result_deadline" form={formId} defaultValue={current?.result_deadline ?? ""} min={new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" })}
+            className="min-h-9 rounded-md border border-emerald-300 bg-emerald-50 px-2 text-sm font-bold text-emerald-900" title="이 날짜까지 결과물 링크를 받습니다. 비우면 기한이 없습니다." />
         </label>}
       </>}>
       {(controls) => <>
