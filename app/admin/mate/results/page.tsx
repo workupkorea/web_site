@@ -126,6 +126,15 @@ export default async function MateResultsPage({ searchParams }: {
                       {!comments?.error && <MateResultComment round={selected.round} activity={row.activity_no} applicationId={row.application_id}
                         name={row.creator.name} comment={commentTexts.get(mateRatingKey(row.activity_no, row.application_id)) ?? ""} />}
                     </div>
+                    {(() => {
+                      const key = mateRatingKey(row.activity_no, row.application_id);
+                      const score = scores.get(key);
+                      const text = commentTexts.get(key);
+                      return (score !== undefined || text) ? <div className="mt-1 space-y-1 border-l-4 border-[#bda06e] bg-[#faf7ef] px-3 py-2 text-sm">
+                        {score !== undefined && <p className="font-bold">담당자 평가 <span className="tabular-nums">{score}점</span></p>}
+                        {text && <p className="whitespace-pre-wrap break-words text-[#3b4a43]">{text}</p>}
+                      </div> : null;
+                    })()}
                   </div>
                   <InstagramPost url={row.result_instagram_url} title={`${row.creator.name} ${row.activity_no}회차 제출 게시물`} />
                 </li>;
