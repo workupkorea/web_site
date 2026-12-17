@@ -10,6 +10,7 @@ import { MateRoundAddButton, MateRoundAddPanel, MateRoundRemove } from "@/compon
 import MateActionForm from "@/components/MateActionForm";
 import MateActivityImageField from "@/components/MateActivityImageField";
 import MateActivityProductsField from "@/components/MateActivityProductsField";
+import MateActivityDeleteButton from "@/components/MateActivityDeleteButton";
 import { issuedMateParticipantPath } from "@/components/MateParticipantLink";
 import { isAdmin } from "@/lib/admin-auth";
 import { MATE_GENDERS, MATE_STYLES, formatMateDateTime, formatMatePhone, formatMateShortDate, mateSnsHref, mateSnsText, mateSnsIsBlog, parseRound } from "@/lib/mate";
@@ -171,6 +172,7 @@ export default async function ActivityManagement({ search, direct = false, embed
                 <input type="hidden" name="mode" value={selected.closed_at ? "open" : "close"} />
               </MateActionForm>
               <MateSettingsButton />
+              <MateActivityDeleteButton round={round} activity={selected.activity_no} />
             </div>
             <div className="flex basis-full flex-wrap items-center gap-x-3 gap-y-1">
               {matePickCount(selected) > 0 && <span className="rounded border border-slate-300 px-1.5 py-0.5 text-xs font-bold text-slate-700">선택형 · {matePickCount(selected)}개 고르기</span>}

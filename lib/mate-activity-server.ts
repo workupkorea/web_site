@@ -24,6 +24,26 @@ export class MateDeadlinePassedError extends Error {}
 /** 메이트가 이미 제출한 응답·결과물은 본인이 다시 고칠 수 없다(관리자만 수정). */
 export class MateAlreadySubmittedError extends Error {}
 
+export async function deleteMateActivity(round: number, activity: number) {
+  if (localMatePreview) {
+    const preview = readMatePreview();
+    const keep = (item: { round: number; activity_no: number }) => item.round !== round || item.activity_no !== activity;
+    if (!preview.activities.some((item) => !keep(item))) return false;
+    preview.activities = preview.activities.filter(keep);
+    preview.assignments = preview.assignments?.filter(keep);
+    preview.responses = preview.responses.filter(keep);
+    preview.ratings = preview.ratings?.filter(keep);
+    preview.comments = preview.comments?.filter(keep);
+    preview.responseEdits = preview.responseEdits?.filter(keep);
+    preview.activityAnalyses = preview.activityAnalyses?.filter(keep);
+    writeMatePreview(preview);
+    return true;
+  }
+  const { data, error } = await createAdminClient().from(ACTIVITIES).delete()
+    .eq("round", round).eq("activity_no", activity).select("activity_no").maybeSingle();
+  return !error && Boolean(data);
+}
+
 export async function listMateActivities(round: number, publishedOnly = false) {
   if (localMatePreview) {
     const data = readMatePreview().activities.filter((activity) => activity.round === round && (!publishedOnly || activity.published))

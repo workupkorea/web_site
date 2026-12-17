@@ -160,7 +160,7 @@ export default function MateActivityProductsField({ current, nextNumber, round, 
               <input type="checkbox" className="size-3.5 accent-blue-800" checked={showInfo} onChange={(event) => {
                 setInfoTouched(true);
                 setShowInfo(event.target.checked);
-              }} />제품 설명
+              }} />메이트 운영 설명
             </label>
             <label className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 text-sm font-bold">
               <input type="checkbox" className="size-3.5 accent-blue-800" checked={products[0].showUrl} onChange={(event) => {
@@ -180,9 +180,14 @@ export default function MateActivityProductsField({ current, nextNumber, round, 
             </label>}
             <span className="text-xs text-slate-500">설명·링크·공통 이미지는 모든 제품에 똑같이 보입니다</span>
           </div>
-          {showInfo && <div className="grid gap-1 text-sm font-bold">
+          {showInfo && <details open className="group/info text-sm font-bold">
+            <summary className="flex cursor-pointer list-none items-center gap-1.5 py-1 [&::-webkit-details-marker]:hidden">
+              <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" className="size-4 group-open/info:rotate-180"><path d="m5 8 5 5 5-5" strokeLinecap="round" strokeLinejoin="round" /></svg>
+              메이트 운영 설명
+            </summary>
+            <div className="grid gap-1">
             <div className="flex flex-wrap items-center gap-1.5">
-              <label htmlFor={infoId} className="mr-2">제품 설명</label>
+              <label htmlFor={infoId} className="mr-2">메이트 운영 설명</label>
               {([["굵게", "**", "**"], ["제목", "\n## ", ""], ["목록", "\n- ", ""]] as const).map(([label, before, after]) =>
                 <button key={label} type="button" data-dirty className={button + " !min-h-8 !px-2 text-xs"} onClick={() => {
                   const box = infoRef.current;
@@ -194,7 +199,8 @@ export default function MateActivityProductsField({ current, nextNumber, round, 
               <span className="text-xs font-normal text-slate-500">**굵게**, ## 제목, - 목록</span>
             </div>
             <textarea id={infoId} ref={infoRef} className={input + " leading-relaxed"} name="product_info" maxLength={2000} rows={8} defaultValue={current?.product_info} />
-          </div>}
+            </div>
+          </details>}
           {showCommonImages && <MateActivityImageField round={round} activity={current?.activity_no ?? null} total={totalImages}
             versions={current ? mateActivityImagesOf(current, null) : []} label="공통 이미지" />}
           {products[0].showUrl && <label className="grid gap-1 text-sm font-bold">제품 링크

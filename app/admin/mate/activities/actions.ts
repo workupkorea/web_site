@@ -10,6 +10,16 @@ import { createAdminClient } from "@/lib/supabase-server";
 import { addMateActivityImage, removeMateActivityImage, setMateActivityClosed, storeMateActivity, setMateAssignments, onlyLinkIssued, extendMateAssignments, adminSetMateResponse, adminSetMateResult } from "@/lib/mate-activity-server";
 import { saveMateComment, saveMateRating } from "@/lib/mate-rating-server";
 import { MATE_COMMENT_MAX, validMateRating } from "@/lib/mate-ratings";
+import { deleteMateActivity } from "@/lib/mate-activity-server";
+
+export async function deleteMateActivityByAdmin(round: number, activity: number): Promise<MateActionState> {
+  if (!(await isAdmin())) return { error: "관리자 로그인이 필요합니다." };
+  if (!parseRound(String(round)) || !parseRound(String(activity))) return { error: "삭제할 회차를 확인해 주세요." };
+  if (!(await deleteMateActivity(round, activity))) return { error: "회차를 삭제하지 못했습니다. 새로고침 후 다시 시도해 주세요." };
+  revalidatePath("/admin/mate", "layout");
+  revalidatePath(`/mate/${round}`, "layout");
+  return { success: "회차를 삭제했습니다." };
+}
 
 export async function searchMateInventory(value: string): Promise<{ items: MateInventoryProduct[]; error?: string }> {
   if (!(await isAdmin())) return { items: [], error: "관리자 로그인이 필요합니다." };
