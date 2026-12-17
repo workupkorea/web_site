@@ -41,7 +41,7 @@ export default function MateResultComment({ round, activity, applicationId, comm
         aria-label={`${name} ${activity}회차 코멘트 ${comment ? "보기 및 수정" : "추가"}`}
         className={`inline-flex min-h-11 items-center rounded border px-2 text-xs font-semibold focus-visible:outline-2 focus-visible:outline-blue-800 md:min-h-6 md:px-1.5 ${comment
           ? "!min-h-5 !px-1 text-[10px] max-w-[32rem] border-blue-300 bg-blue-50 text-left text-blue-900 hover:bg-blue-100" : "whitespace-nowrap border-slate-200 text-slate-600 hover:bg-slate-100"}`}>
-        {comment ? "코멘트 있음" : "코멘트"}
+        코멘트
       </button>}
       <dialog ref={dialog} aria-labelledby={titleId}
         className="m-auto w-[min(28rem,calc(100vw-2rem))] whitespace-normal rounded-lg border border-slate-200 bg-white p-4 text-left text-slate-900 backdrop:bg-slate-900/40">
