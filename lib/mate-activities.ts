@@ -1,4 +1,4 @@
-import type { MateApplication } from "./mate";
+import { MATE_STYLES, type MateApplication } from "./mate";
 
 export type MateActivityProduct = {
   id: string;
@@ -34,7 +34,10 @@ export type MateInventoryProduct = {
 };
 export type MateActivity = {
   round: number;
+  /** Internal group key. URLs, assignments and responses use this value. */
   activity_no: number;
+  display_no?: number | null;
+  target_feed_styles?: (keyof typeof MATE_STYLES)[] | null;
   product_name: string;
   product_info: string;
   product_url: string | null;
@@ -69,6 +72,15 @@ export type MateActivityProgress = {
 };
 
 export const MATE_MAIN_PRODUCT = "main";
+
+export function mateActivityNumber(activity: Pick<MateActivity, "activity_no" | "display_no">) {
+  return activity.display_no ?? activity.activity_no;
+}
+
+export function mateActivityLabel(activity: Pick<MateActivity, "activity_no" | "display_no" | "target_feed_styles">) {
+  const styles = activity.target_feed_styles?.map((style) => MATE_STYLES[style]).filter(Boolean);
+  return `${mateActivityNumber(activity)}회차${styles?.length ? ` · ${styles.join(" / ")}` : ""}`;
+}
 /** 컬러를 고르지 않고 랜덤으로 보내는 제품. 컬러 옵션이 이 값 하나뿐이면 메이트는 컬러를 고르지 않는다. */
 export const MATE_RANDOM_COLOR = "랜덤 발송";
 export const mateRandomColor = (options: readonly string[]) => options.length === 1 && options[0] === MATE_RANDOM_COLOR;
@@ -181,7 +193,7 @@ export type MateProfile = Pick<MateApplication, "name" | "sns_id" | "phone" | "a
 export type MatePortalResponse = Pick<MateResponse, "choice" | "size" | "color" | "result_instagram_url" | "result_submitted_at" | "additional_selections" | "decline_reason">
   & { updated_at?: string | null };
 
-export type MatePortalHistory = Pick<MateActivity, "activity_no" | "product_name"> & { response: MatePortalResponse };
+export type MatePortalHistory = Pick<MateActivity, "activity_no" | "display_no" | "target_feed_styles" | "product_name"> & { response: MatePortalResponse };
 
 export type MatePortal = {
   round: number;

@@ -4,12 +4,12 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { deleteMateActivityByAdmin } from "@/app/admin/mate/activities/actions";
 
-export default function MateActivityDeleteButton({ round, activity }: { round: number; activity: number }) {
+export default function MateActivityDeleteButton({ round, activity, activityLabel = `${activity}회차` }: { round: number; activity: number; activityLabel?: string }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState("");
   function remove() {
-    if (!window.confirm(`${round}기 ${activity}회차를 삭제하시겠습니까?\n이 회차의 제품 설정, 대상 인원, 응답, 결과물 링크, 평가와 코멘트가 함께 삭제됩니다.\n삭제 후 복구할 수 없습니다.`)) return;
+    if (!window.confirm(`${round}기 ${activityLabel}를 삭제하시겠습니까?\n이 그룹의 제품 설정, 대상 인원, 응답, 결과물 링크, 평가와 코멘트가 함께 삭제됩니다.\n삭제 후 복구할 수 없습니다.`)) return;
     startTransition(async () => {
       try {
         const result = await deleteMateActivityByAdmin(round, activity);

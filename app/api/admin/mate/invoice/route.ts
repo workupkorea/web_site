@@ -2,7 +2,7 @@ import { join } from "node:path";
 import ExcelJS, { type Worksheet } from "exceljs";
 import { isAdmin } from "@/lib/admin-auth";
 import { listMateActivities, listMateShipments } from "@/lib/mate-activity-server";
-import { MATE_SHIPPING_COST, mateResponseProducts } from "@/lib/mate-activities";
+import { MATE_SHIPPING_COST, mateResponseProducts, mateActivityLabel } from "@/lib/mate-activities";
 import { formatMatePhone, mateSnsHref, parseRound, seoulDate } from "@/lib/mate";
 
 type Cells = (string | number | null)[];
@@ -70,7 +70,7 @@ export async function GET(request: Request) {
     populate(waybill, 1, 9, deliveries, 2);
 
     const buffer = await workbook.xlsx.writeBuffer();
-    const filename = `워크업_메이트_${round}기_${activity}회차_송장_${seoulDate()}.xlsx`;
+    const filename = `워크업_메이트_${round}기_${mateActivityLabel(selected).replace(/[\\/:*?"<>|]/g, "_")}_송장_${seoulDate()}.xlsx`;
     return new Response(new Uint8Array(buffer), {
       headers: {
         ...noCache,

@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
 
-type Target = { activity: number; assigned: string[] };
+type Target = { activity: number; assigned: string[]; label?: string };
 
 type Pick = {
   /** 열려 있는 활동 회차. 없으면 인원 추가를 할 수 없다. */

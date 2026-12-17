@@ -9,18 +9,18 @@ import { useRoundPick } from "./MateRoundPick";
 const chip = "inline-flex min-h-11 items-center gap-1 rounded-md border px-3 text-sm font-bold md:min-h-9";
 
 /** 활동 회차 바의 "인원 추가" 버튼. 이 회차를 아래 목록에 알리고, 누르면 선택 모드를 켠다. */
-export function MateRoundAddButton({ activity, assigned }: { activity: number; assigned: string[] }) {
+export function MateRoundAddButton({ activity, assigned, activityLabel }: { activity: number; assigned: string[]; activityLabel?: string }) {
   const { setPicking, setTarget } = useRoundPick();
   const assignedKey = assigned.join(",");
 
   // 회차가 바뀌거나 사라지면 선택 모드도 끈다.
   useEffect(() => {
-    setTarget({ activity, assigned: assignedKey ? assignedKey.split(",") : [] });
+    setTarget({ activity, assigned: assignedKey ? assignedKey.split(",") : [], label: activityLabel });
     return () => {
       setTarget(null);
       setPicking(false);
     };
-  }, [activity, assignedKey, setTarget, setPicking]);
+  }, [activity, assignedKey, activityLabel, setTarget, setPicking]);
 
   // 인원 추가 줄은 항상 열려 있고, 아래 목록은 곧바로 선택 모드가 된다.
   useEffect(() => { setPicking(true); }, [setPicking, activity]);
@@ -90,12 +90,12 @@ export function MateRoundAddPanel({ round, activity, assigned, everyone, product
   );
 }
 
-export function MateRoundRemove({ round, activity, id, name }: { round: number; activity: number; id: string; name: string }) {
+export function MateRoundRemove({ round, activity, id, name, activityLabel = `${activity}회차` }: { round: number; activity: number; id: string; name: string; activityLabel?: string }) {
   const [message, setMessage] = useState("");
   const [pending, startTransition] = useTransition();
 
   function remove() {
-    if (!window.confirm(`${name}님을 ${activity}회차에서 제외하시겠습니까?\n저장된 응답은 지워집니다.`)) return;
+    if (!window.confirm(`${name}님을 ${activityLabel}에서 제외하시겠습니까?\n저장된 응답은 지워집니다.`)) return;
     startTransition(async () => {
       const result = await assignMateProducts(round, activity, [id], []);
       setMessage(result.error ?? "");

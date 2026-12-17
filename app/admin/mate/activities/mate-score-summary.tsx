@@ -1,10 +1,11 @@
 import { mateSnsText, mateSnsIsBlog } from "@/lib/mate";
 import { rankMateRatings, type MateRating } from "@/lib/mate-ratings";
+import { mateActivityLabel, type MateActivity } from "@/lib/mate-activities";
 
 const cell = "whitespace-nowrap px-3 py-1.5 tabular-nums";
 
 export default function MateScoreSummary({ activities, mates, ratings, note, emptyText, open }: {
-  activities: { activity_no: number }[];
+  activities: Pick<MateActivity, "activity_no" | "display_no" | "target_feed_styles">[];
   mates: { id: string; name: string; sns_id: string }[];
   ratings: MateRating[];
   note: string;
@@ -28,8 +29,8 @@ export default function MateScoreSummary({ activities, mates, ratings, note, emp
         <table className="w-full text-center text-sm">
           <thead className="bg-slate-100">
             <tr>
-              {["순위", "이름", "SNS", ...numbers.map((number) => `${number}회차`), "합계"].map((label) =>
-                <th key={label} scope="col" className="whitespace-nowrap px-3 py-1.5">{label}</th>)}
+              {["순위", "이름", "SNS", ...numbers.map((number) => mateActivityLabel(activities.find((item) => item.activity_no === number) ?? { activity_no: number })), "합계"].map((label, index) =>
+                <th key={index} scope="col" className="whitespace-nowrap px-3 py-1.5">{label}</th>)}
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-200">

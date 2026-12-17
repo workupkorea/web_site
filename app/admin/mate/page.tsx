@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { mateActivityLabel } from "@/lib/mate-activities";
 import Link from "next/link";
 import MateApplicantsTable from "@/components/MateApplicantsTable";
 import { redirect } from "next/navigation";
@@ -307,7 +308,7 @@ export default async function AdminMatePage({ searchParams }: {
                   aria-current={active ? "page" : undefined} title={activity.product_name}
                   className={`inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-md px-3 text-sm font-bold md:min-h-9 ${active
                     ? "bg-blue-50 text-blue-900 ring-1 ring-inset ring-blue-800" : "text-slate-600 hover:bg-slate-100"}`}>
-                  {activity.activity_no}회차
+                  {mateActivityLabel(activity)}
                 </Link>;
               })}
             </nav>

@@ -1,4 +1,5 @@
 "use client";
+import { mateActivityLabel } from "@/lib/mate-activities";
 
 import { useEffect, useState, type FormEvent } from "react";
 import { MATE_APPLICATION_GENDERS, MATE_GENDERS, MATE_STYLES, MATE_SNS_LABEL, MATE_SNS_MAX, mateSnsText, normalizeMatePhone, formatMatePhone } from "@/lib/mate";
@@ -107,7 +108,7 @@ function ActivityCard({ round, activity, profile, save }: { round: number; activ
       ...(response.additional_selections ?? []).map((item) => ({ name: item.product_name, size: item.size ?? "", color: item.color ?? "" }))];
   const heading = <>
     <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
-      <span className="shrink-0 bg-[#ed6d0f] px-2.5 py-1 text-xs leading-none font-extrabold text-white tabular-nums">{activity.activity_no}회차</span>
+      <span className="bg-[#ed6d0f] px-2.5 py-1 text-xs leading-snug font-extrabold text-white tabular-nums">{mateActivityLabel(activity)}</span>
       <span className="min-w-0 break-words text-xl leading-snug font-extrabold tracking-tight">{pick ? `제품 ${pick.products.length}개 중 ${pick.count}개 선택` : activity.product_name}</span>
     </span>
     <span className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-xs font-semibold before:size-1.5 before:rounded-full before:bg-current ${status === "응답 필요"
@@ -379,6 +380,8 @@ export default function MateParticipantPortal() {
     const saved = historyByRound.get(activity.activity_no);
     historyByRound.set(activity.activity_no, {
       activity_no: activity.activity_no,
+      display_no: activity.display_no,
+      target_feed_styles: activity.target_feed_styles,
       product_name: activity.product_name,
       product_info: activity.product_info,
       product_url: activity.product_url,

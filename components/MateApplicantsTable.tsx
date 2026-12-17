@@ -68,7 +68,7 @@ export default function MateApplicantsTable({ rows: allRows, round, title, quota
   // 인원을 추가하는 중에는 이미 이 회차에 들어 있는 메이트를 목록에서 뺀다.
   const rows = picking ? allRows.filter((row) => !assigned.has(row.id)) : allRows;
   const [folded, setFolded] = useState(false);
-  const columns = selectedView ? [...applicantColumns, progressColumn, ...(picking ? [`${pick.target?.activity}회차`] : []), "개인 링크"] : applicantColumns;
+  const columns = selectedView ? [...applicantColumns, progressColumn, ...(picking ? [pick.target?.label ?? `${pick.target?.activity}회차`] : []), "개인 링크"] : applicantColumns;
   const columnCount = columns.length + 1;
   const [expanded, setExpanded] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);

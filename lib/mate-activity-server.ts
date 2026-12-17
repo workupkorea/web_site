@@ -48,11 +48,11 @@ export async function listMateActivities(round: number, publishedOnly = false) {
   if (localMatePreview) {
     const data = readMatePreview().activities.filter((activity) => activity.round === round && (!publishedOnly || activity.published))
       .sort((a, b) => b.activity_no - a.activity_no);
-    return { data: data.map(({ round, activity_no, product_name, product_info, product_url, published, product_image_version, product_image_versions, product_image_owners, size_options, color_options, additional_products, unit_cost, source_code, closed_at, response_deadline, result_deadline, product_pick_count }) =>
-      ({ round, activity_no, product_name, product_info, product_url, published, product_image_version, product_image_versions, product_image_owners, size_options, color_options, additional_products, unit_cost, source_code, closed_at, response_deadline, result_deadline, product_pick_count })), error: null };
+    return { data: data.map(({ round, activity_no, display_no, target_feed_styles, product_name, product_info, product_url, published, product_image_version, product_image_versions, product_image_owners, size_options, color_options, additional_products, unit_cost, source_code, closed_at, response_deadline, result_deadline, product_pick_count }) =>
+      ({ round, activity_no, display_no, target_feed_styles, product_name, product_info, product_url, published, product_image_version, product_image_versions, product_image_owners, size_options, color_options, additional_products, unit_cost, source_code, closed_at, response_deadline, result_deadline, product_pick_count })), error: null };
   }
   let query = createAdminClient().from(ACTIVITIES)
-    .select("round,activity_no,product_name,product_info,product_url,product_image_version,product_image_versions,product_image_owners,size_options,color_options,additional_products,unit_cost,source_code,published,closed_at,response_deadline,result_deadline,product_pick_count").eq("round", round).order("activity_no", { ascending: false });
+    .select("round,activity_no,display_no,target_feed_styles,product_name,product_info,product_url,product_image_version,product_image_versions,product_image_owners,size_options,color_options,additional_products,unit_cost,source_code,published,closed_at,response_deadline,result_deadline,product_pick_count").eq("round", round).order("activity_no", { ascending: false });
   if (publishedOnly) query = query.eq("published", true);
   const { data, error } = await query;
   return { data: data as MateActivity[] | null, error };
@@ -507,12 +507,12 @@ export async function loadMatePortal(participant: Participant): Promise<MatePort
     round,
     mate_no: number.slice(0, 5) + "-" + number.slice(5),
     profile: profileFrom(participant),
-    history: available.flatMap(({ activity_no, product_name }) => {
+    history: available.flatMap(({ activity_no, display_no, target_feed_styles, product_name }) => {
       const response = byNumber.get(activity_no);
-      return response ? [{ activity_no, product_name, response }] : [];
+      return response ? [{ activity_no, display_no, target_feed_styles, product_name, response }] : [];
     }),
-    activities: available.filter((activity) => activity.published).map(({ activity_no, product_name, product_info, product_url, product_image_version, product_image_versions, product_image_owners, size_options, color_options, additional_products, closed_at, response_deadline, result_deadline }) => ({
-      activity_no, product_name, product_info, product_url, product_image_version, product_image_versions, product_image_owners, size_options, color_options, closed_at, response_deadline, result_deadline,
+    activities: available.filter((activity) => activity.published).map(({ activity_no, display_no, target_feed_styles, product_name, product_info, product_url, product_image_version, product_image_versions, product_image_owners, size_options, color_options, additional_products, closed_at, response_deadline, result_deadline }) => ({
+      activity_no, display_no, target_feed_styles, product_name, product_info, product_url, product_image_version, product_image_versions, product_image_owners, size_options, color_options, closed_at, response_deadline, result_deadline,
       additional_products: additional_products?.map(({ id, name, size_options, color_options, product_url }) =>
         ({ id, name, size_options, color_options, product_url })),
       response: byNumber.get(activity_no) ?? null,

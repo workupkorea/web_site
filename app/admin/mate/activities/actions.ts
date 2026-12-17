@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { isAdmin } from "@/lib/admin-auth";
 import { MATE_STYLES, parseRound, readMateField, type MateActionState } from "@/lib/mate";
 import { listMateApplications } from "@/lib/mate-server";
+import { listMateActivities } from "@/lib/mate-activity-server";
 import { mateInstagramResultUrl, mateSizeLabels, validMateProductUrl, type MateAdminActivityProduct, type MateInventoryProduct } from "@/lib/mate-activities";
 import { createAdminClient } from "@/lib/supabase-server";
 import { addMateActivityImage, removeMateActivityImage, setMateActivityClosed, storeMateActivity, setMateAssignments, onlyLinkIssued, extendMateAssignments, adminSetMateResponse, adminSetMateResult } from "@/lib/mate-activity-server";
@@ -71,7 +72,8 @@ function parseAdditionalProducts(value: string): MateAdminActivityProduct[] | nu
 async function saveActivity(form: FormData, inline: boolean): Promise<MateActionState> {
   if (!(await isAdmin())) return { error: "관리자 로그인이 필요합니다." };
   const round = parseRound(form.get("round"));
-  const activity = parseRound(form.get("activity_no"));
+  let activity = parseRound(form.get("activity_no"));
+  const displayNumber = activity;
   const name = readMateField(form, "product_name");
   const info = readMateField(form, "product_info");
   const url = readMateField(form, "product_url");
@@ -90,9 +92,9 @@ async function saveActivity(form: FormData, inline: boolean): Promise<MateAction
   const pickCount = Number.isInteger(pickRaw) && additional && pickRaw > 0 && pickRaw <= additional.length ? pickRaw : 0;
   if (source.length > 100 || cost === undefined || !additional) return { error: "제품의 옵션과 원가를 확인해 주세요." };
   const create = form.get("mode") === "create";
+  const styles = form.getAll("target_feed_styles");
   const targetIds: string[] = [];
   if (create) {
-    const styles = form.getAll("target_feed_styles");
     if (!styles.length || styles.some((style) => typeof style !== "string" || !Object.hasOwn(MATE_STYLES, style))) {
       return { error: "대상 피드 스타일을 하나 이상 선택해 주세요." };
     }
@@ -107,8 +109,18 @@ async function saveActivity(form: FormData, inline: boolean): Promise<MateAction
   const deadlineText = readMateField(form, "response_deadline");
   const resultDeadlineText = readMateField(form, "result_deadline");
   if ((deadlineText && !/^\d{4}-\d{2}-\d{2}$/.test(deadlineText)) || (resultDeadlineText && !/^\d{4}-\d{2}-\d{2}$/.test(resultDeadlineText))) return { error: "마감 기한을 확인해 주세요." };
-  const result = await storeMateActivity({
+  let result: Awaited<ReturnType<typeof storeMateActivity>> = "failed";
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (create) {
+      const existing = await listMateActivities(round);
+      if (existing.error) return { error: "회차 목록을 불러오지 못했습니다. 다시 시도해 주세요." };
+      const used = new Set((existing.data ?? []).map((item) => item.activity_no));
+      activity = Array.from({ length: 999 }, (_, index) => index + 1).find((key) => !used.has(key)) ?? null;
+      if (!activity) return { error: "등록 가능한 회차 그룹 수를 초과했습니다." };
+    }
+    result = await storeMateActivity({
     round, activity_no: activity, product_name: name, product_info: info, product_url: url || null,
+    ...(create ? { display_no: displayNumber, target_feed_styles: styles as (keyof typeof MATE_STYLES)[] } : {}),
     size_options: sizes, color_options: colors, source_code: source || null, unit_cost: cost,
     additional_products: additional, published, response_deadline: deadlineText || null, result_deadline: resultDeadlineText || null,
     product_pick_count: pickCount || null,
@@ -116,7 +128,10 @@ async function saveActivity(form: FormData, inline: boolean): Promise<MateAction
     link: form.get("product_link_edit") !== "yes",
     info: form.get("product_info_edit") !== "yes",
   });
-  if (result === "duplicate") return { error: "이 기수에 이미 같은 활동 회차가 있습니다." };
+    if (!create || result !== "duplicate") break;
+  }
+  if (!activity) return { error: "회차를 확인해 주세요." };
+  if (result === "duplicate") return { error: "다른 등록 작업과 겹쳤습니다. 다시 등록해 주세요." };
   if (result !== "saved") return { error: "활동 회차를 저장하지 못했습니다." };
   if (create && targetIds.length) {
     const assigned = await setMateAssignments(round, activity, [...new Set(targetIds)], ["main", ...additional.map((product) => product.id)]);

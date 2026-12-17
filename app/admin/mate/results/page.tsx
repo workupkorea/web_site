@@ -5,7 +5,7 @@ import MateResultComment from "@/components/MateResultComment";
 import MateStarRating from "@/components/MateStarRating";
 import { isAdmin } from "@/lib/admin-auth";
 import { listMateActivities, listMateSubmittedResults } from "@/lib/mate-activity-server";
-import { mateInstagramResultUrl } from "@/lib/mate-activities";
+import { mateInstagramResultUrl, mateActivityLabel } from "@/lib/mate-activities";
 import { listMateComments, listMateRatings } from "@/lib/mate-rating-server";
 import { mateRatingKey } from "@/lib/mate-ratings";
 import { formatMateDateTime, formatMateShortDate, mateSnsText, parseRound } from "@/lib/mate";
@@ -58,6 +58,7 @@ export default async function MateResultsPage({ searchParams }: {
   const total = results?.count ?? 0;
   const loadFailed = Boolean(rounds.error || activities?.error || results?.error);
   const activityNames = new Map(activities?.data?.map((item) => [item.activity_no, item.product_name]));
+  const activityLabels = new Map(activities?.data?.map((item) => [item.activity_no, mateActivityLabel(item)]));
   const submissions = results?.data ?? [];
   const submissionsByActivity = new Map<number, typeof submissions>();
   for (const submission of submissions) {
@@ -94,7 +95,7 @@ export default async function MateResultsPage({ searchParams }: {
               </select>
               <select name="activity" aria-label="활동 회차" className={control} defaultValue={activity ?? ""}>
                 <option value="">회차 전체</option>
-                {activities?.data?.map((item) => <option key={item.activity_no} value={item.activity_no}>{item.activity_no}회차</option>)}
+                {activities?.data?.map((item) => <option key={item.activity_no} value={item.activity_no}>{mateActivityLabel(item)}</option>)}
               </select>
               <button className={control + " hover:bg-stone-100"}>보기</button>
             </form>
@@ -106,14 +107,14 @@ export default async function MateResultsPage({ searchParams }: {
           ) : [...submissionsByActivity].map(([activityNo, posts]) => (
             <section key={activityNo} aria-labelledby={activity === null ? `report-activity-${activityNo}` : undefined}>
               {activity === null && <h3 id={`report-activity-${activityNo}`} className="mb-3 border-b border-stone-300 pb-2 text-lg font-black">
-                {activityNo}회차 <span className="font-semibold text-[#52665b]">· {activityNames.get(activityNo) ?? "제품명 미등록"}</span>
+                {activityLabels.get(activityNo) ?? `${activityNo}회차`} <span className="font-semibold text-[#52665b]">· {activityNames.get(activityNo) ?? "제품명 미등록"}</span>
               </h3>}
               <ul className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3">
               {posts.map((row) => {
                 const demo = localMatePreview && /^mate\.demo\.\d{2}$/.test(row.creator.sns_id);
                 return <li key={`${row.activity_no}:${row.application_id}`} className="min-w-0 overflow-hidden rounded-lg border border-stone-200 bg-white">
                   <div className="space-y-1 px-4 py-3">
-                    {activity !== null && <h3 className="break-words font-bold">{row.activity_no}회차 · {activityNames.get(row.activity_no) ?? "제품명 미등록"}</h3>}
+                    {activity !== null && <h3 className="break-words font-bold">{activityLabels.get(row.activity_no) ?? `${row.activity_no}회차`} · {activityNames.get(row.activity_no) ?? "제품명 미등록"}</h3>}
                     {demo && <p className="text-xs font-bold text-[#52665b]">테스트 제출</p>}
                     <p className="break-words text-sm font-semibold">{row.creator.name} <span className="font-normal text-[#52665b]">{mateSnsText(row.creator.sns_id)}</span></p>
                     <p className="text-sm text-[#52665b]">
@@ -123,7 +124,7 @@ export default async function MateResultsPage({ searchParams }: {
                     <div className="flex flex-wrap items-center gap-2">
                       {!ratings?.error && <MateStarRating round={selected.round} activity={row.activity_no} applicationId={row.application_id}
                         name={row.creator.name} score={scores.get(mateRatingKey(row.activity_no, row.application_id)) ?? null} />}
-                      {!comments?.error && <MateResultComment round={selected.round} activity={row.activity_no} applicationId={row.application_id}
+                      {!comments?.error && <MateResultComment round={selected.round} activity={row.activity_no} activityLabel={activityLabels.get(row.activity_no)} applicationId={row.application_id}
                         name={row.creator.name} comment={commentTexts.get(mateRatingKey(row.activity_no, row.application_id)) ?? ""} />}
                     </div>
                     {(() => {

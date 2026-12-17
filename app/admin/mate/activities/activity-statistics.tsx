@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { mateActivityLabel } from "@/lib/mate-activities";
 import {
   formatMateWon, hasMateActivityStarted, mateActivityCosts, mateActivityStatus, MATE_SHIPPING_COST, summarizeMateActivities,
   type MateActivity, type MateActivityProgress,
@@ -66,8 +67,8 @@ export default function ActivityStatistics({ round, activities, progress, failed
                 const expense = mateActivityCosts(entry);
                 return <tr key={activity.activity_no}>
                   <th scope="row" className="min-w-48 px-3 py-2.5 text-left">
-                    {archived ? <span>{activity.activity_no}회차 · {activity.product_name}</span> : <Link href={`${management}&activity=${activity.activity_no}`} className="font-semibold text-blue-900 underline-offset-2 hover:underline">
-                      {activity.activity_no}회차 · {activity.product_name}
+                    {archived ? <span>{mateActivityLabel(activity)} · {activity.product_name}</span> : <Link href={`${management}&activity=${activity.activity_no}`} className="font-semibold text-blue-900 underline-offset-2 hover:underline">
+                      {mateActivityLabel(activity)} · {activity.product_name}
                     </Link>}
                   </th>
                   <td className="whitespace-nowrap px-3 py-2.5 text-slate-600">{mateActivityStatus(activity)}</td>
@@ -76,7 +77,7 @@ export default function ActivityStatistics({ round, activities, progress, failed
                   ))}
                   <td className={cell}>{rate(responded, entry.eligible)}</td>
                   <td className={cell}>{entry.submitted > 0 && !archived ? (
-                    <Link href={`${results}&activity=${activity.activity_no}`} aria-label={`${activity.activity_no}회차 결과물 ${entry.submitted}건 보기`}
+                    <Link href={`${results}&activity=${activity.activity_no}`} aria-label={`${mateActivityLabel(activity)} 결과물 ${entry.submitted}건 보기`}
                       className="font-semibold text-emerald-800 underline underline-offset-2">{number.format(entry.submitted)}</Link>
                   ) : number.format(entry.submitted)}</td>
                   <td className={cell}>{rate(entry.submitted, entry.joined)}</td>

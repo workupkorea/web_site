@@ -11,6 +11,7 @@ import MateActionForm from "@/components/MateActionForm";
 import MateActivityImageField from "@/components/MateActivityImageField";
 import MateActivityProductsField from "@/components/MateActivityProductsField";
 import MateActivityDeleteButton from "@/components/MateActivityDeleteButton";
+import { mateActivityNumber, mateActivityLabel } from "@/lib/mate-activities";
 import { issuedMateParticipantPath } from "@/components/MateParticipantLink";
 import { isAdmin } from "@/lib/admin-auth";
 import { MATE_GENDERS, MATE_STYLES, formatMateDateTime, formatMatePhone, formatMateShortDate, mateSnsHref, mateSnsText, mateSnsIsBlog, parseRound } from "@/lib/mate";
@@ -122,7 +123,7 @@ export default async function ActivityManagement({ search, direct = false, embed
   const Container = embedded ? "div" : "main";
   const settingsForm = (
     <MateActivityProductsField key={selected?.activity_no ?? "new"} current={selected} round={round}
-      inline={Boolean(embedded)} nextNumber={Math.min(999, (list[0]?.activity_no ?? 0) + 1)}
+      inline={Boolean(embedded)} nextNumber={Math.min(999, Math.max(0, ...list.map(mateActivityNumber)) + 1)}
       collapseHref={embedded ? `/admin/mate?round=${round}&stage=operations` : `${base}`} />
   );
 
@@ -131,7 +132,7 @@ export default async function ActivityManagement({ search, direct = false, embed
       {!embedded && <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <Link href={`/admin/mate?round=${round}&stage=operations`} className="inline-flex min-h-11 items-center text-sm font-bold text-blue-800 underline">{round}기 지원자 목록</Link>
-          <h1 className="text-2xl font-black">{round}기 {selected ? `${selected.activity_no}회차 관리` : "활동 회차 관리"}</h1>
+          <h1 className="text-2xl font-black">{round}기 {selected ? `${mateActivityLabel(selected)} 관리` : "활동 회차 관리"}</h1>
         </div>
         <Link href={base + "&create=1"} className={button}>활동 회차 추가</Link>
       </header>}
@@ -140,7 +141,7 @@ export default async function ActivityManagement({ search, direct = false, embed
           {list.map((activity) => <Link key={activity.activity_no} href={detailPath(activity.activity_no)} scroll={!embedded} prefetch={embedded ? false : undefined}
             aria-current={selected?.activity_no === activity.activity_no ? "page" : undefined}
             className={selected?.activity_no === activity.activity_no ? button : outline}>
-            {activity.activity_no}회차 · {mateActivityStatus(activity)}
+            {mateActivityLabel(activity)} · {mateActivityStatus(activity)}
           </Link>)}
         </nav>}
         <MateTableEditProvider>
@@ -159,7 +160,7 @@ export default async function ActivityManagement({ search, direct = false, embed
             </span>}
             <div className="ml-auto flex flex-wrap items-center gap-2">
               {!selected.closed_at && !roster?.error && !assignments?.error && <MateRoundAddButton key={selected.activity_no}
-                activity={selected.activity_no} assigned={[...ownActivities.keys()]} />}
+                activity={selected.activity_no} activityLabel={mateActivityLabel(selected)} assigned={[...ownActivities.keys()]} />}
               <MateSettingsSlot />
               {!!progress?.joined && <a
                 href={`/api/admin/mate/invoice?round=${round}&activity=${selected.activity_no}`}
@@ -172,7 +173,7 @@ export default async function ActivityManagement({ search, direct = false, embed
                 <input type="hidden" name="mode" value={selected.closed_at ? "open" : "close"} />
               </MateActionForm>
               <MateSettingsButton />
-              <MateActivityDeleteButton round={round} activity={selected.activity_no} />
+              <MateActivityDeleteButton round={round} activity={selected.activity_no} activityLabel={mateActivityLabel(selected)} />
             </div>
             <div className="flex basis-full flex-wrap items-center gap-x-3 gap-y-1">
               {matePickCount(selected) > 0 && <span className="rounded border border-slate-300 px-1.5 py-0.5 text-xs font-bold text-slate-700">선택형 · {matePickCount(selected)}개 고르기</span>}
@@ -285,11 +286,11 @@ export default async function ActivityManagement({ search, direct = false, embed
                         ? <span className="inline-flex flex-col items-center gap-1">
                           {!ratings?.error && <MateStarRating round={round} activity={selected.activity_no} applicationId={app.id} name={app.name}
                             score={scores.get(mateRatingKey(selected.activity_no, app.id)) ?? null} />}
-                          {!comments?.error && <MateResultComment round={round} activity={selected.activity_no} applicationId={app.id} name={app.name}
+                          {!comments?.error && <MateResultComment round={round} activity={selected.activity_no} activityLabel={mateActivityLabel(selected)} applicationId={app.id} name={app.name}
                             comment={commentTexts.get(mateRatingKey(selected.activity_no, app.id)) ?? ""} />}
                         </span> : "—"}</td>
                       {!selected.closed_at && <td className="whitespace-nowrap py-1">{result
-                        ? "—" : <MateRoundRemove round={round} activity={selected.activity_no} id={app.id} name={app.name} />}</td>}
+                        ? "—" : <MateRoundRemove round={round} activity={selected.activity_no} activityLabel={mateActivityLabel(selected)} id={app.id} name={app.name} />}</td>}
                     </MateResponseRow>
                     {!selected.closed_at && answer?.choice === "yes" && <MateEditOnly>
                       <MateResponseRow><td colSpan={responseColumns.length - 1} className="px-4 pb-3 pt-1">

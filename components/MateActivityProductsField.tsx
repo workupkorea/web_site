@@ -3,6 +3,7 @@
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { MATE_STYLES } from "@/lib/mate";
+import { mateActivityLabel } from "@/lib/mate-activities";
 import { useMateSettingsSlot } from "./MateSettingsToggle";
 import { useEffect, useId, useRef, useState, useTransition, type ReactNode } from "react";
 import { saveInlineMateActivity, saveMateActivity, searchMateInventory } from "@/app/admin/mate/activities/actions";
@@ -232,7 +233,7 @@ export default function MateActivityProductsField({ current, nextNumber, round, 
           return (
             <div key={product.id} className={`grid gap-3 rounded-lg border border-l-4 bg-white p-4 shadow-sm md:grid-cols-[auto_minmax(0,1fr)] md:items-start [&>*:nth-child(n+3)]:col-span-full ${main ? "border-slate-200 border-l-blue-800" : "border-slate-200 border-l-slate-400"}`}>
               <div className="flex flex-wrap items-center gap-x-4 md:min-h-10">
-                {main && current && <h2 className="sr-only">{current.activity_no}회차 설정 편집</h2>}
+                {main && current && <h2 className="text-sm font-bold">{mateActivityLabel(current)} 설정</h2>}
                 <p className="text-sm font-black">{main ? "제품검색" : `추가 제품 ${index}`}{product.code && <span className="ml-2 font-normal text-slate-500">{product.code}</span>}</p>
                 {!main && <button type="button" data-dirty className="min-h-9 text-sm font-semibold text-red-700 underline"
                   onClick={() => setProducts(products.filter((item) => item.id !== product.id))}>제품 제거</button>}

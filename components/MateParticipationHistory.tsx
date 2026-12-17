@@ -1,4 +1,5 @@
 "use client";
+import { mateActivityLabel } from "@/lib/mate-activities";
 
 import MateInfoText from "./MateInfoText";
 import { useState, type FormEvent } from "react";
@@ -64,10 +65,10 @@ export function MateParticipationHistory({ history, bare = false }: { history: M
       </summary>
       {history.length === 0 ? <p className="border-t border-[#e5e1d9] p-4 text-sm text-[#645b51]">아직 확인할 참여 이력이 없습니다.</p> : (
         <ul className="divide-y divide-[#e5e1d9] border-t border-[#e5e1d9] px-4">
-          {history.map(({ activity_no, product_name, product_info, product_url, response }) => (
+          {history.map(({ activity_no, display_no, target_feed_styles, product_name, product_info, product_url, response }) => (
             <li key={activity_no} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3">
               <div className="min-w-0">
-                <p className="break-words font-bold">{activity_no}회차 · {product_name}</p>
+                <p className="break-words font-bold">{mateActivityLabel({ activity_no, display_no, target_feed_styles })} · {product_name}</p>
                 {product_info && <MateInfoText text={product_info} className="mt-1 text-sm text-[#645b51]" />}
                 {product_url && <a href={product_url} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center text-sm underline">제품 정보</a>}
                 <p className="mt-0.5 text-sm text-[#645b51]">{response ? [response.choice === "yes" ? "참여" : "불참", response.size ? formatMateSize(response.size) : null, response.color].filter(Boolean).join(" · ") : "미응답"}</p>
