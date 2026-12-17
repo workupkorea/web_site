@@ -54,7 +54,9 @@ export async function POST(req: Request) {
   const sb = createAdminClient();
   // 마감 시각은 항상 공지에 직접 저장한다 — 비워 보내면 전체 마감 시각(마감 관리)을 기본값으로 채운다.
   // 이후 전체 시각을 바꿔도 이미 등록된 공지에는 영향이 없다.
-  const closeTime = normalizeNoticeTime(body.close_time) ?? (await getNoticeSchedule()).closeTime;
+  const schedule = await getNoticeSchedule();
+  const closeTime = normalizeNoticeTime(body.close_time) ?? schedule.closeTime;
+  const openTime = normalizeNoticeTime(body.open_time) ?? schedule.openTime;
   const { data, error } = await sb
     .from("notices")
     .insert({
@@ -69,8 +71,8 @@ export async function POST(req: Request) {
       badge: body.badge ?? null,
       // 컬럼 미적용 DB에서 등록이 깨지지 않도록 true일 때만 보낸다.
       ...(body.product_id || !body.temp_image_portrait ? {} : { temp_image_portrait: true }),
-      // 개별 오픈 시각은 지정한 경우에만 보낸다(비우면 전체 오픈 시각을 따른다). 마감 시각은 항상 보낸다.
-      ...(normalizeNoticeTime(body.open_time) ? { open_time: normalizeNoticeTime(body.open_time) } : {}),
+      // 오픈·마감 시각은 항상 공지에 직접 저장한다(비우면 전체 시각으로 채움).
+      open_time: openTime,
       close_time: closeTime,
     })
     .select()

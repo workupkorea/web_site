@@ -66,12 +66,13 @@ export default function NoticeStatusLine({
     <div className="bg-white border border-gray-200 rounded-xl shadow-sm p-4 flex items-center gap-3 flex-wrap">
       <NoticeStatusSelect noticeId={noticeId} status={status} onChanged={onChanged} />
       {productName && <span className="font-semibold text-gray-900 text-sm">{productName}</span>}
+      {/* 오픈·마감 시간은 표시만 한다 — 변경은 목록의 "수정"에서 */}
       <span className="text-sm text-gray-500">
         {status === "대기" ? (
-          "아직 오픈되지 않았습니다."
+          <>오픈 예정 {openTime ?? "—"} · 마감 {closeTime ?? "—"}</>
         ) : (
           <>
-            오픈 {fmtTime(openedAt)} · 마감 {closedAt ? fmtTime(closedAt) : "—"}
+            오픈 {fmtTime(openedAt)} · 마감 {status === "마감" ? (closedAt ? fmtTime(closedAt) : "—") : (closeTime ?? "—")}
           </>
         )}
       </span>
@@ -79,22 +80,6 @@ export default function NoticeStatusLine({
         <span className="text-[12px] font-semibold text-amber-600" title="마감 시각이 지났습니다. 자동 마감 처리를 기다리는 중입니다.">
           마감 시각 경과
         </span>
-      )}
-      {status !== "마감" && (
-        <div className="basis-full flex flex-wrap items-center gap-2 pt-3 border-t border-gray-100">
-          <NoticeTimeFields openTime={times.openTime} closeTime={times.closeTime} onChange={setTimes} />
-          {dirty && (
-            <button
-              type="button"
-              onClick={saveTimes}
-              disabled={saving}
-              className="min-h-[44px] px-4 text-[13px] font-bold bg-[#303236] text-white rounded-lg disabled:opacity-50"
-            >
-              {saving ? "저장 중..." : "시간 저장"}
-            </button>
-          )}
-          {timeError && <span className="text-[12px] text-red-600">{timeError}</span>}
-        </div>
       )}
     </div>
   );

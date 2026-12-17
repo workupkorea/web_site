@@ -7,6 +7,7 @@ import DescriptionField from "./DescriptionField";
 import NoticeDateField from "./NoticeDateField";
 import NoticeTimeFields from "./NoticeTimeFields";
 import CoverAndDetailImagesField from "./CoverAndDetailImagesField";
+import ArrivalProductSearchModal from "./ArrivalProductSearchModal";
 import { noticeCoverAspect } from "@/lib/noticeImage";
 import { useNoticeScheduleDefaults } from "@/lib/hooks/useNoticeScheduleDefaults";
 
@@ -111,6 +112,7 @@ export default function NoticeProductPicker({ onCreated }: { onCreated?: (id: st
   const [qCover, setQCover] = useState("");
   const [qPortrait, setQPortrait] = useState(false);
   const [qSaving, setQSaving] = useState(false);
+  const [arrivalSearchOpen, setArrivalSearchOpen] = useState(false);
 
   const quickRegisterAndNotice = async () => {
     if (!qName.trim()) {
@@ -157,19 +159,21 @@ export default function NoticeProductPicker({ onCreated }: { onCreated?: (id: st
 
       <div className="flex flex-col lg:flex-row gap-5 items-stretch">
         <div className="flex-1 min-w-0 flex flex-col">
-          <div className="flex items-center justify-between mb-3">
-            <h2 className="text-lg font-bold text-gray-800">공지 상품 등록</h2>
+          <div className="flex items-center gap-3 mb-2 h-11 flex-shrink-0">
+            <h2 className="text-base font-bold text-gray-800 whitespace-nowrap flex-shrink-0">공지 상품 등록</h2>
+            <div className="ml-auto flex items-center gap-2 min-w-0">
             <button
               onClick={quickRegisterAndNotice}
               disabled={qSaving}
-              className="px-6 py-2.5 text-sm font-bold bg-[#E5541B] text-white rounded-lg hover:bg-[#e04500] disabled:opacity-50"
+              className="flex-shrink-0 whitespace-nowrap px-4 py-2 text-sm font-bold bg-[#E5541B] text-white rounded-lg hover:bg-[#e04500] disabled:opacity-50"
             >
               {qSaving ? "등록 중..." : "공지용으로 등록"}
             </button>
+            </div>
           </div>
-          <div className="flex-1 bg-white border border-gray-200 rounded-xl shadow-sm p-3 lg:p-5 flex flex-col">
-            <div className="flex flex-col sm:flex-row gap-5 items-stretch flex-1 min-h-0">
-              <div className="flex-shrink-0">
+          <div className="flex-1 bg-white border border-gray-200 rounded-xl shadow-sm p-3 flex flex-col">
+            <div className="flex flex-col sm:flex-row gap-4 items-stretch flex-1 min-h-0">
+              <div className="flex-shrink-0 w-full sm:w-[340px]">
                 <CoverAndDetailImagesField
                   cover={qCover}
                   onCoverChange={setQCover}
@@ -178,53 +182,63 @@ export default function NoticeProductPicker({ onCreated }: { onCreated?: (id: st
                   showDetail={false}
                   onError={setError}
                   onInfo={showInfo}
-                  coverSize={260}
+                  coverSize={200}
+                  coverFullWidth
                   portrait={qPortrait}
                   onPortraitChange={setQPortrait}
                   coverHint=""
                   coverButtonPosition="below"
                 />
-                <div style={{ maxWidth: 260 }}>
-                  <NoticeTimeFields compact openTime={times.openTime} closeTime={times.closeTime} onChange={setTimes} defaults={scheduleDefaults} />
+                {/* 공식/개별 오픈·마감 + 예약등록을 하나의 그룹 박스로 */}
+                <div className="mt-3 rounded-lg border border-gray-200 bg-gray-50/70 p-3 space-y-3">
+                  <div className="[&>div]:mt-0">
+                    <NoticeTimeFields compact openTime={times.openTime} closeTime={times.closeTime} onChange={setTimes} defaults={scheduleDefaults} />
+                  </div>
+                  <NoticeDateField value={noticeDate} onChange={setNoticeDate} />
                 </div>
               </div>
-              <div className="flex-1 sm:min-w-[200px] flex flex-col gap-4 min-h-0">
+              <div className="flex-1 sm:min-w-[200px] flex flex-col gap-3 min-h-0 sm:min-h-[460px]">
                 <div className="flex-shrink-0">
                   <label className="block text-sm font-semibold text-gray-600 mb-1.5">상품명</label>
-                  <input
-                    value={qName}
-                    onChange={(e) => setQName(e.target.value)}
-                    placeholder="예: 린넨 셔츠 자켓"
-                    className="w-full border border-gray-200 rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:border-[#303236]"
-                  />
+                  <div className="flex items-center gap-2">
+                    <input
+                      value={qName}
+                      onChange={(e) => setQName(e.target.value)}
+                      placeholder="예: 디트로잇 DT6WUAJP125 라인 플리스 자켓"
+                      className="flex-1 min-w-0 border border-gray-200 rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:border-[#303236]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setArrivalSearchOpen(true)}
+                      className="flex-shrink-0 whitespace-nowrap px-3 py-2.5 text-sm font-semibold text-gray-700 border border-gray-300 rounded-lg hover:border-[#303236] hover:text-[#303236]"
+                    >
+                      입고스케쥴 검색
+                    </button>
+                  </div>
                 </div>
                 <div className="flex-1 flex flex-col min-h-0">
-                  <label className="block text-sm font-semibold text-gray-600 mb-1.5 flex-shrink-0">상품설명</label>
-                  <DescriptionField value={qTagline} onChange={setQTagline} grow />
+                  <DescriptionField label="상품설명" value={qTagline} onChange={setQTagline} grow />
                 </div>
               </div>
             </div>
           </div>
         </div>
 
-        <div className="min-w-0 flex flex-col lg:flex-none lg:w-[340px]">
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-3 flex-shrink-0">
-            <h2 className="text-lg font-bold text-gray-800">공지 상품에서 선택</h2>
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
-              <NoticeDateField value={noticeDate} onChange={setNoticeDate} />
-            </div>
+        <div className="min-w-0 flex flex-col lg:flex-none lg:w-[540px]">
+          <div className="flex items-center gap-4 mb-2 h-11 flex-shrink-0">
+            <h2 className="text-base font-bold text-gray-800 whitespace-nowrap flex-shrink-0">기존 공지 상품</h2>
+            {/* 검색을 제목 옆에 배치 */}
+            <input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="상품명 검색"
+              aria-label="상품명 검색"
+              title="지점 출고 패스로 등록했던 상품만 표시됩니다."
+              className="flex-1 min-w-0 border border-gray-200 bg-white rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:border-[#303236]"
+            />
           </div>
-          <div className="flex flex-col bg-white border border-gray-200 rounded-xl shadow-sm overflow-hidden">
-            <div className="flex-shrink-0 p-4 border-b border-gray-100">
-              <input
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="상품명 검색"
-                className="w-full border border-gray-200 rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:border-[#303236]"
-              />
-              <p className="text-[12px] text-gray-400 mt-1.5">지점 출고 패스로 등록했던 상품만 표시됩니다.</p>
-            </div>
-            <div className="overflow-y-auto" style={{ maxHeight: "288px" }}>
+          <div className="flex flex-col flex-1 min-h-0 bg-white border border-gray-200 rounded-xl shadow-sm overflow-hidden">
+            <div className="relative flex-1 min-h-[180px]"><div className="absolute inset-0 overflow-y-auto">
               {loading ? (
                 <div className="py-16 text-center text-sm text-gray-400">불러오는 중...</div>
               ) : filtered.length === 0 ? (
@@ -235,18 +249,18 @@ export default function NoticeProductPicker({ onCreated }: { onCreated?: (id: st
                 <div className="divide-y divide-gray-100">
                   {filtered.map((p) => (
                     <div key={p.temp_name}>
-                      <div className="flex items-center gap-4 px-4 py-3">
+                      <div className="flex items-center gap-3 px-3 py-1.5">
                         <button
                           type="button"
                           onClick={() => setPreviewEntry(p)}
                           className="flex items-center gap-4 flex-1 min-w-0 text-left"
                         >
                           <div
-                            className={`relative flex-shrink-0 rounded-lg overflow-hidden border border-gray-100 bg-gray-50 ${p.temp_image_portrait ? "h-14" : "w-20"}`}
+                            className={`relative flex-shrink-0 rounded-lg overflow-hidden border border-gray-100 bg-gray-50 ${p.temp_image_portrait ? "h-10" : "w-14"}`}
                             style={{ aspectRatio: noticeCoverAspect(p.temp_image_portrait) }}
                           >
                             {p.temp_image_url ? (
-                              <Image src={p.temp_image_url} alt={p.temp_name} fill className={p.temp_image_portrait ? "object-contain" : "object-cover"} sizes="80px" />
+                              <Image src={p.temp_image_url} alt={p.temp_name} fill className={p.temp_image_portrait ? "object-contain" : "object-cover"} sizes="56px" />
                             ) : (
                               <div className="w-full h-full flex items-center justify-center text-gray-300 text-[10px]">없음</div>
                             )}
@@ -255,23 +269,24 @@ export default function NoticeProductPicker({ onCreated }: { onCreated?: (id: st
                         </button>
                         <button
                           onClick={() => openNoticeForm(p.temp_name)}
-                          className={`flex-shrink-0 px-4 py-2 text-sm font-semibold rounded-lg transition-colors ${
+                          className={`flex-shrink-0 px-2.5 py-1 text-xs font-semibold rounded-md transition-colors ${
                             expandedName === p.temp_name
                               ? "bg-gray-100 text-gray-600"
                               : "bg-[#303236] text-white hover:bg-[#1f2124]"
                           }`}
                         >
-                          {expandedName === p.temp_name ? "접기" : "이 상품으로 공지"}
+                          {expandedName === p.temp_name ? "접기" : "재공지"}
                         </button>
                       </div>
 
                       {expandedName === p.temp_name && (
-                        <div className="px-4 pb-4 pt-1 bg-gray-50/70 space-y-3">
+                        <div className="px-3 pb-2 pt-0.5 bg-gray-50/70 space-y-2">
                           <div>
-                            <label className="block text-sm font-semibold text-gray-600 mb-1.5">
-                              공지 추가 설명 <span className="font-normal text-gray-400">(선택)</span>
-                            </label>
-                            <DescriptionField value={extraDesc} onChange={setExtraDesc} />
+                            <DescriptionField
+                              label={<>공지 추가 설명 <span className="font-normal text-gray-400">(선택)</span></>}
+                              value={extraDesc}
+                              onChange={setExtraDesc}
+                            />
                           </div>
                           <CoverAndDetailImagesField
                             showCover={false}
@@ -287,7 +302,7 @@ export default function NoticeProductPicker({ onCreated }: { onCreated?: (id: st
                           <button
                             onClick={() => createNoticeFromExisting(p)}
                             disabled={creatingName === p.temp_name}
-                            className="px-6 py-2.5 text-sm font-bold bg-[#E5541B] text-white rounded-lg hover:bg-[#e04500] disabled:opacity-50"
+                            className="px-4 py-1.5 text-sm font-bold bg-[#E5541B] text-white rounded-lg hover:bg-[#e04500] disabled:opacity-50"
                           >
                             {creatingName === p.temp_name ? "등록 중..." : "공지 등록"}
                           </button>
@@ -297,6 +312,7 @@ export default function NoticeProductPicker({ onCreated }: { onCreated?: (id: st
                   ))}
                 </div>
               )}
+            </div>
             </div>
           </div>
         </div>
@@ -348,6 +364,15 @@ export default function NoticeProductPicker({ onCreated }: { onCreated?: (id: st
             </div>
           </div>
         </div>
+      )}
+      {arrivalSearchOpen && (
+        <ArrivalProductSearchModal
+          onPick={(name) => {
+            setQName(name);
+            setArrivalSearchOpen(false);
+          }}
+          onClose={() => setArrivalSearchOpen(false)}
+        />
       )}
     </div>
   );

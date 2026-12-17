@@ -18,16 +18,21 @@ export default function NoticeDateField({ value, onChange }: { value: string; on
   }, []);
 
   return (
-    <label className="flex flex-wrap items-center gap-2 text-sm font-semibold text-gray-600">
-      예약등록
-      <input
-        type="date"
-        value={value}
-        min={todayKST()}
-        onChange={(e) => onChange(e.target.value)}
-        className="min-h-[44px] border border-gray-200 rounded-lg px-3 text-sm bg-white focus:outline-none focus:border-[#303236]"
-      />
-      {value > todayKST() && <span className="text-[12px] text-orange-600">해당일 자동 오픈</span>}
-    </label>
+    // 예약등록 · 날짜 · 자동 오픈 안내를 한 줄 박스로 묶는다
+    <div className="flex w-full items-center border border-gray-200 rounded-lg bg-white focus-within:border-[#303236]">
+      <label className="flex items-center gap-2 pl-3 text-[13px] font-semibold text-gray-600 whitespace-nowrap">
+        예약등록
+        <input
+          type="date"
+          value={value}
+          min={todayKST()}
+          onChange={(e) => onChange(e.target.value)}
+          className="min-h-[40px] min-w-0 border-0 border-l border-gray-200 px-3 text-[13px] font-medium text-gray-800 bg-transparent focus:outline-none"
+        />
+      </label>
+      {value > todayKST() && (
+        <span className="ml-auto self-stretch flex items-center border-l border-gray-200 px-3 text-[13px] font-semibold text-orange-600 whitespace-nowrap">자동 오픈</span>
+      )}
+    </div>
   );
 }

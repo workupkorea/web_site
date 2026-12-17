@@ -4,7 +4,7 @@ import { isAdmin } from "@/lib/admin-auth";
 import { logAudit } from "@/lib/audit-server";
 import { sendPushToAllStores } from "@/lib/push";
 import { todayKST } from "@/lib/store-changes";
-import { getNoticeSchedule, normalizeNoticeTime, syncScheduledNotices } from "@/lib/notices";
+import { getNoticeSchedule, isPastKstTime, normalizeNoticeTime, syncScheduledNotices } from "@/lib/notices";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -69,6 +69,17 @@ export async function PATCH(req: Request, { params }: Params) {
       return NextResponse.json({ error: "유효하지 않은 상태입니다." }, { status: 400 });
     }
     patch.status = status;
+    // 진행중으로 열면서 이미 지난 마감 시각을 주면, 다음 조회에서 바로 다시 마감돼 상태가 어긋난다 — 미리 거부한다.
+    if (status === "진행중" && body.close_time !== undefined) {
+      const ct = normalizeNoticeTime(body.close_time);
+      if (ct) {
+        const { data: cur } = await sb.from("notices").select("notice_date").eq("id", id).maybeSingle();
+        const date = cur?.notice_date as string | undefined;
+        if (date && date <= todayKST() && isPastKstTime(ct)) {
+          return NextResponse.json({ error: `마감 시각 ${ct}은(는) 이미 지났습니다. 현재 시각 이후로 입력해 주세요.` }, { status: 400 });
+        }
+      }
+    }
     if (status === "진행중") {
       patch.opened_at = new Date().toISOString();
       // 대기 등록 후 며칠 지나 오픈하는 경우, 공지일자를 등록일이 아니라 실제 오픈일로 맞춘다.

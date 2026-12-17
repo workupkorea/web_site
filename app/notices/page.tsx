@@ -76,6 +76,12 @@ function toMinutes(hhmm: string): number {
   return (h || 0) * 60 + (m || 0);
 }
 
+// ISO 시각 → "HH:MM"(KST). 값이 없으면 빈 문자열.
+function kstHm(iso?: string | null): string {
+  if (!iso) return "";
+  return new Date(iso).toLocaleTimeString("ko-KR", { timeZone: "Asia/Seoul", hour: "2-digit", minute: "2-digit", hour12: false });
+}
+
 export default function NoticesPreviewPage() {
   const router = useRouter();
   // ── 관리자 화면 ──
@@ -356,7 +362,7 @@ export default function NoticesPreviewPage() {
   return (
     <div className="space-y-3">
       <div className="flex flex-col gap-3 lg:flex-row">
-          <nav className="lg:w-48 flex-shrink-0 grid grid-cols-3 lg:block gap-1.5 lg:gap-0 lg:space-y-1">
+          <nav className="lg:w-32 flex-shrink-0 grid grid-cols-3 lg:block gap-1.5 lg:gap-0 lg:space-y-1">
             {STATIC_NAV.map((n) => (
               <button
                 key={n.key}
@@ -379,9 +385,9 @@ export default function NoticesPreviewPage() {
               <button
                 onClick={openPreviewModal}
                 disabled={previewFetching}
-                className="w-full max-lg:justify-center text-left px-4 lg:px-3 py-2.5 min-h-[44px] lg:min-h-0 whitespace-nowrap rounded-lg text-sm font-medium text-indigo-600 hover:bg-indigo-50 border border-indigo-100 flex items-center gap-1.5 disabled:opacity-50"
+                className="w-full max-lg:justify-center text-left px-4 lg:px-3 py-2 lg:py-1.5 min-h-[44px] lg:min-h-0 whitespace-nowrap rounded-lg text-xs font-medium text-indigo-600 hover:bg-indigo-50 border border-indigo-100 flex items-center gap-1.5 disabled:opacity-50"
               >
-                <svg className="w-3.5 h-3.5 flex-shrink-0" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+                <svg className="w-3 h-3 flex-shrink-0" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" d="M2.036 12.322a1.012 1.012 0 0 1 0-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.964-7.178Z" />
                   <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
                 </svg>
@@ -473,15 +479,17 @@ export default function NoticesPreviewPage() {
               <div className={`border rounded-xl overflow-hidden transition-colors ${showRegister ? "bg-orange-50 border-orange-200" : "bg-white border-orange-200"}`}>
                 <button
                   onClick={() => setShowRegister((v) => !v)}
-                  className={`w-full flex items-center justify-between px-4 lg:px-5 py-3.5 min-h-[44px] transition-colors ${showRegister ? "hover:bg-orange-100" : "hover:bg-orange-50"}`}
+                  className={`w-full flex items-center justify-between px-4 lg:px-5 py-2.5 lg:py-2 min-h-[44px] lg:min-h-[40px] transition-colors ${showRegister ? "hover:bg-orange-100" : "hover:bg-orange-50"}`}
                 >
                   <span className="text-sm font-bold text-orange-700">
                     {showRegister ? "등록 닫기" : "+ 새 공지 등록"}
                   </span>
-                  <span className="text-orange-400 text-base">{showRegister ? "▲" : "▼"}</span>
+                  <svg className={`w-4 h-4 text-orange-400 transition-transform ${showRegister ? "rotate-180" : ""}`} fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24" aria-hidden="true">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+                  </svg>
                 </button>
                 {showRegister && (
-                  <div className="border-t border-orange-200 p-3 lg:p-5">
+                  <div className="border-t border-orange-200 p-3">
                     <NoticeProductPicker onCreated={handleNoticeCreated} />
                   </div>
                 )}
@@ -529,12 +537,12 @@ export default function NoticesPreviewPage() {
                         />
                       </div>
                     </div>
-                    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] gap-2">
+                    <div className="grid min-w-0 grid-cols-[112px_minmax(0,1fr)_minmax(0,1fr)] gap-1.5">
                       <select
                         value={excelDate}
                         aria-label="엑셀 다운로드 날짜"
                         onChange={(e) => setExcelDate(e.target.value)}
-                        className="h-11 min-w-0 border border-[var(--admin-line)] bg-white px-2.5 text-[13px] focus-visible:outline-2 focus-visible:outline-[var(--admin-accent)] lg:h-9"
+                        className="h-11 min-w-0 border border-[var(--admin-line)] bg-white px-1.5 text-[12px] focus-visible:outline-2 focus-visible:outline-[var(--admin-accent)] lg:h-9"
                       >
                         {uniqueDates.map((d) => (
                           <option key={d} value={d}>{fmtNoticeDate(d)}</option>
@@ -544,17 +552,17 @@ export default function NoticesPreviewPage() {
                         type="button"
                         onClick={downloadDateExcel}
                         disabled={excelDownloading || !excelDate || uniqueDates.length === 0}
-                        className="h-11 whitespace-nowrap bg-[var(--admin-accent)] px-2.5 text-[13px] font-semibold text-white hover:bg-[var(--admin-accent-hover)] disabled:opacity-50 lg:h-9"
+                        className="h-11 whitespace-nowrap bg-[var(--admin-accent)] px-3 text-[13px] font-semibold text-white hover:bg-[var(--admin-accent-hover)] disabled:opacity-50 lg:h-9"
                       >
-                        {excelDownloading ? "다운로드 중..." : "선택 일자 엑셀 다운"}
+                        {excelDownloading ? "다운로드 중..." : "일자 엑셀 다운"}
                       </button>
                       <button
                         type="button"
                         onClick={() => setShareOpen(true)}
                         disabled={!excelDate || uniqueDates.length === 0}
-                        className="col-span-2 h-11 border border-[var(--admin-line)] bg-white text-[13px] font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50 lg:h-9"
+                        className="h-11 whitespace-nowrap border border-[var(--admin-line)] bg-white px-3 text-[13px] font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50 lg:h-9"
                       >
-                        공유용 엑셀 만들기
+                        공유 엑셀 다운
                       </button>
                       {shareOpen && (
                         <ShareExcelModal
@@ -609,7 +617,7 @@ export default function NoticesPreviewPage() {
                                       src={noticeImage(n)!}
                                       alt={noticeName(n)}
                                       loading="lazy"
-                                      className={`w-full h-full ${n.temp_image_portrait ? "object-contain" : "object-cover"}`}
+                                      className={`w-full h-full object-cover ${n.temp_image_portrait ? "object-top" : ""}`}
                                     />
                                   )}
                                 </div>
@@ -688,12 +696,12 @@ export default function NoticesPreviewPage() {
                     tabIndex={0}
                   >
                     <table className="w-full">
-                      <thead className="sticky top-0 z-10 bg-gray-50 shadow-[0_1px_0_var(--admin-line)]">
+                      <thead className="sticky top-0 z-10 !bg-[#303236] shadow-[0_1px_0_var(--admin-line)]">
                         <tr>
-                          <th scope="col" className="whitespace-nowrap px-5 py-3 text-[12px] font-bold text-gray-500">공지일자</th>
-                          <th scope="col" className="px-5 py-3 text-[12px] font-bold text-gray-500">상품명</th>
-                          <th scope="col" className="px-5 py-3 text-[12px] font-bold text-gray-500">상태</th>
-                          <th scope="col" className="px-5 py-3 text-[12px] font-bold text-gray-500">관리</th>
+                          <th scope="col" className="!bg-[#303236] !text-white w-[1%] min-w-[120px] whitespace-nowrap px-5 py-1.5 text-[14px] font-bold text-white">공지일자</th>
+                          <th scope="col" className="!bg-[#303236] !text-white px-5 py-1.5 text-[14px] font-bold text-white">상품명</th>
+                          <th scope="col" className="!bg-[#303236] !text-white w-[1%] whitespace-nowrap px-5 py-1.5 text-[14px] font-bold text-white">상태</th>
+                          <th scope="col" className="!bg-[#303236] !text-white w-[1%] whitespace-nowrap px-5 py-1.5 text-[14px] font-bold text-white">관리</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-gray-100">
@@ -721,7 +729,7 @@ export default function NoticesPreviewPage() {
                                 onClick={(e) => e.stopPropagation()}
                               >
                                 <div className="flex flex-col gap-2">
-                                  <span className="text-sm text-gray-500 font-mono whitespace-nowrap">{fmtNoticeDate(date)}{date > todayKst() && " 예약"}</span>
+                                  <span className="text-[14px] text-gray-500 font-mono whitespace-nowrap">{fmtNoticeDate(date)}{date > todayKst() && " 예약"}</span>
                                   {items.some((x) => x.status === "진행중") && (
                                     <button
                                       onClick={() => handleCloseByDate(date)}
@@ -734,11 +742,12 @@ export default function NoticesPreviewPage() {
                                 </div>
                               </td>
                             )}
-                            <td data-align-start className="px-5 py-3 text-[13px] font-semibold leading-snug text-gray-900">
+                            <td data-align-start className="px-5 py-3 text-[15px] font-semibold leading-snug text-gray-900">
                               <div className="flex items-center gap-3">
                                 <div
-                                  className={`flex-shrink-0 rounded-md overflow-hidden border border-gray-100 bg-gray-50 ${n.temp_image_portrait ? "h-12" : "w-[68px]"}`}
-                                  style={{ aspectRatio: noticeCoverAspect(n.temp_image_portrait) }}
+                                  // 가로형은 표준 비율(640:451)로 잘리지 않게, 세로형은 가로로 넓은 박스에 위쪽 기준으로 보여준다.
+                                  className={`flex-shrink-0 rounded-md overflow-hidden border border-gray-100 bg-gray-50 ${n.temp_image_portrait ? "w-44 h-20" : "w-40"}`}
+                                  style={n.temp_image_portrait ? undefined : { aspectRatio: noticeCoverAspect(false) }}
                                 >
                                   {noticeImage(n) && (
                                     // eslint-disable-next-line @next/next/no-img-element
@@ -750,11 +759,28 @@ export default function NoticesPreviewPage() {
                                     />
                                   )}
                                 </div>
-                                <span>{noticeName(n)}</span>
+                                <div className="min-w-0">
+                                  <div>{noticeName(n)}</div>
+                                  {/* 상품명 아래에 오픈/마감 시각 표기 — 전체(공식) 시간과 다르면 파란 굵은 글씨 */}
+                                  {(() => {
+                                    const openVal = n.status === "대기" ? n.open_time || "" : kstHm(n.opened_at) || n.open_time || "";
+                                    const closeVal = n.status === "마감" ? kstHm(n.closed_at) || n.close_time || "" : n.close_time || "";
+                                    const diff = "text-blue-600 font-bold";
+                                    const openDiff = !!openVal && !!scheduleDefaults && openVal !== scheduleDefaults.openTime;
+                                    const closeDiff = !!closeVal && !!scheduleDefaults && closeVal !== scheduleDefaults.closeTime;
+                                    return (
+                                      <div className="mt-1 text-[13px] font-medium text-gray-500 whitespace-nowrap">
+                                        <span className={openDiff ? diff : ""}>오픈 {openVal || "—"}</span>
+                                        <span className="mx-1.5 text-gray-300">|</span>
+                                        <span className={closeDiff ? diff : ""}>마감 {closeVal || "—"}</span>
+                                      </div>
+                                    );
+                                  })()}
+                                </div>
                               </div>
                             </td>
-                            <td className="px-5 py-3">
-                              <div className="flex items-center gap-2">
+                            <td className="px-5 py-3 whitespace-nowrap text-center">
+                              <div className="flex flex-col items-center gap-1">
                                 <NoticeStatusSelect
                                   noticeId={n.id}
                                   status={n.status}
@@ -777,23 +803,14 @@ export default function NoticesPreviewPage() {
                                 )}
                               </div>
                             </td>
-                            <td className="px-5 py-3 text-right whitespace-nowrap">
-                              <div className="inline-flex gap-1.5">
-                                <button
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    openReregister(n);
-                                  }}
-                                  className="px-2.5 py-1.5 text-[12px] font-semibold text-orange-600 border border-orange-200 rounded-lg hover:bg-orange-50"
-                                >
-                                  재등록
-                                </button>
+                            <td className="px-5 py-3 text-center whitespace-nowrap">
+                              <div className="inline-flex flex-col gap-1.5 min-w-[72px]">
                                 <button
                                   onClick={(e) => {
                                     e.stopPropagation();
                                     setEditingTempNotice(n);
                                   }}
-                                  className="px-2.5 py-1.5 text-[12px] font-semibold text-gray-600 border border-gray-300 rounded-lg hover:border-[#303236] hover:text-[#303236]"
+                                  className="px-3 py-1.5 text-[13px] font-semibold text-gray-600 border border-gray-300 rounded-lg hover:border-[#303236] hover:text-[#303236]"
                                 >
                                   수정
                                 </button>
@@ -804,7 +821,7 @@ export default function NoticesPreviewPage() {
                                   }}
                                   disabled={deletingId === n.id || n.status === "진행중"}
                                   title={n.status === "진행중" ? "진행중인 공지는 마감 후 삭제할 수 있습니다." : undefined}
-                                  className="px-2.5 py-1.5 text-[12px] font-semibold text-red-500 border border-red-200 rounded-lg hover:bg-red-50 disabled:opacity-40 disabled:cursor-not-allowed"
+                                  className="px-3 py-1.5 text-[13px] font-semibold text-red-500 border border-red-200 rounded-lg hover:bg-red-50 disabled:opacity-40 disabled:cursor-not-allowed"
                                 >
                                   {deletingId === n.id ? "삭제 중..." : "삭제"}
                                 </button>
@@ -862,6 +879,8 @@ export default function NoticesPreviewPage() {
           initialExtraImages={editingTempNotice.extra_images}
           initialBadge={editingTempNotice.badge}
           initialPortrait={editingTempNotice.temp_image_portrait ?? false}
+          initialOpenTime={editingTempNotice.open_time ?? null}
+          initialCloseTime={editingTempNotice.close_time ?? null}
           onClose={() => setEditingTempNotice(null)}
           onSaved={(data) => {
             setNotices((prev) => prev.map((n) => (n.id === editingTempNotice.id ? { ...n, ...data } : n)));
@@ -935,8 +954,7 @@ export default function NoticesPreviewPage() {
 
               {/* 상품설명(태그라인) */}
               <div>
-                <label className="block text-sm font-semibold text-gray-600 mb-1.5">상품설명</label>
-                <DescriptionField value={reregTagline} onChange={setReregTagline} />
+                <DescriptionField label="상품설명" value={reregTagline} onChange={setReregTagline} />
               </div>
 
               {/* 추가 사진 */}

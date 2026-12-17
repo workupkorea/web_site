@@ -2,7 +2,7 @@
 import { useState } from "react";
 import Image from "next/image";
 import { resizeImageToMaxWidth } from "@/lib/imageResize";
-import { NOTICE_COVER_RATIO } from "@/lib/noticeImage";
+import { NOTICE_COVER_ASPECT, NOTICE_COVER_RATIO } from "@/lib/noticeImage";
 
 const PHOTO_MAX_WIDTH = 1600;
 
@@ -20,9 +20,13 @@ export default function CoverAndDetailImagesField({
   detailLabel = "나머지 사진 (상세페이지에 등록)",
   detailHint = "여기 추가한 사진은 상품 상세페이지(세로로 이어지는 상세 이미지)에 그대로 등록됩니다.",
   coverSize = 96,
-  coverHint = "목록·지점 화면에 대표로 보이는 사진입니다.",
+  coverHint = "",
   coverButtonPosition = "side",
   portrait,
+  extraChecked,
+  onExtraCheckedChange,
+  compactDetail,
+  coverFullWidth,
   onPortraitChange,
 }: {
   cover: string;
@@ -44,11 +48,20 @@ export default function CoverAndDetailImagesField({
   // 세로형 이미지 체크 — onPortraitChange를 넘기면 체크박스가 보이고, 체크 시 잘라내지 않고 전체를 보여준다.
   portrait?: boolean;
   onPortraitChange?: (v: boolean) => void;
+  // 추가 사진 사용 체크 — 넘기면 세로형 이미지 체크 옆에 함께 표시한다.
+  extraChecked?: boolean;
+  onExtraCheckedChange?: (v: boolean) => void;
+  // 추가 사진 칸을 작게(라벨·안내 문구 없이) 보여준다 — 썸네일 바로 아래에 붙일 때.
+  compactDetail?: boolean;
+  // 가로형 대표 사진 박스를 폭 100%로 넓힌다(높이는 그대로).
+  coverFullWidth?: boolean;
 }) {
   const coverHeight = Math.round(coverSize * NOTICE_COVER_RATIO);
   // 세로형: 가로형 박스의 폭·높이를 맞바꿔 세로 박스로 보여준다.
-  const boxW = portrait ? coverHeight : coverSize;
-  const boxH = portrait ? coverSize : coverHeight;
+  const boxW: number | string = portrait ? coverHeight : coverFullWidth ? "100%" : coverSize;
+  // 폭 100%일 때는 높이도 표준 비율로 같이 늘려 잘리지 않게 한다(세로형은 기존 세로 박스 유지).
+  const boxStyle: React.CSSProperties =
+    coverFullWidth && !portrait ? { width: "100%", aspectRatio: NOTICE_COVER_ASPECT } : { width: boxW, height: portrait ? coverSize : coverHeight };
   const coverFit = portrait ? "object-contain" : "object-cover";
   const [uploadingCover, setUploadingCover] = useState(false);
   const [uploadingDetail, setUploadingDetail] = useState(false);
@@ -112,16 +125,34 @@ export default function CoverAndDetailImagesField({
     <div className="space-y-4">
       {showCover && (
       <div>
-        <label className="block text-sm font-semibold text-gray-600 mb-1.5">대표 썸네일</label>
+        <div className="flex items-center gap-2 mb-1.5">
+          <span className="text-sm font-semibold text-gray-600">대표 썸네일</span>
+          {coverButtonPosition !== "below" && (
+            <label className="px-2 py-0.5 text-[11px] font-semibold text-gray-600 bg-gray-100 border border-gray-200 rounded-full cursor-pointer hover:bg-gray-200">
+              {uploadingCover ? "업로드 중..." : cover ? "사진 바꾸기" : "사진 선택"}
+              <input
+                type="file"
+                accept="image/*"
+                className="hidden"
+                disabled={uploadingCover}
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) handleCoverChange(f);
+                  e.target.value = "";
+                }}
+              />
+            </label>
+          )}
+        </div>
         {coverButtonPosition === "below" ? (
           /* 박스 자체 클릭으로 업로드 — 별도 버튼 없음 */
           <label
             className={`relative block rounded-lg overflow-hidden border bg-gray-50 flex-shrink-0 cursor-pointer group ${dragTarget === "cover" ? "border-[#303236] ring-2 ring-[#303236]/30" : "border-gray-200"}`}
-            style={{ width: boxW, height: boxH }}
+            style={boxStyle}
             {...dropProps("cover", (files) => handleCoverChange(files[0]))}
           >
             {cover ? (
-              <Image src={cover} alt="" fill className={coverFit} sizes={`${coverSize}px`} />
+              <Image src={cover} alt="" fill className={coverFit} sizes={coverFullWidth && !portrait ? "(max-width: 640px) 100vw, 520px" : `${coverSize}px`} />
             ) : (
               <div className="w-full h-full flex flex-col items-center justify-center text-gray-300 text-[11px] text-center px-2 gap-1">
                 {uploadingCover ? (
@@ -169,11 +200,11 @@ export default function CoverAndDetailImagesField({
           <div className="flex items-center gap-3">
             <div
               className={`relative rounded-lg overflow-hidden border bg-gray-50 flex-shrink-0 ${dragTarget === "cover" ? "border-[#303236] ring-2 ring-[#303236]/30" : "border-gray-200"}`}
-              style={{ width: boxW, height: boxH }}
+              style={boxStyle}
               {...dropProps("cover", (files) => handleCoverChange(files[0]))}
             >
               {cover ? (
-                <Image src={cover} alt="" fill className={coverFit} sizes={`${coverSize}px`} />
+                <Image src={cover} alt="" fill className={coverFit} sizes={coverFullWidth && !portrait ? "(max-width: 640px) 100vw, 520px" : `${coverSize}px`} />
               ) : (
                 <div className="w-full h-full flex items-center justify-center text-gray-300 text-[11px] text-center px-1">
                   이미지 없음
@@ -190,32 +221,31 @@ export default function CoverAndDetailImagesField({
                 </button>
               )}
             </div>
-            <label className="px-3 py-2 text-[13px] font-semibold border border-gray-200 rounded-lg cursor-pointer hover:border-gray-300">
-              {uploadingCover ? "업로드 중..." : cover ? "사진 바꾸기" : "사진 선택"}
-              <input
-                type="file"
-                accept="image/*"
-                className="hidden"
-                disabled={uploadingCover}
-                onChange={(e) => {
-                  const f = e.target.files?.[0];
-                  if (f) handleCoverChange(f);
-                  e.target.value = "";
-                }}
-              />
-            </label>
           </div>
         )}
         {onPortraitChange && (
-          <label className="mt-2 flex items-center gap-2 cursor-pointer select-none w-fit">
-            <input
-              type="checkbox"
-              checked={!!portrait}
-              onChange={(e) => onPortraitChange(e.target.checked)}
-              className="w-4 h-4 rounded border-gray-300 accent-[#303236]"
-            />
-            <span className="text-[13px] font-medium text-gray-700">세로형 이미지 (잘리지 않게 전체 표시)</span>
-          </label>
+          <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
+            <label className="flex items-center gap-2 cursor-pointer select-none w-fit">
+              <input
+                type="checkbox"
+                checked={!!portrait}
+                onChange={(e) => onPortraitChange(e.target.checked)}
+                className="w-4 h-4 rounded border-gray-300 accent-[#303236]"
+              />
+              <span className="text-[13px] font-medium text-gray-700">세로형 이미지 (잘리지 않게 전체 표시)</span>
+            </label>
+            {onExtraCheckedChange && (
+              <label className="flex items-center gap-2 cursor-pointer select-none w-fit">
+                <input
+                  type="checkbox"
+                  checked={!!extraChecked}
+                  onChange={(e) => onExtraCheckedChange(e.target.checked)}
+                  className="w-4 h-4 rounded border-gray-300 accent-[#303236]"
+                />
+                <span className="text-[13px] font-medium text-gray-700">추가 사진</span>
+              </label>
+            )}
+          </div>
         )}
         {coverHint && <p className="text-[12px] text-gray-400 mt-1.5">{coverHint}</p>}
       </div>
@@ -223,10 +253,10 @@ export default function CoverAndDetailImagesField({
 
       {showDetail && (
       <div>
-        <label className="block text-sm font-semibold text-gray-600 mb-1.5">{detailLabel}</label>
-        <div className="flex flex-wrap gap-2">
+        {!compactDetail && <label className="block text-sm font-semibold text-gray-600 mb-1.5">{detailLabel}</label>}
+        <div className={`flex flex-wrap ${compactDetail ? "gap-1.5" : "gap-2"}`}>
           {detailImages.map((url, idx) => (
-            <div key={url + idx} className="relative w-20 h-20 rounded-lg overflow-hidden border border-gray-200 group">
+            <div key={url + idx} className={`relative rounded-lg overflow-hidden border border-gray-200 group ${compactDetail ? "w-14 h-14" : "w-20 h-20"}`}>
               <Image src={url} alt="" fill className="object-cover" sizes="80px" />
               <button
                 type="button"
@@ -239,7 +269,7 @@ export default function CoverAndDetailImagesField({
             </div>
           ))}
           <label
-            className={`flex items-center justify-center w-20 h-20 border-2 border-dashed rounded-lg text-[11px] text-gray-400 text-center cursor-pointer hover:border-gray-300 px-1 ${dragTarget === "detail" ? "border-[#303236] bg-gray-50" : "border-gray-200"}`}
+            className={`flex items-center justify-center border-2 border-dashed rounded-lg text-[11px] text-gray-400 text-center cursor-pointer hover:border-gray-300 px-1 ${compactDetail ? "w-14 h-14" : "w-20 h-20"} ${dragTarget === "detail" ? "border-[#303236] bg-gray-50" : "border-gray-200"}`}
             {...dropProps("detail", handleDetailAdd)}
           >
             {uploadingDetail ? "업로드 중..." : "+ 추가"}
@@ -256,7 +286,7 @@ export default function CoverAndDetailImagesField({
             />
           </label>
         </div>
-        <p className="text-[12px] text-gray-400 mt-1.5">{detailHint}</p>
+        {!compactDetail && <p className="text-[12px] text-gray-400 mt-1.5">{detailHint}</p>}
       </div>
       )}
     </div>

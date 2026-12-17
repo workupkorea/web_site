@@ -279,7 +279,7 @@ export async function getPassContextByToken(token: string, date?: string): Promi
 }
 
 // "HH:MM"(KST 벽시계 기준)이 이미 지났는지 — 서버가 UTC로 돌아도 정확히 비교되도록 +09:00을 명시한다.
-function isPastKstTime(hhmm: string): boolean {
+export function isPastKstTime(hhmm: string): boolean {
   const todayKst = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Seoul" });
   const closeInstant = new Date(`${todayKst}T${hhmm}:00+09:00`);
   return Date.now() > closeInstant.getTime();
