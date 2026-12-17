@@ -9,7 +9,7 @@ type SectionLink = { label: string; href: string; active: boolean };
 export const ADMIN_SECTION_NAV_IN_CONTENT = "-mx-3 -mt-3 mb-3 sm:-mx-5 lg:-mx-6";
 
 export default function AdminSectionNav({
-  label = "페이지 메뉴", links, actions, className = "", replace = false, favorites = false,
+  label = "페이지 메뉴", links, actions, className = "", replace = false, favorites = true,
 }: {
   label?: string;
   links: readonly SectionLink[];

@@ -4,7 +4,7 @@ import { isAdmin } from "@/lib/admin-auth";
 import { logAudit } from "@/lib/audit-server";
 import { sendPushToAllStores } from "@/lib/push";
 import { todayKST } from "@/lib/store-changes";
-import { getNoticeSchedule, isPastKstTime, normalizeNoticeTime, syncScheduledNotices } from "@/lib/notices";
+import { getNoticeSchedule, isPastKstTime, normalizeNoticeTime, syncScheduledNotices, updateWithMode } from "@/lib/notices";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -142,7 +142,16 @@ export async function PATCH(req: Request, { params }: Params) {
     return NextResponse.json({ error: "수정할 내용이 없습니다." }, { status: 400 });
   }
 
-  const { data, error } = await sb.from("notices").update(patch).eq("id", id).select().single();
+  // 관리자가 직접 바꾼 상태 전환은 "수동"으로 기록한다(대기로 되돌리면 방식 기록도 초기화).
+  const modes: Record<string, string | null> = {};
+  if (patch.status === "진행중") modes.open_mode = "manual";
+  if (patch.status === "마감") modes.close_mode = "manual";
+  if (patch.status === "대기") Object.assign(modes, { open_mode: null, close_mode: null });
+  if (patch.status === "진행중") modes.close_mode = null; // 다시 열면 이전 마감 방식은 무효
+  const { data, error } = await updateWithMode(
+    (x) => sb.from("notices").update({ ...patch, ...x }).eq("id", id).select().single(),
+    modes
+  );
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   await logAudit({
     action: "update",

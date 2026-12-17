@@ -668,15 +668,64 @@ export function isLeafActive(item: NavLeaf, pathname: string, searchParamsStr: s
 
 /** href(쿼리 포함)로 메뉴 항목을 찾는다. 정확 매칭 우선, 없으면 쿼리 없는 경로 매칭. */
 export function getNavLeafByHref(href: string): NavLeaf | null {
-  const marketingLabels: Record<string, string> = {
+  // 상단 탭 메뉴(AdminTabs 등)는 사이드바에 없는 주소(?tab=…)라 상위 메뉴 이름이 아니라 탭 이름으로 보여준다.
+  const sectionTabLabels: Record<string, string> = {
     "/admin/analytics?tab=giveaway": "댓글추첨기",
     "/admin/analytics?tab=nav": "메뉴분석",
     "/admin/analytics?tab=pixels": "픽셀/광고",
     "/admin/mate": "메이트 관리",
+    "/admin/system?tab=vercel": "Vercel 상태",
+    "/admin/system?tab=db-status": "DB 상태",
+    "/admin/system?tab=fix-log": "오류 수정 내역",
+    "/admin/members?tab=overview": "회원 현황",
+    "/admin/members?tab=list": "회원 조회",
+    "/admin/members?tab=inactive": "휴면·탈퇴",
+    "/admin/members?tab=logs": "활동 로그",
+    "/admin/stores?tab=list": "매장 목록",
+    "/admin/stores?tab=analytics": "방문 분석",
+    "/admin/stores?tab=page-settings": "상단 편집",
+    "/admin/catalog/brands?tab=brands": "브랜드 통합 관리",
+    "/admin/catalog/brands?tab=megamenu": "메가메뉴 설정",
+    "/admin/main/contents?tab=people": "메이트(콘텐츠)",
+    "/admin/main/contents?tab=story": "스토리",
+    "/admin/main/contents?tab=pr-room": "공지사항",
+    "/admin/main/home?tab=sections": "메인 배치",
+    "/admin/main/home?tab=visual": "슬라이딩",
+    "/admin/main/home?tab=new-arrivals": "신상품",
+    "/admin/main/home?tab=editorial": "기획전",
+    "/admin/main/home?tab=brands": "로고 마퀴",
+    "/admin/main/home?tab=magazine": "캠페인 매거진",
+    "/admin/main/layout?tab=logo": "로고관리",
+    "/admin/main/layout?tab=menu": "헤더메뉴",
+    "/admin/main/layout?tab=topbar": "탑바",
+    "/admin/main/layout?tab=footer": "푸터·약관",
+    "/admin/main/popups?tab=banner": "팝업 배너",
+    "/admin/main/popups?tab=pages": "랜딩 페이지",
+    "/admin/b2b": "B2B",
+    "/admin/partnership": "가맹·입점 페이지 편집",
+    "/admin/franchise-guide": "창업안내 페이지 편집",
+    "/admin/support": "고객센터 페이지 편집",
   };
-  if (marketingLabels[href]) {
-    const parent = navGroups.find((group) => group.label === "마케팅/분석")?.items[0];
-    if (parent) return { label: marketingLabels[href], href, icon: parent.icon };
+  if (sectionTabLabels[href]) {
+    // 아이콘은 같은 경로의 상위 메뉴 것을 그대로 쓴다.
+    const parent = href.startsWith("/admin/analytics") || href === "/admin/mate"
+      ? navGroups.find((group) => group.label === "마케팅/분석")?.items[0]
+      : null;
+    let icon = parent?.icon;
+    if (!icon) {
+      const path = href.split("?")[0];
+      outer: for (const group of navGroups) {
+        for (const item of group.items) {
+          const leaves = isDropdown(item) ? item.children : [item];
+          for (const l of leaves) {
+            if (l.href.split("?")[0] === path || l.relatedPath === path) { icon = l.icon; break outer; }
+          }
+        }
+      }
+    }
+    // 사이드바에 상위 메뉴가 없는 페이지(B2B 등)는 첫 메뉴 아이콘으로 대신한다.
+    icon = icon ?? (isDropdown(navGroups[0].items[0]) ? (navGroups[0].items[0] as NavDropdown).icon : (navGroups[0].items[0] as NavLeaf).icon);
+    return { label: sectionTabLabels[href], href, icon };
   }
   for (const group of navGroups) {
     for (const item of group.items) {

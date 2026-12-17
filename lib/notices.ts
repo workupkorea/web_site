@@ -20,19 +20,34 @@ export async function getNoticeSchedule(): Promise<NoticeSchedule> {
   return { openTime: cfg?.openTime || DEFAULT_SCHEDULE.openTime, closeTime: cfg?.closeTime || DEFAULT_SCHEDULE.closeTime };
 }
 
+// 오픈/마감이 자동(시스템)인지 수동(관리자)인지 notices.open_mode/close_mode에 기록한다.
+// 컬럼이 아직 없는 DB에서도 상태 전환이 멈추지 않도록, 컬럼 오류면 모드 없이 한 번 더 시도한다.
+export async function updateWithMode<R extends { error: { message: string } | null }>(
+  run: (extra: Record<string, string | null>) => PromiseLike<R>,
+  extra: Record<string, string | null>
+): Promise<R> {
+  const r = await run(extra);
+  if (r.error && /open_mode|close_mode/.test(r.error.message)) return run({});
+  return r;
+}
+
 // 오늘 날짜의 "대기" 공지를 전부 "진행중"으로 전환 — 11:00 크론 또는 관리자의 "지금 전체 오픈하기"에서 호출
 export async function openTodaysNotices(opts?: { manual?: boolean }) {
   const sb = createAdminClient();
   // 크론은 11:00 고정이므로, 설정한 전체 오픈 시각이 아직 안 됐으면 열지 않는다(수동은 즉시).
   if (!opts?.manual && !isPastKstTime((await getNoticeSchedule()).openTime)) return [];
   const today = todayKST();
-  const { data, error } = await sb
-    .from("notices")
-    .update({ status: "진행중", opened_at: new Date().toISOString() })
-    .eq("notice_date", today)
-    .eq("status", "대기")
-    .is("open_time", null) // 개별 오픈 시각이 있는 공지는 syncScheduledNotices가 처리한다
-    .select("id");
+  const { data, error } = await updateWithMode(
+    (x) =>
+      sb
+        .from("notices")
+        .update({ status: "진행중", opened_at: new Date().toISOString(), ...x })
+        .eq("notice_date", today)
+        .eq("status", "대기")
+        .is("open_time", null) // 개별 오픈 시각이 있는 공지는 syncScheduledNotices가 처리한다
+        .select("id"),
+    { open_mode: opts?.manual ? "manual" : "auto" }
+  );
   if (error) throw new Error(error.message);
   const rows = data ?? [];
   if (rows.length > 0) {
@@ -56,12 +71,16 @@ export async function closeOpenNotices(opts?: { manual?: boolean }) {
   const sb = createAdminClient();
   // 크론은 vercel.json에 14:00 고정이므로, 설정한 전체 마감 시각이 아직 안 됐으면 마감하지 않는다(수동은 즉시).
   if (!opts?.manual && !isPastKstTime((await getNoticeSchedule()).closeTime)) return [];
-  const { data, error } = await sb
-    .from("notices")
-    .update({ status: "마감", closed_at: new Date().toISOString() })
-    .eq("status", "진행중")
-    .is("close_time", null) // 개별 마감 시각이 있는 공지는 syncScheduledNotices가 처리한다
-    .select("id");
+  const { data, error } = await updateWithMode(
+    (x) =>
+      sb
+        .from("notices")
+        .update({ status: "마감", closed_at: new Date().toISOString(), ...x })
+        .eq("status", "진행중")
+        .is("close_time", null) // 개별 마감 시각이 있는 공지는 syncScheduledNotices가 처리한다
+        .select("id"),
+    { close_mode: opts?.manual ? "manual" : "auto" }
+  );
   if (error) throw new Error(error.message);
   const rows = data ?? [];
   if (rows.length > 0) {
@@ -100,12 +119,16 @@ export async function syncScheduledNotices() {
     const openIds = (toOpen ?? []).filter((n) => n.open_time <= nowHm).map((n) => n.id);
     if (openIds.length) {
       // eq("status","대기")로 실제 전환된 행만 돌려받는다 — 동시에 여러 화면이 읽어도 알림은 한 번만 나간다.
-      const { data: opened } = await sb
-        .from("notices")
-        .update({ status: "진행중", opened_at: new Date().toISOString() })
-        .in("id", openIds)
-        .eq("status", "대기")
-        .select("id");
+      const { data: opened } = await updateWithMode(
+        (x) =>
+          sb
+            .from("notices")
+            .update({ status: "진행중", opened_at: new Date().toISOString(), ...x })
+            .in("id", openIds)
+            .eq("status", "대기")
+            .select("id"),
+        { open_mode: "auto" }
+      );
       if (opened?.length) {
         await logAudit({
           action: "update",
@@ -131,7 +154,10 @@ export async function syncScheduledNotices() {
       .filter((n) => n.notice_date < today || n.close_time <= nowHm)
       .map((n) => n.id);
     if (closeIds.length) {
-      await sb.from("notices").update({ status: "마감", closed_at: new Date().toISOString() }).in("id", closeIds).eq("status", "진행중");
+      await updateWithMode(
+        (x) => sb.from("notices").update({ status: "마감", closed_at: new Date().toISOString(), ...x }).in("id", closeIds).eq("status", "진행중"),
+        { close_mode: "auto" }
+      );
     }
 
     // 개별 시각이 없는 공지는 전체 시각(마감 관리 설정)을 따른다 — 크론 시각이 고정이라 읽기 시점에 맞춰 전환한다.
@@ -139,9 +165,13 @@ export async function syncScheduledNotices() {
     const closeInstant = new Date(`${today}T${schedule.closeTime}:00+09:00`).toISOString();
     if (nowHm >= schedule.closeTime) {
       // 마감 시각 이후에 관리자가 수동으로 다시 연 공지(opened_at이 마감 시각 이후)는 건드리지 않는다.
-      await sb.from("notices").update({ status: "마감", closed_at: new Date().toISOString() })
-        .eq("status", "진행중").eq("notice_date", today).is("close_time", null)
-        .or(`opened_at.is.null,opened_at.lte.${closeInstant}`);
+      await updateWithMode(
+        (x) =>
+          sb.from("notices").update({ status: "마감", closed_at: new Date().toISOString(), ...x })
+            .eq("status", "진행중").eq("notice_date", today).is("close_time", null)
+            .or(`opened_at.is.null,opened_at.lte.${closeInstant}`),
+        { close_mode: "auto" }
+      );
     }
   } catch {
     // 마이그레이션 전(open_time/close_time 컬럼 없음) 등 — 본 화면은 계속 동작해야 한다.

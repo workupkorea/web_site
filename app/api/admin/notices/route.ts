@@ -15,7 +15,8 @@ export async function GET() {
   const run = (cols: string) =>
     sb.from("notices").select(cols).order("notice_date", { ascending: false }).order("created_at", { ascending: false });
   // temp_image_portrait 컬럼이 아직 없는 DB에서도 목록이 열리도록 실패 시 기존 컬럼만으로 재조회한다.
-  let { data, error } = await run(`${base}, temp_image_portrait, open_time, close_time`);
+  let { data, error } = await run(`${base}, temp_image_portrait, open_time, close_time, open_mode, close_mode`);
+  if (error) ({ data, error } = await run(`${base}, temp_image_portrait, open_time, close_time`));
   if (error) ({ data, error } = await run(`${base}, temp_image_portrait`));
   if (error) ({ data, error } = await run(base));
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });

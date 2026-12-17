@@ -29,6 +29,8 @@ type NoticeRow = {
   opened_at: string | null;
   closed_at: string | null;
   open_time?: string | null;
+  open_mode?: "auto" | "manual" | null;
+  close_mode?: "auto" | "manual" | null;
   close_time?: string | null;
   description: string | null;
   extra_images: string[];
@@ -74,6 +76,27 @@ type DeadlineStatus = { 대기: number; 진행중: number; 마감: number; total
 function toMinutes(hhmm: string): number {
   const [h, m] = hhmm.split(":").map(Number);
   return (h || 0) * 60 + (m || 0);
+}
+
+// 자동(시스템) 오픈·마감은 검은 시계, 수동(관리자) 처리는 빨간 시계. 기록이 없으면 아이콘을 그리지 않는다.
+function ModeClock({ mode }: { mode?: "auto" | "manual" | null }) {
+  if (!mode) return null;
+  const manual = mode === "manual";
+  return (
+    <svg
+      className={`inline-block w-3.5 h-3.5 mr-1 -mt-0.5 ${manual ? "text-red-500" : "text-gray-900"}`}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2.2}
+      viewBox="0 0 24 24"
+      role="img"
+      aria-label={manual ? "수동" : "자동"}
+    >
+      <title>{manual ? "수동 처리" : "자동 처리"}</title>
+      <circle cx="12" cy="12" r="9" />
+      <path strokeLinecap="round" strokeLinejoin="round" d="M12 7v5l3 2" />
+    </svg>
+  );
 }
 
 // ISO 시각 → "HH:MM"(KST). 값이 없으면 빈 문자열.
@@ -746,7 +769,7 @@ export default function NoticesPreviewPage() {
                               <div className="flex items-center gap-3">
                                 <div
                                   // 가로형은 표준 비율(640:451)로 잘리지 않게, 세로형은 가로로 넓은 박스에 위쪽 기준으로 보여준다.
-                                  className={`flex-shrink-0 rounded-md overflow-hidden border border-gray-100 bg-gray-50 ${n.temp_image_portrait ? "w-44 h-20" : "w-40"}`}
+                                  className={`flex-shrink-0 rounded-md overflow-hidden border border-gray-100 bg-gray-50 ${n.temp_image_portrait ? "w-44 h-20" : "w-44"}`}
                                   style={n.temp_image_portrait ? undefined : { aspectRatio: noticeCoverAspect(false) }}
                                 >
                                   {noticeImage(n) && (
@@ -770,9 +793,9 @@ export default function NoticesPreviewPage() {
                                     const closeDiff = !!closeVal && !!scheduleDefaults && closeVal !== scheduleDefaults.closeTime;
                                     return (
                                       <div className="mt-1 text-[13px] font-medium text-gray-500 whitespace-nowrap">
-                                        <span className={openDiff ? diff : ""}>오픈 {openVal || "—"}</span>
+                                        <span className={openDiff ? diff : ""}><ModeClock mode={n.status === "대기" ? null : n.open_mode} />오픈 {openVal || "—"}</span>
                                         <span className="mx-1.5 text-gray-300">|</span>
-                                        <span className={closeDiff ? diff : ""}>마감 {closeVal || "—"}</span>
+                                        <span className={closeDiff ? diff : ""}><ModeClock mode={n.status === "마감" ? n.close_mode : null} />마감 {closeVal || "—"}</span>
                                       </div>
                                     );
                                   })()}
