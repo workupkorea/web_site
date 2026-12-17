@@ -142,9 +142,9 @@ export async function assignMateProducts(round: number, activity: number, ids: s
   revalidatePath("/admin/mate");
   revalidatePath("/admin/mate/overview");
   revalidatePath(`/admin/mate/activities/${round}/${activity}`);
-  const action = productIds.length ? "제품을 지정" : "대상에서 제외";
+  const action = productIds.length ? "이 회차에 추가" : "회차에서 제외";
   const skipped = result.skipped ? ` 결과물을 제출한 ${result.skipped}명은 그대로 두었습니다.` : "";
-  return { success: `${result.changed}명 ${action}했습니다.${skipped}` };
+  return { success: `${result.changed}명을 ${action}했습니다.${skipped}` };
 }
 
 export async function changeMateActivityClosure(_: MateActionState, form: FormData): Promise<MateActionState> {

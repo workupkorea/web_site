@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import MateFeedStyleIcon from "@/components/MateFeedStyleIcon";
 import MateResultComment from "@/components/MateResultComment";
 import MateStarRating from "@/components/MateStarRating";
+import { MateRoundAdd, MateRoundRemove } from "@/components/MateRoundMembers";
 import MateActionForm from "@/components/MateActionForm";
 import MateActivityImageField from "@/components/MateActivityImageField";
 import MateActivityProductsField from "@/components/MateActivityProductsField";
@@ -79,7 +80,7 @@ export default async function ActivityManagement({ search, direct = false, embed
     { label: "불참자", choice: "no", color: "bg-slate-100 text-slate-800" },
     { label: "미응답자", choice: undefined, color: "bg-amber-50 text-amber-900" },
   ].map((group) => ({ ...group, members: applicants.filter((app) => byApplicant.get(app.id)?.choice === group.choice) }));
-  const responseColumns = ["이름", "SNS", "연락처", "성별", "제품명 / 사이즈", "응답일", "결과물", "평가결과", "제출일"];
+  const responseColumns = ["이름", "SNS", "연락처", "성별", "제품명 / 사이즈", "응답일", "결과물", "평가결과", "제출일", ...(selected?.closed_at ? [] : ["제외"])];
   const ratings = embedded ? embedded.ratings : selected ? await listMateRatings(round) : null;
   const scores = new Map((ratings?.data ?? []).map((rating) => [mateRatingKey(rating.activity_no, rating.application_id), rating.score]));
   const comments = selected ? await listMateComments(round) : null;
@@ -169,6 +170,11 @@ export default async function ActivityManagement({ search, direct = false, embed
               </MateActionForm>
             </div>
           </div>
+          {!selected.closed_at && !roster?.error && !assignments?.error && <MateRoundAdd key={selected.activity_no}
+            round={round} activity={selected.activity_no}
+            products={mateActivityProducts(selected).map(({ id, name }) => ({ id, name }))}
+            candidates={(roster?.data ?? []).filter((app) => !ownActivities.has(app.id))
+              .map((app) => ({ id: app.id, name: app.name, snsId: app.sns_id, styles: app.feed_styles }))} />}
           {Boolean(ratings?.error) && <p role="alert" className="mt-2 text-sm text-red-700">평가결과를 불러오지 못했습니다. 평가결과 SQL 적용 상태를 확인해 주세요.</p>}
           {Boolean(comments?.error) && <p role="alert" className="mt-2 text-sm text-red-700">코멘트를 불러오지 못했습니다. 코멘트 SQL 적용 상태를 확인해 주세요.</p>}
           {roster?.error || answers?.error || assignments?.error ? <p role="alert" className="mt-4 text-sm text-red-700">응답을 불러오지 못했습니다.</p> : applicants.length ? (
@@ -219,12 +225,14 @@ export default async function ActivityManagement({ search, direct = false, embed
                         </span> : "—"}</td>
                       <td className="whitespace-nowrap py-1 tabular-nums">{answer?.result_submitted_at
                         ? <time dateTime={answer.result_submitted_at} title={formatMateDateTime(answer.result_submitted_at)}>{formatMateShortDate(answer.result_submitted_at)}</time> : "—"}</td>
+                      {!selected.closed_at && <td className="whitespace-nowrap py-1">{result
+                        ? "—" : <MateRoundRemove round={round} activity={selected.activity_no} id={app.id} name={app.name} />}</td>}
                     </tr>;
                   })}
                 </tbody>)}
               </table>
             </div>
-          ) : <p className="mt-4 text-sm">{targets.length ? "이 페이지에 대상이 없습니다." : "아직 대상이 없습니다. 메이트 관리의 운영 중 표에서 사람을 선택해 제품을 지정해 주세요."}</p>}
+          ) : <p className="mt-4 text-sm">{targets.length ? "이 페이지에 대상이 없습니다." : "아직 추가한 인원이 없습니다. 위의 인원 추가를 눌러 보낼 메이트를 골라 주세요."}</p>}
           {costs && progress && <div className="mt-3">
             <ActivitySummary label="회차 비용 합계" fields={[
               { label: "참여 인원", value: `${progress.joined.toLocaleString("ko-KR")}명` },

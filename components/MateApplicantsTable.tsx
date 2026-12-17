@@ -2,7 +2,6 @@
 
 import { Fragment, useState, useTransition, type ReactNode } from "react";
 import { removeMateApplications, setMateSelection } from "@/app/admin/mate/actions";
-import { assignMateProducts } from "@/app/admin/mate/activities/actions";
 import { MATE_STATUSES, MATE_STYLES } from "@/lib/mate";
 import MateDisclosureIcon from "./MateDisclosureIcon";
 import MateFeedStyleIcon from "./MateFeedStyleIcon";
@@ -33,7 +32,7 @@ type Row = {
   manage?: ReactNode;
 };
 
-export default function MateApplicantsTable({ rows, round, title, quotas, paginated, filter, children, selectedView = false, assignment }: {
+export default function MateApplicantsTable({ rows, round, title, quotas, paginated, filter, children, selectedView = false }: {
   rows: Row[];
   round: number;
   title: string;
@@ -43,25 +42,14 @@ export default function MateApplicantsTable({ rows, round, title, quotas, pagina
   children?: ReactNode;
   /** 운영 중 탭: 선정 메이트만 보여주고 개인 링크·선정 관리 열을 더한다. */
   selectedView?: boolean;
-  /** 열려 있는 활동 회차의 제품 지정 현황. byId에 없는 메이트는 이번 회차 대상이 아니다. */
-  assignment?: {
-    activityNo: number;
-    closed: boolean;
-    products: { id: string; name: string }[];
-    byId: Record<string, string[]>;
-  };
 }) {
-  const columns = selectedView
-    ? [...applicantColumns, ...(assignment ? [`${assignment.activityNo}회차 제품`] : []), "개인 링크", "선정 관리"]
-    : applicantColumns;
+  const columns = selectedView ? [...applicantColumns, "개인 링크", "선정 관리"] : applicantColumns;
   const columnCount = columns.length + 1;
   const [expanded, setExpanded] = useState<string | null>(null);
   const [checked, setChecked] = useState<string[]>([]);
   const [message, setMessage] = useState("");
   const [copyStatus, setCopyStatus] = useState<{ id: string; copied: boolean } | null>(null);
   const [pending, startTransition] = useTransition();
-  const [picked, setPicked] = useState<string[]>([]);
-  const chosen = picked.filter((id) => assignment?.products.some((product) => product.id === id));
   const selected = checked.filter((id) => rows.some((row) => row.id === id));
   const all = rows.length > 0 && selected.length === rows.length;
   const groups = [
@@ -98,23 +86,6 @@ export default function MateApplicantsTable({ rows, round, title, quotas, pagina
     });
   }
 
-  function assign(productIds: string[]) {
-    if (!assignment || !selected.length) return;
-    const names = assignment.products.filter((product) => productIds.includes(product.id)).map((product) => product.name).join(", ");
-    const answered = "\n제품이 바뀌는 메이트의 기존 응답은 지워지고 다시 받습니다.";
-    if (!window.confirm(productIds.length
-      ? `선택한 ${selected.length}명에게 ${assignment.activityNo}회차 제품을 지정하시겠습니까?\n${names}${answered}`
-      : `선택한 ${selected.length}명을 ${assignment.activityNo}회차 대상에서 제외하시겠습니까?${answered}`)) return;
-    startTransition(async () => {
-      const result = await assignMateProducts(round, assignment.activityNo, selected, productIds);
-      setMessage(result.error ?? result.success ?? "");
-      if (result.success) {
-        setChecked([]);
-        setPicked([]);
-      }
-    });
-  }
-
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
@@ -131,23 +102,6 @@ export default function MateApplicantsTable({ rows, round, title, quotas, pagina
           </button>
         </div>
       </div>
-      {assignment && !assignment.closed && <fieldset className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-md border border-blue-200 bg-blue-50/60 px-3 py-2">
-        <legend className="sr-only">{assignment.activityNo}회차 제품 지정</legend>
-        <span className="text-sm font-bold text-blue-950">{assignment.activityNo}회차 제품</span>
-        {assignment.products.map((product) => <label key={product.id} className="inline-flex min-h-11 items-center gap-2 text-sm md:min-h-9">
-          <input type="checkbox" checked={chosen.includes(product.id)} disabled={pending}
-            onChange={(event) => setPicked(event.target.checked ? [...chosen, product.id] : chosen.filter((id) => id !== product.id))} />
-          {product.name}
-        </label>)}
-        <span className="ml-auto flex flex-wrap items-center gap-2">
-          <button type="button" disabled={!selected.length || !chosen.length || pending} onClick={() => assign(chosen)}
-            className="min-h-11 rounded-md bg-slate-900 px-3 text-sm font-bold text-white disabled:opacity-40 md:min-h-9">
-            {selected.length ? `선택한 ${selected.length}명에게 제품 지정` : "메이트를 선택해 주세요"}
-          </button>
-          <button type="button" disabled={!selected.some((id) => assignment.byId[id]) || pending} onClick={() => assign([])}
-            className="min-h-11 rounded-md border border-slate-300 bg-white px-3 text-sm font-bold disabled:opacity-40 md:min-h-9">대상 제외</button>
-        </span>
-      </fieldset>}
       {message && <p role="status" className="mt-2 text-sm">{message}</p>}
       <p role="status" className="sr-only">{copyStatus?.copied ? "인스타그램 아이디를 복사했습니다." : ""}</p>
       {paginated && rows.length > 0 && <p className="mt-2 text-xs text-slate-600">그룹별 지원자 수는 불러온 지원자 기준입니다.</p>}
@@ -239,11 +193,6 @@ export default function MateApplicantsTable({ rows, round, title, quotas, pagina
                         </span>
                       </td>
                       {selectedView && <>
-                        {assignment && <td className="break-keep px-3 py-1">
-                          {assignment.byId[row.id]
-                            ? assignment.products.filter((product) => assignment.byId[row.id].includes(product.id)).map((product) => product.name).join(", ")
-                            : <span className="text-slate-500">대상 아님</span>}
-                        </td>}
                         <td className="px-3 py-1 [&>div]:justify-center [&_a]:whitespace-nowrap [&_a]:md:min-h-7 [&_a]:md:px-2 [&_a]:md:text-xs [&_button]:whitespace-nowrap [&_button]:min-h-11 [&_button]:md:min-h-7 [&_button]:md:px-2 [&_button]:md:text-xs">
                           {row.participantLink}
                         </td>

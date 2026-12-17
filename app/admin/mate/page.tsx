@@ -13,8 +13,8 @@ import MarketingTabs from "../analytics/_tabs/MarketingTabs";
 import { MATE_APPLICATION_GENDERS, MATE_COHORT_STAGES, MATE_GENDERS, MATE_REGION_PREFIXES, MATE_STATUSES, MATE_STYLES, formatMateDate, formatMatePhone, mateAddressRegion, mateCohortStage, mateRoundStatus, parseRound, seoulDate, type MateApplication, type MateApplicationFilters, type MateCohortStage, type MateRound } from "@/lib/mate";
 import { listMateApplications, listMateRounds } from "@/lib/mate-server";
 import { saveMateRound, saveMateApplicationInfo, updateMateApplication } from "./actions";
-import { listMateActivities, listMateActivityCohorts, listMateActivityProgress, listMateAssignments } from "@/lib/mate-activity-server";
-import { mateActivityProducts, type MateActivity, type MateActivityProgress } from "@/lib/mate-activities";
+import { listMateActivities, listMateActivityCohorts, listMateActivityProgress } from "@/lib/mate-activity-server";
+import { type MateActivity, type MateActivityProgress } from "@/lib/mate-activities";
 import ActivityManagement from "./activities/activity-management";
 import ActivityStatistics from "./activities/activity-statistics";
 import MateScoreSummary from "./activities/mate-score-summary";
@@ -29,7 +29,7 @@ const outlineClass = "inline-flex min-h-11 items-center justify-center rounded-m
 const panel = "min-w-0 py-3";
 const filterClass = "min-h-11 max-w-48 rounded-md border border-slate-300 bg-white px-2 text-sm md:min-h-9";
 const pageSize = 25;
-const scoreRosterLimit = 1000;
+const selectedRosterLimit = 1000;
 const submittedTime = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", dateStyle: "medium", timeStyle: "short" });
 
 function NewTabIcon() {
@@ -217,7 +217,7 @@ export default async function AdminMatePage({ searchParams }: {
   const feed = typeof search.feed === "string" && Object.hasOwn(MATE_STYLES, search.feed) ? search.feed as MateApplicationFilters["feed"] : undefined;
   const gender = typeof search.gender === "string" && Object.hasOwn(MATE_APPLICATION_GENDERS, search.gender) ? search.gender as MateApplicationFilters["gender"] : undefined;
   const region = typeof search.region === "string" && Object.hasOwn(MATE_REGION_PREFIXES, search.region) ? search.region as MateApplicationFilters["region"] : undefined;
-  // 모집중 목록은 "더보기"로 pageSize씩 추가 로딩한다 (page = 현재까지 불러온 묶음 수)
+  // 모집중 목록만 "더보기"로 pageSize씩 추가 로딩한다 (page = 현재까지 불러온 묶음 수). 운영 중은 한 번에 모두 불러온다.
   const page = typeof search.page === "string" && /^\d{1,3}$/.test(search.page) ? Math.max(1, Number(search.page)) : 1;
 
   let activityList: Awaited<ReturnType<typeof listMateActivities>> = { data: [] as MateActivity[], error: null };
@@ -238,7 +238,7 @@ export default async function AdminMatePage({ searchParams }: {
     if (stage === "operations") {
       const [scores, roster] = await Promise.all([
         listMateRatings(selected.round),
-        listMateApplications(selected.round, "selected", 0, scoreRosterLimit),
+        listMateApplications(selected.round, "selected", 0, selectedRosterLimit),
       ]);
       ratings = scores;
       mates = roster.error ? null : roster.data;
@@ -251,7 +251,7 @@ export default async function AdminMatePage({ searchParams }: {
   const operating = stage === "operations";
   const showApplicants = !creating && Boolean(selected) && stage !== "ended";
   if (showApplicants) {
-    const result = await listMateApplications(selected.round, operating ? "selected" : status, 0, page * pageSize,
+    const result = await listMateApplications(selected.round, operating ? "selected" : status, 0, operating ? selectedRosterLimit : page * pageSize,
       { feed, gender, region, pendingOnly: !operating });
     applications = result.data ?? [];
     count = result.count ?? 0;
@@ -262,15 +262,6 @@ export default async function AdminMatePage({ searchParams }: {
   const currentActivity = activities.find((activity) => activity.activity_no === requestedActivity) ?? latestActivity;
   const openedActivity = stage !== "operations" || creating ? null
     : search.activity === "new" ? "new" : currentActivity?.activity_no ?? null;
-
-  const assigningActivity = typeof openedActivity === "number" ? currentActivity : undefined;
-  const assignments = selected && assigningActivity ? await listMateAssignments(selected.round, assigningActivity.activity_no) : null;
-  const assignment = assigningActivity && assignments && !assignments.error ? {
-    activityNo: assigningActivity.activity_no,
-    closed: Boolean(assigningActivity.closed_at),
-    products: mateActivityProducts(assigningActivity).map(({ id, name }) => ({ id, name })),
-    byId: Object.fromEntries(assignments.data.map((item) => [item.application_id, item.product_ids])),
-  } : undefined;
 
   function overviewHref(pageNumber: number, activity: number | "new" | null = null, activityPage?: string) {
     const query = new URLSearchParams({ round: String(selected.round), stage });
@@ -332,7 +323,6 @@ export default async function AdminMatePage({ searchParams }: {
       quotas={{ outdoor: selected.outdoor_quota, work: selected.work_quota, lifestyle: selected.lifestyle_quota }}
       paginated={count > applications.length}
       selectedView={operating}
-      assignment={assignment}
       filter={<>
       <MateFilterForm>
         <input type="hidden" name="round" value={selected.round} />
@@ -378,7 +368,6 @@ export default async function AdminMatePage({ searchParams }: {
       }))}
     >
     {listFailed && <p role="alert" className="mt-3 text-sm text-red-700">지원자 목록을 불러오지 못했습니다.</p>}
-    {Boolean(assignments?.error) && <p role="alert" className="mt-3 text-sm text-red-700">제품 지정 정보를 불러오지 못했습니다. 제품 지정 SQL 적용 상태를 확인해 주세요.</p>}
     {!listFailed && !applications.length && <p className="mt-3 rounded-md bg-slate-50 p-3 text-sm">이 조건에 맞는 {operating ? "선정 메이트가" : "지원서가"} 없습니다.</p>}
     {!listFailed && count > applications.length && <nav aria-label="지원자 목록 더보기" className="mt-4 flex items-center justify-center gap-3 text-sm">
       <Link href={overviewHref(page + 1)} scroll={false} prefetch={false} className={outlineClass}>
@@ -461,6 +450,8 @@ export default async function AdminMatePage({ searchParams }: {
                 aria-expanded={openedActivity === "new"}
                 className={openedActivity === "new" ? secondaryButton : primaryButton}>{openedActivity === "new" ? "추가 닫기" : "활동 회차 추가"}</Link>
             </div>
+            {(activityList.error || activityProgress.error) &&<p role="alert" className="mt-2 text-sm text-red-700">활동 회차를 불러오지 못했습니다.</p>}
+            {inlinePanel ?? (!activityList.error && <p className="mt-3 text-sm text-slate-600">등록된 활동 회차가 없습니다.</p>)}
             <details key={selected.round} className="mt-3 min-w-0 overflow-hidden rounded-lg border border-slate-200">
               <summary className="flex min-h-11 cursor-pointer items-center bg-slate-50 px-4 py-2 text-sm font-bold hover:bg-slate-100">
                 선정 메이트 엑셀 등록
@@ -468,8 +459,6 @@ export default async function AdminMatePage({ searchParams }: {
               <div className="border-t border-slate-200 p-3"><MateExcelImport round={selected.round} /></div>
             </details>
             {applicantsSection}
-            {(activityList.error || activityProgress.error) &&<p role="alert" className="mt-2 text-sm text-red-700">활동 회차를 불러오지 못했습니다.</p>}
-            {inlinePanel ?? (!activityList.error && <p className="mt-3 text-sm text-slate-600">등록된 활동 회차가 없습니다.</p>)}
             {activities.length > 0 && mates && ratings && !ratings.error && <div className="mt-3">
               <MateScoreSummary activities={activities} mates={mates} ratings={ratings.data}
                 note={`${selected.retain_through ? formatMateDate(selected.retain_through) : "활동 종료일"} 종료 후, 보관 동의 메이트만 1년 보관`}
