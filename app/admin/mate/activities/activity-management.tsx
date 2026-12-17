@@ -12,6 +12,7 @@ import MateActivityImageField from "@/components/MateActivityImageField";
 import MateActivityProductsField from "@/components/MateActivityProductsField";
 import MateActivityDeleteButton from "@/components/MateActivityDeleteButton";
 import { mateActivityNumber, mateActivityLabel } from "@/lib/mate-activities";
+import MateActivityTabLabel from "@/components/MateActivityTabLabel";
 import { issuedMateParticipantPath } from "@/components/MateParticipantLink";
 import { isAdmin } from "@/lib/admin-auth";
 import { MATE_GENDERS, MATE_STYLES, formatMateDateTime, formatMatePhone, formatMateShortDate, mateSnsHref, mateSnsText, mateSnsIsBlog, parseRound } from "@/lib/mate";
@@ -140,8 +141,9 @@ export default async function ActivityManagement({ search, direct = false, embed
         {!embedded && list.length > 0 && <nav aria-label="활동 회차" className="flex flex-wrap gap-2">
           {list.map((activity) => <Link key={activity.activity_no} href={detailPath(activity.activity_no)} scroll={!embedded} prefetch={embedded ? false : undefined}
             aria-current={selected?.activity_no === activity.activity_no ? "page" : undefined}
+            aria-label={mateActivityLabel(activity)} title={mateActivityLabel(activity)}
             className={selected?.activity_no === activity.activity_no ? button : outline}>
-            {mateActivityLabel(activity)} · {mateActivityStatus(activity)}
+            <MateActivityTabLabel activity={activity} /> · {mateActivityStatus(activity)}
           </Link>)}
         </nav>}
         <MateTableEditProvider>

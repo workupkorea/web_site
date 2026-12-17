@@ -25,12 +25,25 @@ export default function NoticeStatusSelect({
 
   const handleChange = async (next: NoticeStatus) => {
     if (next === status || saving) return;
+    // 마감된 공지를 다시 열 때는 개별 마감 시각을 함께 받는다 — 없으면 이미 지난 전체 마감 시각을 따라
+    // 상태는 "진행중"인데 지점 화면에서는 계속 마감으로 보인다.
+    let closeTime: string | undefined;
+    if (status === "마감" && next === "진행중") {
+      const input = window.prompt("다시 열 공지의 오늘 마감 시각을 입력하세요 (예: 18:00)", "18:00");
+      if (input === null) return;
+      const value = input.trim();
+      if (!/^([01]?\d|2[0-3]):[0-5]\d$/.test(value)) {
+        alert("마감 시각은 18:00 형식으로 입력해 주세요.");
+        return;
+      }
+      closeTime = value.padStart(5, "0");
+    }
     setSaving(true);
     try {
       const res = await fetch(`/api/admin/notices/${noticeId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: next }),
+        body: JSON.stringify(closeTime ? { status: next, close_time: closeTime } : { status: next }),
       });
       const data = await res.json();
       if (!res.ok) {
