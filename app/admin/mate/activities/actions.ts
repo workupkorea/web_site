@@ -109,6 +109,7 @@ async function saveActivity(form: FormData, inline: boolean): Promise<MateAction
   const deadlineText = readMateField(form, "response_deadline");
   const resultDeadlineText = readMateField(form, "result_deadline");
   if ((deadlineText && !/^\d{4}-\d{2}-\d{2}$/.test(deadlineText)) || (resultDeadlineText && !/^\d{4}-\d{2}-\d{2}$/.test(resultDeadlineText))) return { error: "마감 기한을 확인해 주세요." };
+  if (deadlineText && resultDeadlineText && resultDeadlineText < deadlineText) return { error: "결과마감일은 접수마감일보다 빠를 수 없습니다." };
   let result: Awaited<ReturnType<typeof storeMateActivity>> = "failed";
   for (let attempt = 0; attempt < 3; attempt++) {
     if (create) {

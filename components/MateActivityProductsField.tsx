@@ -102,6 +102,8 @@ export default function MateActivityProductsField({ current, nextNumber, round, 
   const totalImages = current ? mateActivityImageVersions(current).length : 0;
   const [showCommonImages, setShowCommonImages] = useState(Boolean(current && mateActivityImagesOf(current, null).length));
   const [published, setPublished] = useState(Boolean(current?.published));
+  const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" });
+  const [responseDeadline, setResponseDeadline] = useState(current?.response_deadline ?? "");
   const [targetStyles, setTargetStyles] = useState<string[]>(Object.keys(MATE_STYLES));
   const infoId = useId();
   const infoRef = useRef<HTMLTextAreaElement>(null);
@@ -125,12 +127,12 @@ export default function MateActivityProductsField({ current, nextNumber, round, 
           <input type="checkbox" name="published" value="yes" form={formId} checked={published} onChange={(event) => setPublished(event.target.checked)} className="size-4 accent-emerald-600" />공개
         </label>
         <label className="inline-flex min-h-9 items-center gap-1.5 whitespace-nowrap text-sm font-bold text-emerald-800">접수마감
-          <input type="date" name="response_deadline" form={formId} defaultValue={current?.response_deadline ?? ""} min={new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" })}
+          <input type="date" name="response_deadline" form={formId} value={responseDeadline} onChange={(event) => setResponseDeadline(event.target.value)} min={today}
             className="min-h-9 rounded-md border border-emerald-300 bg-emerald-50 px-2 text-sm font-bold text-emerald-900" title="이 날짜까지 응답을 받습니다. 비우면 기한이 없습니다." />
         </label>
         <label className="inline-flex min-h-9 items-center gap-1.5 whitespace-nowrap text-sm font-bold text-emerald-800">결과마감
-          <input type="date" name="result_deadline" form={formId} defaultValue={current?.result_deadline ?? ""} min={new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" })}
-            className="min-h-9 rounded-md border border-emerald-300 bg-emerald-50 px-2 text-sm font-bold text-emerald-900" title="이 날짜까지 결과물 링크를 받습니다. 비우면 기한이 없습니다." />
+          <input type="date" name="result_deadline" form={formId} defaultValue={current?.result_deadline ?? ""} min={responseDeadline > today ? responseDeadline : today}
+            className="min-h-9 rounded-md border border-emerald-300 bg-emerald-50 px-2 text-sm font-bold text-emerald-900" title="접수마감일 이후 날짜만 고를 수 있습니다. 이 날짜까지 결과물 링크를 받습니다. 비우면 기한이 없습니다." />
         </label>
       </>}>
       {(controls) => <>

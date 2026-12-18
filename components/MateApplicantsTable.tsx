@@ -27,7 +27,7 @@ const statusColors = {
   not_selected: "border-rose-200 bg-rose-50 text-rose-900",
 } satisfies Record<keyof typeof MATE_STATUSES, string>;
 const summaryCell = "inline-flex items-center gap-1 whitespace-nowrap rounded border px-2 py-1";
-const applicantColumns = ["지원자", "SNS", "피드 스타일", "연락처", "주소지 지역", "성별", "심사 상태", "정보수정"];
+const applicantColumns = ["지원자", "SNS", "연락처", "주소지 지역", "성별", "심사 상태", "정보수정"];
 const progressColumn = "진행 회차 (보냄/승인)";
 
 type Row = {
@@ -68,7 +68,9 @@ export default function MateApplicantsTable({ rows: allRows, round, title, quota
   // 인원을 추가하는 중에는 이미 이 회차에 들어 있는 메이트를 목록에서 뺀다.
   const rows = picking ? allRows.filter((row) => !assigned.has(row.id)) : allRows;
   const [folded, setFolded] = useState(false);
-  const columns = selectedView ? [...applicantColumns, progressColumn, ...(picking ? [pick.target?.label ?? `${pick.target?.activity}회차`] : []), "개인 링크"] : applicantColumns;
+  // 선택 컬럼 머리글은 "N회차"와 대상 스타일 아이콘만 둬서 표가 가로로 길어지지 않게 한다. 전체 이름은 title로 보여준다.
+  const pickHead = `${pick.target?.label?.split(" · ")[0] ?? `${pick.target?.activity}회차`}`;
+  const columns = selectedView ? [...applicantColumns, progressColumn, ...(picking ? [pickHead] : []), "개인 링크"] : applicantColumns;
   const columnCount = columns.length + 1;
   const [expanded, setExpanded] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -164,7 +166,15 @@ export default function MateApplicantsTable({ rows: allRows, round, title, quota
                   </label>
                 </th>
                 {columns.map((label) => (
-                  <th key={label} scope="col" className="whitespace-nowrap px-3 py-2 font-bold">{label}</th>
+                  picking && label === pickHead
+                    ? <th key={label} scope="col" title={pick.target?.label} className="whitespace-nowrap px-3 py-2 font-bold">
+                        <span className="inline-flex items-center gap-1.5">
+                          {label}
+                          {pick.target?.styles?.map((style) => <MateFeedStyleIcon key={style} style={style as FeedStyle} />)}
+                        </span>
+                        <span className="sr-only"> {pick.target?.label}</span>
+                      </th>
+                    : <th key={label} scope="col" className="whitespace-nowrap px-3 py-2 font-bold">{label}</th>
                 ))}
               </tr>
             </thead>
@@ -210,7 +220,7 @@ export default function MateApplicantsTable({ rows: allRows, round, title, quota
                         <button type="button" onClick={() => setExpanded(open ? null : row.id)}
                           aria-expanded={open} aria-controls={open ? detailId : undefined}
                           className="inline-flex min-h-11 items-center gap-2 font-bold text-blue-800 md:min-h-9">
-                          <MateDisclosureIcon open={open} />
+                          {style ? <span aria-hidden="true"><MateFeedStyleIcon style={style} /></span> : <MateDisclosureIcon open={open} />}
                           <span className="underline underline-offset-4">{row.name}</span><span className="sr-only"> 상세 보기</span>
                         </button>
                       </th>
@@ -236,7 +246,6 @@ export default function MateApplicantsTable({ rows: allRows, round, title, quota
                         </div>
                         {copyStatus?.id === row.id && !copyStatus.copied && <p role="alert" className="text-xs text-red-700">아이디를 복사하지 못했습니다.</p>}
                       </td>
-                      <td className="px-3 py-0.5">{row.feedStyle}</td>
                       <td className="whitespace-nowrap px-3 py-0.5 tabular-nums">{row.phone}</td>
                       <td className="whitespace-nowrap px-3 py-0.5">{row.region}</td>
                       <td className="whitespace-nowrap px-3 py-0.5">{row.gender}</td>
@@ -247,7 +256,7 @@ export default function MateApplicantsTable({ rows: allRows, round, title, quota
                       </td>
                       <td className="whitespace-nowrap px-3 py-0.5">
                         {row.editForm && <button type="button" onClick={() => setEditingId(row.id)}
-                          className="inline-flex min-h-11 items-center rounded-md border border-slate-300 bg-white px-2.5 text-xs font-bold text-slate-800 hover:bg-slate-50 md:min-h-7">정보수정</button>}
+                          className="inline-flex min-h-11 items-center rounded-md border border-slate-300 bg-white px-2.5 text-xs font-bold text-slate-800 hover:bg-slate-50 md:min-h-7">수정<span className="sr-only"> {row.name} 지원 정보</span></button>}
                       </td>
                       {selectedView && <>
                         <td className="whitespace-nowrap px-3 py-1 tabular-nums">

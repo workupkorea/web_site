@@ -9,22 +9,25 @@ import { useRoundPick } from "./MateRoundPick";
 const chip = "inline-flex min-h-11 items-center gap-1 rounded-md border px-3 text-sm font-bold md:min-h-9";
 
 /** 활동 회차 바의 "인원 추가" 버튼. 이 회차를 아래 목록에 알리고, 누르면 선택 모드를 켠다. */
-export function MateRoundAddButton({ activity, assigned, activityLabel }: { activity: number; assigned: string[]; activityLabel?: string }) {
-  const { setPicking, setTarget } = useRoundPick();
+export function MateRoundAddButton({ activity, assigned, activityLabel, styles }: { activity: number; assigned: string[]; activityLabel?: string; styles?: string[] }) {
+  const { picking, setPicking, setTarget } = useRoundPick();
   const assignedKey = assigned.join(",");
+  const stylesKey = styles?.join(",") ?? "";
 
   // 회차가 바뀌거나 사라지면 선택 모드도 끈다.
   useEffect(() => {
-    setTarget({ activity, assigned: assignedKey ? assignedKey.split(",") : [], label: activityLabel });
+    setTarget({ activity, assigned: assignedKey ? assignedKey.split(",") : [], label: activityLabel, styles: stylesKey ? stylesKey.split(",") : [] });
     return () => {
       setTarget(null);
       setPicking(false);
     };
-  }, [activity, assignedKey, activityLabel, setTarget, setPicking]);
+  }, [activity, assignedKey, activityLabel, stylesKey, setTarget, setPicking]);
 
-  // 인원 추가 줄은 항상 열려 있고, 아래 목록은 곧바로 선택 모드가 된다.
-  useEffect(() => { setPicking(true); }, [setPicking, activity]);
-  return null;
+  // 선택 모드는 이 버튼을 눌렀을 때만 켜진다. 선정을 마친 뒤에는 선택 컬럼이 보이지 않는다.
+  return <button type="button" aria-pressed={picking} onClick={() => setPicking(!picking)}
+    className={`inline-flex min-h-9 items-center justify-center rounded-md border px-3 text-sm font-bold ${picking ? "border-blue-800 bg-blue-800 text-white" : "border-slate-300 bg-white text-slate-800 hover:bg-slate-50"}`}>
+    {picking ? "인원 추가 닫기" : "인원 추가"}
+  </button>;
 }
 
 /** "인원 추가"를 누르면 바 아래에 열린다. 전체 대상을 한 번에 추가하거나 아래 운영 중 목록에서 체크한 인원을 추가한다. */

@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
 
-type Target = { activity: number; assigned: string[]; label?: string };
+type Target = { activity: number; assigned: string[]; label?: string; styles?: string[] };
 
 type Pick = {
   /** 열려 있는 활동 회차. 없으면 인원 추가를 할 수 없다. */
@@ -35,7 +35,7 @@ export function MateRoundPickProvider({ children }: { children: ReactNode }) {
   const [selected, setSelected] = useState<string[]>([]);
   const [clearSignal, setClearSignal] = useState(0);
   const value = useMemo<Pick>(() => ({
-    target, setTarget, picking: target !== null, setPicking, selected, setSelected, clearSignal,
+    target, setTarget, picking: target !== null && picking, setPicking, selected, setSelected, clearSignal,
     clear: () => setClearSignal((signal) => signal + 1),
   }), [target, picking, selected, clearSignal]);
   return <PickContext.Provider value={value}>{children}</PickContext.Provider>;

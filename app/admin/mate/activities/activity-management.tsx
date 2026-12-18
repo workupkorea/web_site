@@ -6,6 +6,7 @@ import MateFeedStyleIcon from "@/components/MateFeedStyleIcon";
 import MateResponseEditor, { MateEditOnly, MateInlineEditSwitch, MateResultEditor, MateTableEditProvider, MateResponseRow, MateResponseNameCell } from "@/components/MateResponseEditor";
 import MateResultComment from "@/components/MateResultComment";
 import MateStarRating from "@/components/MateStarRating";
+import { MateItemPager } from "@/components/MateItemPager";
 import { MateRoundAddButton, MateRoundAddPanel, MateRoundRemove } from "@/components/MateRoundMembers";
 import MateActionForm from "@/components/MateActionForm";
 import MateActivityImageField from "@/components/MateActivityImageField";
@@ -162,7 +163,7 @@ export default async function ActivityManagement({ search, direct = false, embed
             </span>}
             <div className="ml-auto flex flex-wrap items-center gap-2">
               {!selected.closed_at && !roster?.error && !assignments?.error && <MateRoundAddButton key={selected.activity_no}
-                activity={selected.activity_no} activityLabel={mateActivityLabel(selected)} assigned={[...ownActivities.keys()]} />}
+                activity={selected.activity_no} activityLabel={mateActivityLabel(selected)} styles={selected.target_feed_styles ?? []} assigned={[...ownActivities.keys()]} />}
               <MateSettingsSlot />
               {!!progress?.joined && <a
                 href={`/api/admin/mate/invoice?round=${round}&activity=${selected.activity_no}`}
@@ -183,7 +184,7 @@ export default async function ActivityManagement({ search, direct = false, embed
                 className={`inline-flex items-center gap-1.5 rounded px-2 py-0.5 text-xs ${selected.published && !selected.closed_at
                   ? "bg-emerald-600 font-black text-white shadow-[0_0_0_3px_#a7f3d0]" : "bg-slate-100 text-slate-700"}`}>
                 {selected.published && !selected.closed_at && <span className="size-1.5 animate-pulse rounded-full bg-white" aria-hidden="true" />}
-                {mateActivityStatus(selected)}
+                {selected.target_feed_styles?.length ? `${selected.target_feed_styles.map((style) => MATE_STYLES[style]).filter(Boolean).join(" / ")} · ` : ""}{mateActivityStatus(selected)}
                 {selected.published && !selected.closed_at && selected.response_deadline && ` · ${mateDeadlineLabel(selected.response_deadline)} 마감`}
               </span>
               {progress && <span className="text-xs text-slate-700 tabular-nums">
@@ -239,8 +240,7 @@ export default async function ActivityManagement({ search, direct = false, embed
                     const own = ownActivities.get(app.id)!;
                     const products = mateResponseProducts(own.product_name, answer);
                     const changed = forcedItems.get(app.id);
-                    const view = <>{products.length ? <ul className="space-y-0.5">
-                        {products.map((product, index) => <li key={index} className="break-keep">
+                    const view = <>{products.length ? <MateItemPager items={products.map((product, index) => <p key={index} className="break-keep">
                           {product.name} <span className="whitespace-nowrap font-semibold text-slate-600">· {(() => {
                             // 수정 전 값과 비교해 바뀐 사이즈·컬러만 빨갛게 한다.
                             const was = changed?.before.find((item) => item.startsWith(product.name + " "))?.slice(product.name.length + 1);
@@ -249,10 +249,9 @@ export default async function ActivityManagement({ search, direct = false, embed
                             const colorRed = Boolean(changed) && Boolean(product.color) && (was === undefined || wasColor.join(" ") !== product.color);
                             return <><span className={sizeRed ? "text-red-600" : undefined}>{product.size || "미입력"}</span>{product.color && <> <span className={colorRed ? "text-red-600" : undefined}>{product.color}</span></>}</>;
                           })()}</span>
-                        </li>)}
-                      </ul> : answer?.choice === "no"
+                        </p>)} /> : answer?.choice === "no"
                         ? <span className={`break-keep ${changed?.declined ? "text-red-600" : "text-slate-700"}`}><strong>불참</strong>{answer.decline_reason ? ` · ${answer.decline_reason}` : " · 사유 없음"}</span>
-                        : <ul className="space-y-0.5 text-slate-500">{mateActivityProducts(own).map((product) => <li key={product.id} className="break-keep">{product.name}</li>)}</ul>}
+                        : <div className="text-slate-500"><MateItemPager items={mateActivityProducts(own).map((product) => <p key={product.id} className="break-keep">{product.name}</p>)} /></div>}
                       </>;
                     return <MateTableEditProvider key={app.id}><MateResponseRow>
                       <MateResponseNameCell hasLinkRow={!selected.closed_at && answer?.choice === "yes"}>
