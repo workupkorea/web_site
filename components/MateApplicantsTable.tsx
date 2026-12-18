@@ -67,7 +67,10 @@ export default function MateApplicantsTable({ rows: allRows, round, title, quota
   const assigned = new Set(pick.target?.assigned);
   // 인원을 추가하는 중에는 이미 이 회차에 들어 있는 메이트를 목록에서 뺀다.
   const rows = picking ? allRows.filter((row) => !assigned.has(row.id)) : allRows;
-  const [folded, setFolded] = useState(false);
+  // 열린 회차에 인원이 이미 선정돼 있으면 목록을 접어 둔다. 직접 펼치거나 접은 값은 회차·선택 모드가 바뀌기 전까지만 유지한다.
+  const foldKey = `${pick.target?.activity ?? ""}:${picking}`;
+  const [fold, setFold] = useState<{ key: string; folded: boolean } | null>(null);
+  const folded = fold?.key === foldKey ? fold.folded : !picking && selectedView && assigned.size > 0;
   // 선택 컬럼 머리글은 "N회차"와 대상 스타일 아이콘만 둬서 표가 가로로 길어지지 않게 한다. 전체 이름은 title로 보여준다.
   const pickHead = `${pick.target?.label?.split(" · ")[0] ?? `${pick.target?.activity}회차`}`;
   const columns = selectedView ? [...applicantColumns, progressColumn, ...(picking ? [pickHead] : []), "개인 링크"] : applicantColumns;
@@ -132,7 +135,7 @@ export default function MateApplicantsTable({ rows: allRows, round, title, quota
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <div className="flex items-center gap-2">
           <h2 className="text-lg font-bold">{title}</h2>
-            <button type="button" aria-expanded={!folded} onClick={() => setFolded(!folded)}
+            <button type="button" aria-expanded={!folded} onClick={() => setFold({ key: foldKey, folded: !folded })}
             className="inline-flex min-h-11 items-center rounded-md border border-slate-300 bg-white px-3 text-sm font-bold text-slate-800 hover:bg-slate-50 md:min-h-9">
             {folded ? "목록 펼치기" : "목록 접기"}
           </button>
