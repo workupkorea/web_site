@@ -8,7 +8,7 @@ import { listMateApplications } from "@/lib/mate-server";
 import { listMateActivities } from "@/lib/mate-activity-server";
 import { mateInstagramResultUrl, mateSizeLabels, validMateProductUrl, type MateAdminActivityProduct, type MateInventoryProduct } from "@/lib/mate-activities";
 import { createAdminClient } from "@/lib/supabase-server";
-import { addMateActivityImage, removeMateActivityImage, setMateActivityClosed, storeMateActivity, setMateAssignments, onlyLinkIssued, extendMateAssignments, adminSetMateResponse, adminSetMateResult } from "@/lib/mate-activity-server";
+import { addMateActivityImage, removeMateActivityImage, setMateActivityClosed, storeMateActivity, setMateAssignments, onlyLinkIssued, extendMateAssignments, adminSetMateResponse, adminAddMateProduct, adminSetMateResult } from "@/lib/mate-activity-server";
 import { saveMateComment, saveMateRating } from "@/lib/mate-rating-server";
 import { MATE_COMMENT_MAX, validMateRating } from "@/lib/mate-ratings";
 import { deleteMateActivity } from "@/lib/mate-activity-server";
@@ -291,4 +291,23 @@ export async function updateMateResponseByAdmin(round: number, activity: number,
   revalidatePath("/admin/mate/activities");
   revalidatePath(`/mate/${round}`);
   return { success: "응답을 수정했습니다." };
+}
+
+/** 이미 접수한 메이트에게 제품 1개를 더 붙이고 옵션을 관리자가 넣는다(송장에 추가 품목으로 나간다). */
+export async function addMateProductByAdmin(round: number, activity: number, id: string,
+  input: { product_id: string; size: string; color: string | null }): Promise<MateActionState> {
+  if (!(await isAdmin())) return { error: "관리자 로그인이 필요합니다." };
+  if (!Number.isInteger(round) || !Number.isInteger(activity) || !/^[0-9a-f-]{36}$/.test(id) || !/^[0-9a-f-]{36}$/.test(String(input.product_id))) {
+    return { error: "입력 내용을 확인해 주세요." };
+  }
+  const size = String(input.size ?? "").trim().slice(0, 60);
+  const color = input.color ? String(input.color).trim().slice(0, 60) : null;
+  if (!size) return { error: "사이즈를 입력해 주세요." };
+  const result = await adminAddMateProduct(round, activity, id, { product_id: input.product_id, size, color });
+  if (result === "closed") return { error: "종료된 회차는 고칠 수 없습니다." };
+  if (result !== "saved") return { error: "제품을 추가하지 못했습니다. 제품과 옵션을 확인해 주세요." };
+  revalidatePath("/admin/mate");
+  revalidatePath("/admin/mate/activities");
+  revalidatePath(`/mate/${round}`);
+  return { success: "제품을 추가했습니다." };
 }

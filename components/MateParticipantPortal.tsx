@@ -108,6 +108,19 @@ function ActivityCard({ round, activity, profile, save }: { round: number; activ
     })
     : [{ name: activity.product_name, size: response.size ?? "", color: response.color ?? "" },
       ...(response.additional_selections ?? []).map((item) => ({ name: item.product_name, size: item.size ?? "", color: item.color ?? "" }))];
+  // 제출 후에도 콘텐츠를 만들 때 볼 수 있도록 제품 안내(공통 이미지·설명·링크)를 제출 전과 같이 보여 준다.
+  const guide = (mateActivityImagesOf(activity, null).length > 0 || activity.product_info || activity.product_url) &&
+    <div className="space-y-3 border border-[#e4e0d6] bg-[#faf8f3] p-4">
+      <p className="text-[11px] font-black tracking-[0.18em] text-[#8a7f6e]">제품 안내</p>
+      {mateActivityImagesOf(activity, null).map((version) => <MateActivityImage key={version}
+        url={mateActivityImageHref(round, activity.activity_no, version)} alt={activity.product_name} />)}
+      {activity.product_info && <MateInfoText text={activity.product_info} className="text-sm leading-relaxed text-[#5e554a]" />}
+      {activity.product_url && <a href={activity.product_url} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center text-sm font-bold underline underline-offset-4">제품 정보 열기</a>}
+    </div>;
+  // 제출한 제품별 소구점 이미지(내가 받는 제품만).
+  const submittedGuides = !response || response.choice !== "yes" ? [] : pick
+    ? pick.picked.map((id) => ({ id, name: pick.products.find((product) => product.id === id)?.name ?? "" }))
+    : [{ id: MATE_MAIN_PRODUCT, name: activity.product_name }, ...(response.additional_selections ?? []).map((item) => ({ id: item.product_id, name: item.product_name }))];
   const heading = <>
     <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
       <span className="bg-[#ed6d0f] px-2.5 py-1 text-xs leading-snug font-extrabold text-white tabular-nums">{mateActivityLabel(activity)}</span>
@@ -143,6 +156,10 @@ function ActivityCard({ round, activity, profile, save }: { round: number; activ
           <dd className="mt-2 break-words">{profile.name} · {formatMatePhone(profile.phone)}</dd>
           <dd className="break-words">{profile.address}</dd>
         </dl>}
+        {activity.response.choice === "yes" && <>
+          {submittedGuides.map((item) => <div key={item.id}>{productImages(item.id, item.name, submittedGuides.length > 1)}</div>)}
+          {guide}
+        </>}
         <p className="text-xs text-[#645b51]">제출한 응답은 직접 수정할 수 없습니다. 수정이 필요하면 담당자에게 문의해 주세요.</p>
       </div> : <form onSubmit={submit} className="space-y-4 [&:not(:first-child)]:mt-4">
         <div className="space-y-4 border border-[#221f1b] bg-white p-4 shadow-[5px_5px_0_#ed6d0f]">
@@ -203,14 +220,7 @@ function ActivityCard({ round, activity, profile, save }: { round: number; activ
             <button className={button + " min-h-14 w-full bg-[#ed6d0f] text-base hover:bg-[#221f1b]"} disabled={pending || expired}>{expired ? "응답 마감" : "응답 제출"}</button>
           </div>
         </div>
-        {(mateActivityImagesOf(activity, null).length > 0 || activity.product_info || activity.product_url) &&
-        <div className="space-y-3 border border-[#e4e0d6] bg-[#faf8f3] p-4">
-          <p className="text-[11px] font-black tracking-[0.18em] text-[#8a7f6e]">제품 안내</p>
-          {mateActivityImagesOf(activity, null).map((version) => <MateActivityImage key={version}
-            url={mateActivityImageHref(round, activity.activity_no, version)} alt={activity.product_name} />)}
-          {activity.product_info && <MateInfoText text={activity.product_info} className="text-sm leading-relaxed text-[#5e554a]" />}
-          {activity.product_url && <a href={activity.product_url} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center text-sm font-bold underline underline-offset-4">제품 정보 열기</a>}
-        </div>}
+        {guide}
       </form>}
       {activity.response?.choice === "yes" && <MateActivityResult activity={activity} save={save} />}
     </div>

@@ -267,6 +267,8 @@ export default async function ActivityManagement({ search, direct = false, embed
                       <td className="whitespace-nowrap px-4 py-1">{MATE_GENDERS[app.gender]}</td>
                       <td className="px-4 py-1">{!selected.closed_at && answer ? <MateInlineEditSwitch view={view} edit={<><MateResponseEditor key={app.id + (answer?.updated_at ?? "")} round={round} activity={selected.activity_no} applicationId={app.id}
                             pickCount={matePickCount(selected)}
+                            addable={(selected.additional_products ?? []).filter((product) => !(assignmentIds.get(app.id) ?? []).includes(product.id))
+                              .map(({ id, name, size_options, color_options }) => ({ id, name, size_options, color_options }))}
                             products={(matePickCount(selected) ? mateActivityProducts(selected) : mateActivityProducts(own)).map(({ id, name, size_options, color_options }) => ({ id, name, size_options, color_options }))}
                             initial={(() => {
                               const ids = assignmentIds.get(app.id) ?? [];

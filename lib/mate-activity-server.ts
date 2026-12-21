@@ -743,6 +743,62 @@ export async function adminSetMateResponse(round: number, activity: number, id: 
   }
 }
 
+/**
+ * 이미 참여로 접수한 메이트에게 관리자가 제품 1개를 더 붙이고 옵션을 강제로 넣는다(커플템 등 세트).
+ * 기존 응답(기본 제품·다른 추가 제품 옵션)은 그대로 두고, 송장에는 추가 품목으로 함께 나간다.
+ */
+export async function adminAddMateProduct(round: number, activity: number, id: string,
+  input: { product_id: string; size: string; color: string | null }): Promise<"saved" | "invalid" | "closed" | "missing"> {
+  const item = (await listMateActivities(round)).data?.find((entry) => entry.activity_no === activity);
+  if (!item) return "missing";
+  if (item.closed_at) return "closed";
+  if (matePickCount(item)) return "invalid";
+  const link = await mateLinkVersion(round, id);
+  if (link === null) return "missing";
+  const before = (await listMateActivityResponses(round, activity, [id])).data?.[0];
+  if (before?.choice !== "yes") return "missing";
+  const assigned = (await listMateAssignments(round, activity, id)).data[0]?.product_ids;
+  if (!assigned) return "missing";
+  const product = (item.additional_products ?? []).find((entry) => entry.id === input.product_id);
+  if (!product || assigned.includes(product.id) || !input.size) return "invalid";
+
+  const setAssigned = async (ids: string[]) => {
+    if (localMatePreview) {
+      const preview = readMatePreview();
+      const mine = preview.assignments?.find((entry) => entry.round === round && entry.activity_no === activity && entry.application_id === id);
+      if (mine) mine.product_ids = ids;
+      writeMatePreview(preview);
+      return true;
+    }
+    const { data, error } = await createAdminClient().from(ASSIGNMENTS).update({ product_ids: ids })
+      .eq("round", round).eq("activity_no", activity).eq("application_id", id).select("activity_no").maybeSingle();
+    return !error && Boolean(data);
+  };
+  if (!(await setAssigned([...assigned, product.id]))) return "invalid";
+
+  const participant = { round, id, link_version: link.version } as Participant;
+  const kept = (before.additional_selections ?? []).map(({ product_id, size, color }) => ({ product_id, size, color: color ?? null }));
+  try {
+    const saved = await saveMateResponse(participant, activity, "yes", before.size, before.color ?? null,
+      [...kept, { product_id: product.id, size: input.size, color: input.color }], null, null, true);
+    if (!saved) { await setAssigned(assigned); return "invalid"; }
+  } catch (error) {
+    await setAssigned(assigned);
+    if (error instanceof MateActivityClosedError) return "closed";
+    throw error;
+  }
+  const after = (await listMateActivityResponses(round, activity, [id])).data?.[0];
+  const summary = `메이트 ${round}기 ${activity}회차 '${link.name}' 제품 추가: ${describeMateResponse(item.product_name, before)} → ${describeMateResponse(item.product_name, after)}`;
+  if (localMatePreview) {
+    const preview = readMatePreview();
+    preview.responseEdits = [...(preview.responseEdits ?? []), { round, activity_no: activity, actor_name: "관리자", summary, created_at: new Date().toISOString(), target_id: id }];
+    writeMatePreview(preview);
+  } else {
+    await logAudit({ action: "update", resource: "mate_response", resourceLabel: "메이트 응답", target: link.name, targetId: id, summary });
+  }
+  return "saved";
+}
+
 export async function submitMateActivityResult(participant: Participant, activity: number, instagramUrl: string) {
   if ((await listMateActivityResponses(participant.round, activity, [participant.id])).data?.[0]?.result_instagram_url) throw new MateAlreadySubmittedError();
   if (localMatePreview) {

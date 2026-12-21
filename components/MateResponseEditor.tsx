@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useState, useTransition, useRef, type ReactNode, type MouseEvent } from "react";
 import { useRouter } from "next/navigation";
-import { updateMateResponseByAdmin, updateMateResultByAdmin } from "@/app/admin/mate/activities/actions";
+import { addMateProductByAdmin, updateMateResponseByAdmin, updateMateResultByAdmin } from "@/app/admin/mate/activities/actions";
 import { MATE_RANDOM_COLOR, formatMateSize, mateRandomColor } from "@/lib/mate-activities";
 
 type Product = { id: string; name: string; size_options: string[]; color_options: string[] };
@@ -99,13 +99,15 @@ export function MateResultEditor({ round, activity, applicationId, initial }: { 
 }
 
 /** 메이트가 잘못 낸 응답을 관리자가 대신 고친다. pickCount가 있으면 제품 중에서 그 개수만큼 고르는 회차다. */
-export default function MateResponseEditor({ round, activity, applicationId, products, pickCount, initial }: {
+export default function MateResponseEditor({ round, activity, applicationId, products, pickCount, initial, addable = [] }: {
   round: number;
   activity: number;
   applicationId: string;
   /** 고를 수 있는(또는 지정받은) 제품 */
   products: Product[];
   pickCount: number;
+  /** 이 메이트에게 아직 붙지 않은 추가 제품(관리자가 1개 더 붙일 수 있는 후보) */
+  addable?: Product[];
   initial: { choice: "yes" | "no" | ""; reason: string; chosen: string[]; selections: Record<string, Selection> };
 }) {
   const router = useRouter();
@@ -183,6 +185,57 @@ export default function MateResponseEditor({ round, activity, applicationId, pro
         </div>
       </div>)}
       {message && <p role="alert" className={`text-xs ${message === "저장했습니다." ? "text-emerald-700" : "text-red-700"}`}>{message}</p>}
+      {initial.choice === "yes" && pickCount === 0 && addable.length > 0 && <AddProduct round={round} activity={activity} applicationId={applicationId} addable={addable} />}
     </div>
   );
+}
+
+/** 이미 접수한 메이트에게 제품 1개를 더 붙이고 옵션을 관리자가 넣는다(커플템 등 세트). */
+function AddProduct({ round, activity, applicationId, addable }: { round: number; activity: number; applicationId: string; addable: Product[] }) {
+  const router = useRouter();
+  const { setEditing } = useContext(TableEdit);
+  const [productId, setProductId] = useState("");
+  const [size, setSize] = useState("");
+  const [color, setColor] = useState("");
+  const [message, setMessage] = useState("");
+  const [pending, startTransition] = useTransition();
+  const product = addable.find((item) => item.id === productId);
+  const randomColor = product ? mateRandomColor(product.color_options) : false;
+
+  function save() {
+    if (!product) { setMessage("추가할 제품을 선택해 주세요."); return; }
+    if (!size) { setMessage("사이즈를 입력해 주세요."); return; }
+    if (product.color_options.length > 0 && !randomColor && !color) { setMessage("컬러를 선택해 주세요."); return; }
+    startTransition(async () => {
+      const result = await addMateProductByAdmin(round, activity, applicationId, {
+        product_id: product.id, size,
+        color: randomColor ? MATE_RANDOM_COLOR : product.color_options.length ? color : null,
+      });
+      setMessage(result.error ?? (result.success ? "추가했습니다." : ""));
+      if (result.success) { setEditing(false); router.refresh(); }
+    });
+  }
+
+  return <div className="space-y-1 border-t border-slate-200 pt-2">
+    <p className="text-xs font-bold">제품 1개 추가 (관리자 지정)</p>
+    <select aria-label="추가할 제품" className={field} value={productId} onChange={(event) => { setProductId(event.target.value); setSize(""); setColor(""); }}>
+      <option value="">추가할 제품</option>
+      {addable.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+    </select>
+    {product && <div className="grid grid-cols-2 gap-1">
+      {product.size_options.length
+        ? <select aria-label={product.name + " 사이즈"} className={field} value={size} onChange={(event) => setSize(event.target.value)}>
+          <option value="">사이즈</option>
+          {product.size_options.map((option) => <option key={option} value={option}>{formatMateSize(option)}</option>)}
+        </select>
+        : <input aria-label={product.name + " 사이즈"} className={field} placeholder="사이즈" maxLength={60} value={size} onChange={(event) => setSize(event.target.value)} />}
+      {randomColor && <p className="self-center text-xs text-slate-600">컬러 랜덤 발송</p>}
+      {product.color_options.length > 0 && !randomColor && <select aria-label={product.name + " 컬러"} className={field} value={color} onChange={(event) => setColor(event.target.value)}>
+        <option value="">컬러</option>
+        {product.color_options.map((option) => <option key={option}>{option}</option>)}
+      </select>}
+    </div>}
+    <button type="button" className={button + " !min-h-8 !px-2 text-xs"} disabled={pending} onClick={save}>{pending ? "추가 중…" : "제품 추가"}</button>
+    {message && <p role="alert" className={`text-xs ${message === "추가했습니다." ? "text-emerald-700" : "text-red-700"}`}>{message}</p>}
+  </div>;
 }
