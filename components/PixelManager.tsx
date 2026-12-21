@@ -106,7 +106,7 @@ export default async function PixelManager() {
             var s=document.createElement('script');
             s.async=true;
             s.charset='UTF-8';
-            s.src='//t1.daumcdn.net/kas/static/kp.js';
+            s.src='//t1.kakaocdn.net/kas/static/kp.js';
             s.onload=function(){
               if(window.kakaoPixel) window.kakaoPixel(${JSON.stringify(kakaoId)}).pageView();
             };

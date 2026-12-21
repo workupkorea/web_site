@@ -87,7 +87,7 @@ const PLATFORMS: Record<string, PlatformConfig> = {
     idPlaceholder: "XXXXXXXXXXXXXXXXXX",
     guide:       "1. moment.kakao.com → 픽셀 & SDK → 픽셀 생성 → 트래킹 ID 복사",
     guideUrl:    "https://moment.kakao.com",
-    codePreview: (id) => `<script type='text/javascript' charset='UTF-8' src='//t1.daumcdn.net/kas/static/kp.js'></script>\n<script>kakaoPixel('${id}').pageView();</script>`,
+    codePreview: (id) => `<script type='text/javascript' charset='UTF-8' src='//t1.kakaocdn.net/kas/static/kp.js'></script>\n<script>kakaoPixel('${id}').pageView();</script>`,
   },
 };
 
