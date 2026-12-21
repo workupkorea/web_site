@@ -212,11 +212,13 @@ export default function MateActivityProductsField({ current, nextNumber, round, 
                   if (!box) return;
                   const { selectionStart: start, selectionEnd: end, value } = box;
                   box.setRangeText(before + (value.slice(start, end) || label) + after, start, end, "end");
+                  setInfoTouched(true);
                   box.focus();
                 }}>{label}</button>)}
               <span className="text-xs font-normal text-slate-500">**굵게**, ## 제목, - 목록</span>
             </div>
-            <textarea id={infoId} ref={infoRef} className={input + " leading-relaxed"} name="product_info" maxLength={2000} rows={8} defaultValue={current?.product_info} />
+            <textarea id={infoId} ref={infoRef} className={input + " leading-relaxed"} name="product_info" maxLength={2000} rows={8} defaultValue={current?.product_info}
+              onChange={() => setInfoTouched(true)} />
             </div>
           </details>}
           {showCommonImages && <MateActivityImageField round={round} activity={current?.activity_no ?? null} total={totalImages}
