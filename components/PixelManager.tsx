@@ -82,25 +82,37 @@ export default async function PixelManager() {
       )}
 
       {/* ── Naver 전환추적 ── */}
+      {/* 라이브러리 로드 완료(onload) 후에 호출해야 첫 방문에서도 전송 누락이 없다 */}
       {naverId && (
-        <>
-          <Script src="//wcs.naver.net/wcslog.js" strategy="afterInteractive" />
-          <Script id="naver-wcs" strategy="afterInteractive">{`
-            if(!wcs_add) var wcs_add={};
-            wcs_add["wa"]="${naverId}";
-            if(window.wcs) wcs_do();
-          `}</Script>
-        </>
+        <Script id="naver-wcs" strategy="afterInteractive">{`
+          (function(){
+            var s=document.createElement('script');
+            s.async=true;
+            s.src='//wcs.naver.net/wcslog.js';
+            s.onload=function(){
+              window.wcs_add=window.wcs_add||{};
+              window.wcs_add['wa']=${JSON.stringify(naverId)};
+              if(window.wcs&&window.wcs_do) window.wcs_do();
+            };
+            document.head.appendChild(s);
+          })();
+        `}</Script>
       )}
 
       {/* ── Kakao Pixel ── */}
       {kakaoId && (
-        <>
-          <Script src="//t1.daumcdn.net/kas/static/kp.js" strategy="afterInteractive" />
-          <Script id="kakao-pixel" strategy="afterInteractive">{`
-            kakaoPixel('${kakaoId}').pageView();
-          `}</Script>
-        </>
+        <Script id="kakao-pixel" strategy="afterInteractive">{`
+          (function(){
+            var s=document.createElement('script');
+            s.async=true;
+            s.charset='UTF-8';
+            s.src='//t1.daumcdn.net/kas/static/kp.js';
+            s.onload=function(){
+              if(window.kakaoPixel) window.kakaoPixel(${JSON.stringify(kakaoId)}).pageView();
+            };
+            document.head.appendChild(s);
+          })();
+        `}</Script>
       )}
     </>
   );
