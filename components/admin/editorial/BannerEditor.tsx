@@ -742,6 +742,8 @@ export function SlotItemEditor({ item, onChange }: {
     const base = item.card_detail ?? emptyCardDetail();
     const colorNames = (a.color ?? "").split(/[,/·]/).map((t) => t.trim()).filter(Boolean);
     const sizeText = formatSizeRun(a.size);
+    // 입고 스케쥴은 사진이 여러 장이면 주소를 쉼표로 이어 저장한다 — 한 장씩 나눠 담는다.
+    const photos = (a.image ?? "").split(",").map((t) => t.trim()).filter(Boolean);
     onChange({
       name: a.productName,
       card_detail: {
@@ -749,7 +751,7 @@ export function SlotItemEditor({ item, onChange }: {
         brand: a.brand?.trim() || base.brand,
         colors: colorNames.map((n) => base.colors.find((c) => c.name === n) ?? { id: uid(), name: n, hex: "#303236", imageIndexes: [] }),
         sizes: sizeText ? [{ id: uid(), label: sizeText }] : base.sizes,
-        images: base.images.length || !a.image ? base.images : [a.image],
+        images: base.images.length ? base.images : photos,
       },
     });
     setPickOpen(false);
