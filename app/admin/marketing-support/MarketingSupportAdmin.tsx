@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { downloadXlsx } from "@/lib/ih/exportXlsx";
 import {
-  SUPPORT_FILE_KINDS, SUPPORT_STATUSES, fmtSize, fmtWon, isWithinPeriod,
+  SUPPORT_CHANGED_EVENT, SUPPORT_FILE_KINDS, SUPPORT_STATUSES, fmtSize, fmtWon, isWithinPeriod,
   type SupportApplication, type SupportCampaign, type SupportStatus,
 } from "@/lib/branch-support";
 import { kstDate } from "@/lib/kst";
@@ -84,6 +84,7 @@ export default function MarketingSupportAdmin() {
     const d = await res.json().catch(() => ({}));
     if (!res.ok) { flash(d.error ?? "저장 실패", true); return; }
     setApps((list) => list.map((x) => (x.id === a.id ? d.application : x)));
+    window.dispatchEvent(new Event(SUPPORT_CHANGED_EVENT)); // 사이드바 빨간 점 갱신
     flash("저장했습니다.");
   };
 

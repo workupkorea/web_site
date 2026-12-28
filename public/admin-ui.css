@@ -94,3 +94,25 @@
     display: none;
   }
 }
+
+/* 화면 맞춤 페이지(data-fit-screen): PC에서는 관리자 화면을 창에 고정해 바깥 스크롤 없이 내부에서만 스크롤한다 */
+@media (min-width: 768px) {
+  .admin-ui:has([data-fit-screen]) {
+    position: fixed;
+    inset: 0;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .admin-ui main:has([data-fit-screen]) > div {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    padding-bottom: 0.75rem;
+  }
+
+  .admin-ui [data-fit-screen] {
+    flex: 1;
+    min-height: 0;
+  }
+}

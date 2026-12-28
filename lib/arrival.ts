@@ -1,5 +1,5 @@
 import { createAdminClient } from "./supabase-server";
-import { seasonOf } from "./arrival-season";
+import { FIRST_SEASON } from "./arrival-season";
 import { kstDate } from "@/lib/kst";
 
 export type ArrivalStatus = "입고완료" | "입고예정" | "입고지연" | "일정미정" | "대기" | "일정미표기";
@@ -124,13 +124,21 @@ function rowToOverride(row: any): ArrivalOverride {
 export async function getArrivalProducts(): Promise<ArrivalProduct[]> {
   const supabase = createAdminClient();
 
-  const [{ data: products }, { data: overrideRows }] = await Promise.all([
+  const [{ data: products }, { data: overrideRows }, { dataSeason }] = await Promise.all([
     supabase.from("arrival_products").select("*").order("arrival_date").order("brand").order("product_name"),
     supabase.from("arrival_overrides").select("*"),
+    getSeasonConfigOrDefault(),
   ]);
 
   if (!products) return [];
 
+  // 시즌을 직접 지정하지 않은 상품은 현재 시즌
+  return mergeOverrides(products, overrideRows ?? []).map(p => ({ ...p, season: p.season || dataSeason }));
+}
+
+// DB 원본 행(상품 + 직접 수정 내용)을 화면용 상품 목록으로 합친다. 현재 목록과 시즌 보관본이 함께 쓴다.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function mergeOverrides(products: any[], overrideRows: any[]): ArrivalProduct[] {
   const overrideMap = new Map<string, ArrivalOverride>();
   for (const row of overrideRows ?? []) {
     overrideMap.set(row.override_key, rowToOverride(row));
@@ -168,6 +176,76 @@ export async function getArrivalProducts(): Promise<ArrivalProduct[]> {
     if (!baseOv?.image && dateOv?.image) result.image = dateOv.image;
     return result;
   });
+}
+
+// ─── 시즌 보관본 (시트 연결을 끊은 지난 시즌) ─────────────────────────────────
+// arrival_season_snapshots: 시즌당 한 행에 상품·직접 수정 내용 원본을 통째로 보관한다.
+// 생성·복사 SQL: supabase/migrations/arrival_season_snapshots.sql
+
+export interface SeasonConfig {
+  /** 지금 arrival_products에 들어 있는 시즌 */
+  dataSeason: string;
+  /** 동기화할 구글 시트. null = 연결 없음 */
+  sheet: { season: string; id: string; gid: string } | null;
+  /** 새 시즌으로 교체하는 중. true면 직전 시즌 보관본을 다시 덮어쓰지 않는다 */
+  switching: boolean;
+}
+
+/** 조회에 실패하면 예외. 동기화처럼 데이터를 바꾸는 곳은 반드시 이 함수를 쓴다 */
+export async function getSeasonConfig(): Promise<SeasonConfig> {
+  const { data, error } = await createAdminClient()
+    .from("arrival_season_config").select("data_season, sheet, switching").eq("id", 1).single();
+  if (error) throw new Error(`[arrival_season_config] ${error.message} — supabase/migrations/arrival_season_snapshots.sql 을 실행해주세요.`);
+  return { dataSeason: data.data_season, sheet: data.sheet, switching: data.switching };
+}
+
+export async function getSeasonConfigOrDefault(): Promise<SeasonConfig> {
+  return getSeasonConfig().catch(() => ({ dataSeason: FIRST_SEASON, sheet: null, switching: false }));
+}
+
+export async function saveSeasonConfig(config: SeasonConfig): Promise<void> {
+  const { error } = await createAdminClient().from("arrival_season_config")
+    .upsert({ id: 1, data_season: config.dataSeason, sheet: config.sheet, switching: config.switching }, { onConflict: "id" });
+  if (error) throw new Error(`[arrival_season_config] ${error.message}`);
+}
+
+/** 현재 목록(상품 + 직접 수정 내용)을 시즌 보관본으로 저장. 1000행 제한 없이 전부 읽는다 */
+export async function saveSeasonSnapshot(season: string): Promise<void> {
+  const supabase = createAdminClient();
+  const readAll = async (table: string, orderBy: string) => {
+    const rows: unknown[] = [];
+    for (let from = 0; ; from += 1000) {
+      const { data, error } = await supabase.from(table).select("*").order(orderBy).range(from, from + 999);
+      if (error) throw new Error(`[${table} 보관용 조회] ${error.message}`);
+      rows.push(...data);
+      if (data.length < 1000) return rows;
+    }
+  };
+  const [products, overrides] = await Promise.all([readAll("arrival_products", "id"), readAll("arrival_overrides", "override_key")]);
+  if (!products.length) return;
+  const { error } = await supabase.from("arrival_season_snapshots")
+    .upsert({ season, products, overrides, saved_at: new Date().toISOString() }, { onConflict: "season" });
+  if (error) throw new Error(`[arrival_season_snapshots] ${error.message}`);
+}
+
+export async function listSnapshotSeasons(): Promise<{ season: string; savedAt: string }[]> {
+  const { data, error } = await createAdminClient()
+    .from("arrival_season_snapshots").select("season, saved_at").order("saved_at", { ascending: false });
+  if (error) throw new Error(error.message);
+  return (data ?? []).map(r => ({ season: r.season, savedAt: r.saved_at }));
+}
+
+export async function getSeasonSnapshot(season: string): Promise<ArrivalProduct[] | null> {
+  const { data, error } = await createAdminClient()
+    .from("arrival_season_snapshots").select("products, overrides").eq("season", season).maybeSingle();
+  if (error) throw new Error(error.message);
+  return data ? mergeOverrides(data.products ?? [], data.overrides ?? []) : null;
+}
+
+/** 보관본의 상품코드 목록. 보관본이 없거나 비어 있으면 null */
+export async function getSeasonSnapshotCodes(season: string): Promise<Set<string> | null> {
+  const products = await getSeasonSnapshot(season);
+  return products?.length ? new Set(products.map(p => p.productCode)) : null;
 }
 
 export async function saveArrivalOverride(
@@ -556,7 +634,7 @@ export async function replaceAllProducts(products: ArrivalProduct[]): Promise<vo
 
 // 시즌별 판매 비교용 영구 아카이브. arrival_products와 달리 시트에서 빠진 상품도 지우지 않는다.
 // 부가 기능이므로 실패해도 동기화 본 흐름을 막지 않도록 예외를 삼키고 결과만 반환한다.
-export async function archiveSalesSnapshot(products: ArrivalProduct[]): Promise<{ ok: boolean; error?: string }> {
+export async function archiveSalesSnapshot(products: ArrivalProduct[], season: string): Promise<{ ok: boolean; error?: string }> {
   try {
     const supabase = createAdminClient();
     const now = new Date().toISOString();
@@ -565,7 +643,7 @@ export async function archiveSalesSnapshot(products: ArrivalProduct[]): Promise<
       .map(p => ({
         product_code:   p.productCode,
         arrival_date:   p.arrivalDate,
-        season:         seasonOf(p.arrivalDate),
+        season,
         product_name:   p.productName,
         brand:          p.brand,
         category:       p.category,
@@ -643,7 +721,8 @@ export async function archiveWeeklySales(products: ArrivalProduct[]): Promise<{ 
 }
 
 // 오버라이드 중 삭제된 상품 코드 정리
-export async function cleanupOrphanOverrides(validCodes: Set<string>): Promise<void> {
+// archivedCodes: 직전 시즌 보관본에 있는 코드. 정리돼도 안전하므로 아래 50% 안전장치 계산에서 뺀다.
+export async function cleanupOrphanOverrides(validCodes: Set<string>, archivedCodes: Set<string> = new Set()): Promise<void> {
   const supabase = createAdminClient();
   const { data: overrideRows } = await supabase.from("arrival_overrides").select("override_key");
 
@@ -657,10 +736,12 @@ export async function cleanupOrphanOverrides(validCodes: Set<string>): Promise<v
   // 안전장치: 한 번에 기존 오버라이드의 절반 이상이 "고아"로 판정되면
   // 시트 파싱/컬럼 매핑이 잘못됐을 가능성이 높으므로 삭제를 중단한다.
   // (2026-09-14: 시트 컬럼 밀림으로 전체 오버라이드가 삭제된 사고 재발 방지)
-  const total = (overrideRows ?? []).length;
-  if (total > 0 && toDelete.length / total > 0.5) {
+  const isArchived = (key: string) => archivedCodes.has(key.split("::")[0]);
+  const total = (overrideRows ?? []).filter(row => !isArchived(row.override_key)).length;
+  const unexpected = toDelete.filter(key => !isArchived(key)).length;
+  if (total > 0 && unexpected / total > 0.5) {
     throw new Error(
-      `오버라이드 ${toDelete.length}/${total}개가 고아로 판정되어 정리를 중단했습니다. ` +
+      `오버라이드 ${unexpected}/${total}개가 고아로 판정되어 정리를 중단했습니다. ` +
       `시트 컬럼 매핑이 어긋났을 수 있으니 확인 후 다시 시도하세요.`
     );
   }

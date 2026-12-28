@@ -1,13 +1,11 @@
 import { NextResponse } from "next/server";
 import type { ArrivalStatus, ArrivalProduct } from "@/lib/arrival";
-import { replaceAllProducts, archiveSalesSnapshot, archiveWeeklySales, cleanupOrphanOverrides, getArrivalProducts } from "@/lib/arrival";
+import { replaceAllProducts, archiveSalesSnapshot, archiveWeeklySales, cleanupOrphanOverrides, getArrivalProducts, getSeasonSnapshotCodes, getSeasonConfig, saveSeasonConfig, saveSeasonSnapshot, listSnapshotSeasons } from "@/lib/arrival";
+import { SEASON_NAME } from "@/lib/arrival-season";
+import { getAdminMember, isSuperAdmin } from "@/lib/admin-auth";
 import { kstDate } from "@/lib/kst";
 
 export const dynamic = "force-dynamic";
-
-const SHEET_ID = "1-LTVNiZNSOXRra4SA0MTY1V7SCfvKtJP0QS-2HTAgVA";
-const SHEET_GID = "0"; // 품목리스트 탭
-const CSV_URL = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/export?format=csv&gid=${SHEET_GID}`;
 
 // 구글 시트가 느리거나 일시적으로 응답이 없을 때 요청이 무한정 걸려있지 않도록 타임아웃을 두고,
 // 일시적인 네트워크 오류는 몇 번 재시도한다 (점주님들이 보는 화면이라 동기화 실패로 인한 중단을 최소화).
@@ -396,8 +394,36 @@ function parseSheetRows(rows: string[][]): ArrivalProduct[] {
 }
 
 // ─── POST /api/admin/arrival/sync-sheet ──────────────────────────────────────
-export async function POST() {
+// body가 없으면 연결된 시트를 동기화, { newSeason: { name, url } }이면 그 시트로 시즌을 추가하며 동기화한다.
+// 시즌 설정은 시트 검사를 모두 통과한 뒤에만 바뀐다.
+export async function POST(req: Request) {
+  if (!(await getAdminMember())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
   try {
+    // 0. 어느 시트를 어느 시즌으로 읽을지 결정
+    const config = await getSeasonConfig();
+    const { newSeason } = await req.json().catch(() => ({}));
+    let sheet = config.sheet;
+    if (newSeason) {
+      if (!(await isSuperAdmin())) return NextResponse.json({ error: "시즌 추가는 S관리자만 할 수 있습니다." }, { status: 403 });
+      const name = String(newSeason.name ?? "").trim().toUpperCase();
+      const url = String(newSeason.url ?? "").trim();
+      const id = /docs\.google\.com\/spreadsheets\/d\/([\w-]+)/.exec(url)?.[1];
+      if (!SEASON_NAME.test(name)) return NextResponse.json({ error: "시즌명은 27SS, 27FW 형식으로 입력해주세요." }, { status: 400 });
+      if (!id) return NextResponse.json({ error: "구글 시트 주소를 확인해주세요." }, { status: 400 });
+      if (name !== config.dataSeason && (await listSnapshotSeasons()).some(x => x.season === name)) {
+        return NextResponse.json({ error: `${name}은 이미 보관된 시즌이라 다시 추가할 수 없습니다.` }, { status: 400 });
+      }
+      sheet = { season: name, id, gid: /[#?&]gid=(\d+)/.exec(url)?.[1] ?? "0" };
+    }
+    if (!sheet) {
+      return NextResponse.json(
+        { error: "연결된 구글 시트가 없습니다. 시즌 추가에서 시트를 연결해주세요." },
+        { status: 409 }
+      );
+    }
+    const CSV_URL = `https://docs.google.com/spreadsheets/d/${sheet.id}/export?format=csv&gid=${sheet.gid}`;
+
     // 1. 구글 시트 CSV 가져오기 (타임아웃 + 재시도)
     let res: Response;
     try {
@@ -441,10 +467,20 @@ export async function POST() {
       return NextResponse.json({ error: "파싱된 상품이 없습니다. 시트 구조를 확인해주세요." }, { status: 400 });
     }
 
-    // 2-1. 안전장치: 새로 파싱된 상품 수가 기존 대비 급감했다면(예: 시트 일부만 로드됐거나
+    // 2-1. 시즌이 바뀌면 교체 전에 직전 시즌을 보관한다. 교체가 중간에 실패해 다시 실행할 때는
+    //      섞인 데이터로 보관본을 덮지 않도록 처음 만든 보관본을 그대로 쓴다.
+    const switching = sheet.season !== config.dataSeason;
+    let archivedCodes = new Set<string>();
+    if (switching) {
+      if (!config.switching) await saveSeasonSnapshot(config.dataSeason);
+      archivedCodes = (await getSeasonSnapshotCodes(config.dataSeason)) ?? archivedCodes;
+    }
+
+    // 2-2. 안전장치: 새로 파싱된 상품 수가 기존 대비 급감했다면(예: 시트 일부만 로드됐거나
     //      실수로 대량 삭제된 경우) 동기화를 중단한다. 점주님들이 보는 화면이 갑자기
     //      텅 비거나 크게 줄어드는 사고를 막기 위함.
-    const existing = await getArrivalProducts();
+    //      직전 시즌 보관본에 있는 상품은 사라지는 것이 정상이므로 비교에서 뺀다.
+    const existing = (await getArrivalProducts()).filter(e => !archivedCodes.has(e.productCode));
     if (existing.length >= 20 && products.length < existing.length * 0.5) {
       return NextResponse.json(
         {
@@ -460,17 +496,19 @@ export async function POST() {
     }
 
     // 3. DB에 상품 전체 교체 저장 (신규 삽입 성공 후에만 기존 데이터 삭제 — 실패 시 기존 데이터 보존)
+    await saveSeasonConfig({ dataSeason: config.dataSeason, sheet, switching });
     await replaceAllProducts(products);
+    await saveSeasonConfig({ dataSeason: sheet.season, sheet, switching: false });
 
     // 3-1. 시즌별 판매 비교용 영구 아카이브 (테이블 미생성 등 실패해도 동기화는 계속)
-    const archive = await archiveSalesSnapshot(products);
+    const archive = await archiveSalesSnapshot(products, sheet.season);
     if (!archive.ok) console.warn("[arrival_sales_archive]", archive.error);
     const weekly = await archiveWeeklySales(products);
     if (!weekly.ok) console.warn("[arrival_weekly_sales]", weekly.error);
 
     // 4. 삭제된 상품 코드의 오버라이드 정리
     const newCodes = new Set(products.map(p => p.productCode));
-    await cleanupOrphanOverrides(newCodes);
+    await cleanupOrphanOverrides(newCodes, archivedCodes);
 
     // 5. 통계 반환
     const byStatus = products.reduce<Record<string, number>>((acc, p) => {

@@ -5,8 +5,19 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useAdminUI } from "./admin-ui-context";
 import { TOPBAR_ENABLED_EVENT } from "@/lib/topbar";
+import { SUPPORT_CHANGED_EVENT } from "@/lib/branch-support";
 
 const TOPBAR_HREF = "/admin/main/topbar";
+const SUPPORT_HREF = "/admin/marketing-support";
+
+/** 처리할 건이 있음을 알리는 빨간 점 */
+function PendingDot() {
+  return (
+    <span className="flex-shrink-0 w-2 h-2 rounded-full bg-red-500">
+      <span className="sr-only">처리할 접수건 있음</span>
+    </span>
+  );
+}
 
 export type NavLeaf = { label: string; href: string; exact?: boolean; relatedPath?: string; newTab?: boolean; icon: ReactNode; superAdminOnly?: boolean };
 export type NavDropdown = { label: string; icon: ReactNode; children: NavLeaf[]; superAdminOnly?: boolean };
@@ -326,12 +337,14 @@ function LeafRow({
   fav,
   onToggleFav,
   status,
+  dot,
 }: {
   leaf: NavLeaf;
   active: boolean;
   fav: boolean;
   onToggleFav: () => void;
   status?: boolean; // 켜고 끄는 기능의 현재 상태 — 있으면 ON/OFF 배지 표시
+  dot?: boolean;
 }) {
   return (
     <div className="group/leaf relative flex items-center">
@@ -348,6 +361,7 @@ function LeafRow({
         <span className={`flex-shrink-0 ${active ? "text-white" : "text-slate-500"}`}>{leaf.icon}</span>
         <span className="truncate">{leaf.label}</span>
         {leaf.newTab && <ExternalLinkIcon />}
+        {dot && <PendingDot />}
         {status !== undefined && (
           <span className={`flex-shrink-0 px-1.5 py-px rounded text-[10px] font-bold tracking-wide leading-4 ${
             status
@@ -402,6 +416,21 @@ export default function AdminSidebar({ superAdmin: superAdminProp }: { superAdmi
     return () => window.removeEventListener(TOPBAR_ENABLED_EVENT, onChange);
   }, []);
   const statusOf = (href: string) => (href === TOPBAR_HREF ? topbarEnabled : undefined);
+
+  // 지점 마케팅 지원에 처리 전 접수건이 있는지 — 메뉴를 옮기거나 상태를 바꾸면 다시 확인
+  const [supportPending, setSupportPending] = useState(false);
+  useEffect(() => {
+    const check = () => {
+      fetch("/api/admin/marketing-support/pending", { cache: "no-store" })
+        .then(r => (r.ok ? r.json() : null))
+        .then(d => { if (d) setSupportPending(d.count > 0); })
+        .catch(() => {});
+    };
+    check();
+    window.addEventListener(SUPPORT_CHANGED_EVENT, check);
+    return () => window.removeEventListener(SUPPORT_CHANGED_EVENT, check);
+  }, [pathname]);
+  const dotOf = (href: string) => href === SUPPORT_HREF && supportPending;
 
   // S관리자 전용 그룹/항목 필터
   const visibleNavGroups = navGroups.filter(g => !g.superAdminOnly || superAdmin);
@@ -491,6 +520,7 @@ export default function AdminSidebar({ superAdmin: superAdminProp }: { superAdmi
                   fav
                   onToggleFav={() => toggleFavorite(leaf.href)}
                   status={statusOf(leaf.href)}
+                  dot={dotOf(leaf.href)}
                 />
               ))}
             </div>
@@ -560,6 +590,7 @@ export default function AdminSidebar({ superAdmin: superAdminProp }: { superAdmi
               >
                 <span className="flex items-center gap-1.5">
                   {group.label}
+                  {!isGroupOpen && shownItems.some((i) => !isDropdown(i) && dotOf(i.href)) && <PendingDot />}
                   {group.superAdminOnly && (
                     <span className="text-[9px] font-black text-amber-400 bg-amber-400/10 px-1.5 py-0.5 rounded">S</span>
                   )}
@@ -608,6 +639,7 @@ export default function AdminSidebar({ superAdmin: superAdminProp }: { superAdmi
                                   fav={isFavorite(child.href)}
                                   onToggleFav={() => toggleFavorite(child.href)}
                                   status={statusOf(child.href)}
+                                  dot={dotOf(child.href)}
                                 />
                               ))}
                             </div>
@@ -624,6 +656,7 @@ export default function AdminSidebar({ superAdmin: superAdminProp }: { superAdmi
                         fav={isFavorite(item.href)}
                         onToggleFav={() => toggleFavorite(item.href)}
                         status={statusOf(item.href)}
+                        dot={dotOf(item.href)}
                       />
                     );
                   })}

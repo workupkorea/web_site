@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import ArrivalTab from "./_tabs/ArrivalTab";
+import ArrivalScreen from "./_tabs/ArrivalScreen";
 
 export const metadata = { title: "입고스케쥴" };
 
@@ -17,5 +17,5 @@ export default async function AdminArrivalPage({ searchParams }: {
     const suffix = params.toString();
     redirect(`/admin/pass${suffix ? `?${suffix}` : ""}`);
   }
-  return <ArrivalTab />;
+  return <ArrivalScreen />;
 }

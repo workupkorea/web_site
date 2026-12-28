@@ -119,3 +119,6 @@ export function validateApplicationInput(
   }
   return null;
 }
+
+/** 신청 상태가 바뀌었음을 관리자 사이드바에 알리는 브라우저 이벤트 */
+export const SUPPORT_CHANGED_EVENT = "support-changed";
