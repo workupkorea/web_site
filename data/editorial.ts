@@ -59,6 +59,7 @@ export type EditorialSection = {
   desc: string;
   imageUrl?: string;
   spinFrames?: string[]; // 360° 회전 프레임(2장 이상이면 이미지 대신 드래그 회전 뷰어)
+  spinBlink?: string[];  // 정면(첫 프레임)에서 번갈아 보여줄 추가 사진(전원 불빛 색 등)
   imageUrls?: string[];  // 랜덤 로테이션 후보(대표 이미지 포함, 2장 이상일 때만 로테이션)
   // 카드 타입 — "product"(기본): 상단이미지+제목+설명+썸네일 / "image": 통이미지 한 장
   cardType?: "product" | "image";

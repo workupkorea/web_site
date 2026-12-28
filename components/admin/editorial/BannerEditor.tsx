@@ -54,6 +54,7 @@ export type Banner = {
   image_url: string;
   image_urls?: string[];  // 랜덤 로테이션용 추가 이미지 (대표 image_url과 번갈아 노출)
   spin_frames?: string[]; // 360° 회전 이미지(프레임 순서대로) — 있으면 섹션 이미지 대신 드래그 회전 뷰어로 노출
+  spin_blink?: string[];  // 정면에서 첫 프레임과 번갈아 보여줄 사진(전원 불빛 색 등)
   card_type?: "product" | "image"; // "image" = 통이미지 카드 (제목/설명/썸네일 없이 이미지 한 장)
   link?: string;      // 통이미지 카드 클릭 시 이동할 링크 (PR 소식 등)
   items: ProductItem[];
@@ -1059,6 +1060,31 @@ export function BannerEditor({ banner, label, onChange, products, productsOnly =
               value=""
               onChange={(url) => onChange({ spin_frames: [...(banner.spin_frames ?? []), url] })}
               onChangeMany={(urls) => onChange({ spin_frames: [...(banner.spin_frames ?? []), ...urls] })}
+              compact
+              aspectRatio="5/1"
+            />
+            {/* 반짝임 사진 — 정면(1번 프레임)과 같은 구도에서 불빛 색만 바꾼 사진 */}
+            <div className="flex items-center justify-between pt-1">
+              <p className="text-[11px] font-semibold text-gray-700">
+                반짝임 사진 ({banner.spin_blink?.length ?? 0}장) <span className="font-normal text-gray-400">· 선택, 정면에서 1번 사진과 번갈아 표시</span>
+              </p>
+              {(banner.spin_blink?.length ?? 0) > 0 && (
+                <button type="button" onClick={() => onChange({ spin_blink: [] })} className="text-[10px] text-red-500 hover:underline">전체 삭제</button>
+              )}
+            </div>
+            <div className="grid grid-cols-6 gap-1">
+              {(banner.spin_blink ?? []).map((url, i) => (
+                <div key={`${url}-${i}`} className="relative rounded overflow-hidden border border-gray-200" style={{ aspectRatio: "1/1" }}>
+                  <img src={url} alt="" className="absolute inset-0 w-full h-full object-cover" />
+                </div>
+              ))}
+            </div>
+            <ImageField
+              label=""
+              hint=""
+              value=""
+              onChange={(url) => onChange({ spin_blink: [...(banner.spin_blink ?? []), url] })}
+              onChangeMany={(urls) => onChange({ spin_blink: [...(banner.spin_blink ?? []), ...urls] })}
               compact
               aspectRatio="5/1"
             />

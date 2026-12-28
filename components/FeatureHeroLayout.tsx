@@ -257,9 +257,12 @@ function SectionTags({ tags }: { tags?: EditorialSectionTag[] }) {
 const IMAGE_ROTATE_INTERVAL_MS = 8000;
 // 섹션 제목이 비어 있을 때 쓰는 대체 alt (SEO·접근성: 빈 alt 방지)
 const SECTION_IMAGE_ALT = "기획전 제품 이미지";
+// 회전 뷰어 정면 반짝임(전원 불빛 색 전환) 간격
+const SPIN_BLINK_INTERVAL_MS = 900;
 // 360° 회전 뷰어 — 좌우 드래그(터치 스와이프)로 프레임을 넘겨 제품을 돌려본다.
 // 자동으로 돌지 않고, 사용자가 직접 돌릴 때만 움직인다.
-function SpinViewer({ frames, alt, href }: { frames: string[]; alt: string; href?: string }) {
+// blink가 있으면 손을 대지 않은 정면(첫 프레임)에서만 첫 프레임과 번갈아 보여준다.
+function SpinViewer({ frames, blink = [], alt, href }: { frames: string[]; blink?: string[]; alt: string; href?: string }) {
   const linkRef = useRef<HTMLAnchorElement>(null);
   const n = frames.length;
   const [idx, setIdx] = useState(0);
@@ -267,7 +270,15 @@ function SpinViewer({ frames, alt, href }: { frames: string[]; alt: string; href
   const drag = useRef<{ x: number; start: number; moved: boolean } | null>(null);
 
   // 모든 프레임 미리 불러오기(드래그 중 깜빡임 방지)
-  useEffect(() => { frames.forEach((u) => { const im = new Image(); im.src = ikSrc(u, 800); }); }, [frames]);
+  useEffect(() => { [...frames, ...blink].forEach((u) => { const im = new Image(); im.src = ikSrc(u, 800); }); }, [frames, blink]);
+  const [tick, setTick] = useState(0);
+  const blinking = idx === 0 && blink.length > 0;
+  useEffect(() => {
+    if (!blinking) return;
+    const timer = setInterval(() => { if (!drag.current) setTick((t) => t + 1); }, SPIN_BLINK_INTERVAL_MS);
+    return () => clearInterval(timer);
+  }, [blinking]);
+  const src = blinking ? [frames[0], ...blink][tick % (blink.length + 1)] : frames[idx];
   const wrap = (v: number) => ((v % n) + n) % n;
   return (
     <div
@@ -291,7 +302,7 @@ function SpinViewer({ frames, alt, href }: { frames: string[]; alt: string; href
       {/* 클릭 시 이 링크를 눌러 이동 — 진짜 <a>라서 미리보기 링크 처리(?campaign=1)와 이동 방식이 기존 카드와 같다 */}
       {href && <Link ref={linkRef} href={href} tabIndex={-1} aria-hidden className="hidden">{alt}</Link>}
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={ikSrc(frames[idx], 800)} alt={alt} draggable={false} className="w-full h-full object-contain pointer-events-none" style={{ filter: "brightness(1.2) contrast(1.03)" }} />
+      <img src={ikSrc(src, 800)} alt={alt} draggable={false} className="w-full h-full object-contain pointer-events-none" style={{ filter: "brightness(1.2) contrast(1.03)" }} />
       <span className="absolute bottom-2 left-1/2 -translate-x-1/2 text-[10px] tracking-wide text-gray-500 bg-white/90 border border-gray-200 rounded-full px-2.5 py-1 pointer-events-none">
         ↔ 드래그해서 돌려보기
       </span>
@@ -490,7 +501,7 @@ function WhiteBox({
       <div className="group/img relative w-full flex-shrink-0" style={{ paddingBottom: "112.5%" }}>
         <div className="absolute inset-0 flex items-center justify-center bg-gray-100">
           {(section.spinFrames?.length ?? 0) >= 2 ? (
-            <SpinViewer frames={section.spinFrames!} alt={section.title || SECTION_IMAGE_ALT} href={section.detailHref} />
+            <SpinViewer frames={section.spinFrames!} blink={section.spinBlink} alt={section.title || SECTION_IMAGE_ALT} href={section.detailHref} />
           ) : section.imageUrl ? (
             <RotatingImage
               urls={section.imageUrls?.length ? section.imageUrls : [section.imageUrl]}
@@ -919,7 +930,7 @@ export default function FeatureHeroLayout({
                 style={{ aspectRatio: "440 / 495" }}
               >
                 {(section.spinFrames?.length ?? 0) >= 2 ? (
-                  <SpinViewer frames={section.spinFrames!} alt={section.title || SECTION_IMAGE_ALT} href={section.detailHref} />
+                  <SpinViewer frames={section.spinFrames!} blink={section.spinBlink} alt={section.title || SECTION_IMAGE_ALT} href={section.detailHref} />
                 ) : section.imageUrl ? (
                   <RotatingImage
                     urls={section.imageUrls?.length ? section.imageUrls : [section.imageUrl]}
