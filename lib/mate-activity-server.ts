@@ -652,7 +652,7 @@ export async function listMateResponseEdits(round: number, activity: number) {
   }
   try {
     const { data } = await createAdminClient().from("audit_logs").select("actor_name,summary,created_at,target_id")
-      .eq("resource", "mate_response").like("summary", `메이트 ${round}기 ${activity}회차 %`).order("created_at", { ascending: false }).limit(50);
+      .eq("resource", "mate_response").like("summary", `메이트 ${round}기 ${activity}회차 %`).order("created_at", { ascending: false }).limit(500);
     return (data ?? []) as { actor_name: string; summary: string; created_at: string; target_id: string | null }[];
   } catch {
     return [];

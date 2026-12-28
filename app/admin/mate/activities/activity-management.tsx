@@ -12,7 +12,7 @@ import MateActionForm from "@/components/MateActionForm";
 import MateActivityImageField from "@/components/MateActivityImageField";
 import MateActivityProductsField from "@/components/MateActivityProductsField";
 import MateActivityDeleteButton from "@/components/MateActivityDeleteButton";
-import { mateActivityNumber, mateActivityLabel } from "@/lib/mate-activities";
+import { mateActivityNumber, mateActivityLabel, mateDeadlinePassed } from "@/lib/mate-activities";
 import MateActivityTabLabel from "@/components/MateActivityTabLabel";
 import { issuedMateParticipantPath } from "@/components/MateParticipantLink";
 import { isAdmin } from "@/lib/admin-auth";
@@ -85,6 +85,10 @@ export default async function ActivityManagement({ search, direct = false, embed
   const applicants = targets.slice((page - 1) * pageSize, page * pageSize);
   const answers = selected && roster && !roster.error ? await listMateActivityResponses(round, selected.activity_no, applicants.map((app) => app.id)) : null;
   const edits = selected ? await listMateResponseEdits(round, selected.activity_no) : [];
+  // 접수 마감일이 지난 뒤 관리자가 미응답자를 대신 입력한 메이트. 응답표에 주의 아이콘을 붙인다.
+  const lateEntries = new Set(edits.filter((edit) => edit.summary.includes("응답 수정: 미응답 → ")
+    && mateDeadlinePassed(selected?.response_deadline, new Date(edit.created_at).toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" })))
+    .map((edit) => edit.target_id));
   const byApplicant = new Map((answers?.data ?? []).map((answer) => [answer.application_id, answer]));
   const responseGroups = [
     { label: "참여자", choice: "yes", color: "bg-emerald-50 text-emerald-900" },
@@ -240,8 +244,11 @@ export default async function ActivityManagement({ search, direct = false, embed
                     const own = ownActivities.get(app.id)!;
                     const products = mateResponseProducts(own.product_name, answer);
                     const changed = forcedItems.get(app.id);
+                    const lateMark = lateEntries.has(app.id) && <span role="img" aria-label="마감 후 관리자 입력" title="마감 후 관리자 입력" className="mr-1 inline-block align-[-2px] text-amber-600">
+                      <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true" className="size-4"><path fillRule="evenodd" d="M8.26 3.1c.77-1.33 2.7-1.33 3.48 0l6.04 10.4c.77 1.34-.19 3-1.74 3H3.96c-1.55 0-2.51-1.66-1.74-3l6.04-10.4ZM10 7a.9.9 0 0 0-.9.9v3.2a.9.9 0 0 0 1.8 0V7.9A.9.9 0 0 0 10 7Zm0 6a1 1 0 1 0 0 2 1 1 0 0 0 0-2Z" /></svg>
+                    </span>;
                     const view = <>{products.length ? <MateItemPager items={products.map((product, index) => <p key={index} className="break-keep">
-                          {product.name} <span className="whitespace-nowrap font-semibold text-slate-600">· {(() => {
+                          {lateMark}{product.name} <span className="whitespace-nowrap font-semibold text-slate-600">· {(() => {
                             // 수정 전 값과 비교해 바뀐 사이즈·컬러만 빨갛게 한다.
                             const was = changed?.before.find((item) => item.startsWith(product.name + " "))?.slice(product.name.length + 1);
                             const [wasSize, ...wasColor] = was ? was.split(" ") : [null];
@@ -250,7 +257,7 @@ export default async function ActivityManagement({ search, direct = false, embed
                             return <><span className={sizeRed ? "text-red-600" : undefined}>{product.size || "미입력"}</span>{product.color && <> <span className={colorRed ? "text-red-600" : undefined}>{product.color}</span></>}</>;
                           })()}</span>
                         </p>)} /> : answer?.choice === "no"
-                        ? <span className={`break-keep ${changed?.declined ? "text-red-600" : "text-slate-700"}`}><strong>불참</strong>{answer.decline_reason ? ` · ${answer.decline_reason}` : " · 사유 없음"}</span>
+                        ? <span className={`break-keep ${changed?.declined ? "text-red-600" : "text-slate-700"}`}>{lateMark}<strong>불참</strong>{answer.decline_reason ? ` · ${answer.decline_reason}` : " · 사유 없음"}</span>
                         : <div className="text-slate-500"><MateItemPager items={mateActivityProducts(own).map((product) => <p key={product.id} className="break-keep">{product.name}</p>)} /></div>}
                       </>;
                     return <MateTableEditProvider key={app.id}><MateResponseRow>
@@ -265,7 +272,7 @@ export default async function ActivityManagement({ search, direct = false, embed
                       </td>
                       <td className="whitespace-nowrap px-4 py-1">{formatMatePhone(app.phone)}</td>
                       <td className="whitespace-nowrap px-4 py-1">{MATE_GENDERS[app.gender]}</td>
-                      <td className="px-4 py-1">{!selected.closed_at && answer ? <MateInlineEditSwitch view={view} edit={<><MateResponseEditor key={app.id + (answer?.updated_at ?? "")} round={round} activity={selected.activity_no} applicationId={app.id}
+                      <td className="px-4 py-1">{!selected.closed_at ? <MateInlineEditSwitch view={view} edit={<><MateResponseEditor key={app.id + (answer?.updated_at ?? "")} round={round} activity={selected.activity_no} applicationId={app.id}
                             pickCount={matePickCount(selected)}
                             addable={(selected.additional_products ?? []).filter((product) => !(assignmentIds.get(app.id) ?? []).includes(product.id))
                               .map(({ id, name, size_options, color_options }) => ({ id, name, size_options, color_options }))}
