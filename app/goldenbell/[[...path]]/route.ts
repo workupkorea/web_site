@@ -18,6 +18,7 @@ import * as draws from "../draw-server";
 import { adminEvent, currentEntryEvent, testEventFor } from "../events-server";
 import { eventPhase, isTestId, type PromotionEvent } from "@/app/admin/promotions/entries/events";
 import { renderClosedPage, renderTestPage } from "../closed";
+import { kstDate } from "@/lib/kst";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -450,7 +451,7 @@ function downloadWorkbook(sheet: XLSX.WorkSheet, sheetName: string, filename: st
   XLSX.utils.book_append_sheet(book, sheet, sheetName);
   const file: Buffer = XLSX.write(book, { type: "buffer", bookType: "xlsx" });
   return send(new Uint8Array(file), 200, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", {
-    "Content-Disposition": `attachment; filename="${filename}-${new Date().toISOString().slice(0, 10)}.xlsx"`,
+    "Content-Disposition": `attachment; filename="${filename}-${kstDate()}.xlsx"`,
   });
 }
 async function receipt(id: string) {

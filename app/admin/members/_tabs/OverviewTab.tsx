@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState, useMemo } from "react";
 import Link from "next/link";
+import { kstDateTime } from "@/lib/kst";
 
 interface Member {
   id: number;
@@ -25,7 +26,7 @@ const GRADE_COLOR: Record<string, string> = {
 
 function fmtDateTime(iso?: string) {
   if (!iso) return "-";
-  return iso.slice(0, 16).replace("T", " ");
+  return kstDateTime(iso);
 }
 
 function isThisMonth(iso: string) {

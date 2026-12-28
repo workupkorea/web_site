@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase-server";
+import { kstDate } from "@/lib/kst";
 
 function maskEmail(email: string): string {
   const [local, domain] = email.split("@");
@@ -42,7 +43,7 @@ export async function POST(req: Request) {
 
     const results = matched.map((m: { email: string; created_at: string }) => ({
       maskedEmail: maskEmail(m.email),
-      joinedAt: m.created_at ? m.created_at.slice(0, 10) : null,
+      joinedAt: m.created_at ? kstDate(m.created_at) : null,
     }));
 
     return NextResponse.json({ ok: true, results });

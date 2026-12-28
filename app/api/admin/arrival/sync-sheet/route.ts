@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import type { ArrivalStatus, ArrivalProduct } from "@/lib/arrival";
 import { replaceAllProducts, archiveSalesSnapshot, archiveWeeklySales, cleanupOrphanOverrides, getArrivalProducts } from "@/lib/arrival";
+import { kstDate } from "@/lib/kst";
 
 export const dynamic = "force-dynamic";
 
@@ -93,8 +94,7 @@ function parseArrivalDate(dateCell: string, _unused?: string): [string, ArrivalS
     if (isNaN(month) || isNaN(day)) return ["", "일정미표기"];
 
     const d = `${YEAR}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
-    const today = new Date(); today.setHours(0, 0, 0, 0);
-    const status: ArrivalStatus = new Date(d) <= today ? "입고완료" : "입고예정";
+    const status: ArrivalStatus = d <= kstDate() ? "입고완료" : "입고예정";
     return [d, status];
   } catch {
     return ["", "일정미표기"];
@@ -136,7 +136,7 @@ function findWeekCols(rows: string[][]): WeekCol[] {
 
 // 월/일에 연도를 붙인다. 입고일(YYYY-MM-DD)과 가장 가까운 연도를 고른다 (FW는 연말~익년 초에 걸치므로)
 function resolveWeekDate([m, d]: [number, number], refIso: string): string {
-  const refYear = /^\d{4}/.test(refIso) ? +refIso.slice(0, 4) : new Date().getFullYear();
+  const refYear = /^\d{4}/.test(refIso) ? +refIso.slice(0, 4) : +kstDate().slice(0, 4);
   const ref = /^\d{4}-\d{2}-\d{2}$/.test(refIso) ? Date.parse(refIso) : Date.now();
   let best = refYear, bestGap = Infinity;
   for (const y of [refYear - 1, refYear, refYear + 1]) {

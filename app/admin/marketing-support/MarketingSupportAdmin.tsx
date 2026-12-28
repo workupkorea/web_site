@@ -5,6 +5,7 @@ import {
   SUPPORT_FILE_KINDS, SUPPORT_STATUSES, fmtSize, fmtWon, isWithinPeriod,
   type SupportApplication, type SupportCampaign, type SupportStatus,
 } from "@/lib/branch-support";
+import { kstDate } from "@/lib/kst";
 
 type AppRow = SupportApplication & { stores?: { name: string; store_code?: string | null; pass_link_token?: string | null } | null };
 
@@ -91,7 +92,7 @@ export default function MarketingSupportAdmin() {
     downloadXlsx(`지점마케팅지원_${campaign?.title ?? ""}.xlsx`, "신청 목록", list.map((a) => ({
       번호: orderNo.get(a.id) ?? 0, 지점: a.stores?.name ?? "", "인스타 계정": "@" + a.influencer_handle, 팔로워: a.followers, 촬영비: a.cost,
       지원금: campaign?.support_amount ?? 0, "릴스 URL": a.reels_url ?? "", 담당자: a.contact_name ?? "", 연락처: a.contact_phone ?? "",
-      상태: a.status, "지급 반영 월": a.pay_month ?? "", 메모: a.admin_memo ?? "", 신청일: a.created_at.slice(0, 10),
+      상태: a.status, "지급 반영 월": a.pay_month ?? "", 메모: a.admin_memo ?? "", 신청일: kstDate(a.created_at),
     })));
   };
 
@@ -219,7 +220,7 @@ function AppItem({ no, a, sample, open, onToggle, onSave }: {
         )}
         <span className="text-sm text-slate-600">@{a.influencer_handle} · {a.followers.toLocaleString()}명</span>
         <span className="text-sm text-slate-600">{fmtWon(a.cost)}</span>
-        <span className="text-xs text-slate-400">{a.created_at.slice(0, 10)}</span>
+        <span className="text-xs text-slate-400">{kstDate(a.created_at)}</span>
         <span className={`ml-auto rounded-full px-2.5 py-0.5 text-xs font-bold ${STATUS_COLOR[a.status]}`}>{a.status}</span>
       </div>
       {open && (

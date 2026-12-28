@@ -1,5 +1,6 @@
 "use client";
 import { useState, useEffect, useRef } from "react";
+import { toLocalInput } from "@/lib/local-datetime";
 
 // ── 타입 ────────────────────────────────────────────────────────────────────
 
@@ -752,14 +753,14 @@ export default function PopupManagePage() {
                       <div>
                         <label className="block text-xs font-medium text-slate-600 mb-1.5">시작 일시</label>
                         <input type="datetime-local"
-                          value={editing.scheduled_start ? editing.scheduled_start.slice(0, 16) : ""}
+                          value={toLocalInput(editing.scheduled_start)}
                           onChange={e => set("scheduled_start", toIsoOrNull(e.target.value))}
                           className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-blue-400" />
                       </div>
                       <div>
                         <label className="block text-xs font-medium text-slate-600 mb-1.5">종료 일시</label>
                         <input type="datetime-local"
-                          value={editing.scheduled_end ? editing.scheduled_end.slice(0, 16) : ""}
+                          value={toLocalInput(editing.scheduled_end)}
                           onChange={e => set("scheduled_end", toIsoOrNull(e.target.value))}
                           className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-blue-400" />
                       </div>

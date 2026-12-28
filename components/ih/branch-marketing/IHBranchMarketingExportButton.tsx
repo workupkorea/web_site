@@ -3,6 +3,7 @@ import { useState } from "react";
 import type { IHBranchMarketingListRow } from "@/lib/ih/collabs";
 import { BRANCH_MKT_STATUS_LABEL } from "@/lib/ih/influencer-shared";
 import { downloadXlsx } from "@/lib/ih/exportXlsx";
+import { kstDate } from "@/lib/kst";
 
 /** 전체 지점 마케팅 데이터를 Excel로 다운로드 — 현재 목록 화면의 필터와 무관하게 전체를 받는다. */
 export default function IHBranchMarketingExportButton() {
@@ -27,9 +28,9 @@ export default function IHBranchMarketingExportButton() {
         반응수: r.reactions ?? "",
         콘텐츠형태: r.contentFormat ?? "",
         상태: BRANCH_MKT_STATUS_LABEL[r.status] ?? r.status,
-        최근업데이트: r.updatedAt?.slice(0, 10) ?? "",
+        최근업데이트: r.updatedAt ? kstDate(r.updatedAt) : "",
       }));
-      downloadXlsx(`workup_branch_marketing_${new Date().toISOString().slice(0, 10)}.xlsx`, "지점마케팅", rows);
+      downloadXlsx(`workup_branch_marketing_${kstDate()}.xlsx`, "지점마케팅", rows);
     } finally {
       setLoading(false);
     }

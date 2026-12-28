@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState, useMemo, useCallback } from "react";
 import Link from "next/link";
+import { kstDate } from "@/lib/kst";
 
 interface Member {
   id: number;
@@ -17,7 +18,7 @@ interface Member {
 
 function fmtDate(iso?: string) {
   if (!iso) return "-";
-  return iso.slice(0, 10);
+  return kstDate(iso);
 }
 
 export default function WithdrawnTab() {
@@ -84,7 +85,7 @@ export default function WithdrawnTab() {
   const monthlyStats = useMemo(() => {
     const map: Record<string, number> = {};
     members.forEach(m => {
-      const month = (m.withdrawn_at ?? m.created_at).slice(0, 7);
+      const month = kstDate(m.withdrawn_at ?? m.created_at).slice(0, 7);
       map[month] = (map[month] ?? 0) + 1;
     });
     return Object.entries(map).sort((a, b) => b[0].localeCompare(a[0])).slice(0, 6);

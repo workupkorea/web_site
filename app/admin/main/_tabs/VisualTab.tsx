@@ -3,6 +3,7 @@ import { useState, useEffect, useRef } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { bgColorWithAlpha } from "@/lib/color";
 import { DEFAULT_HEADER_NAV } from "@/lib/header-nav";
+import { toLocalInput } from "@/lib/local-datetime";
 
 // 슬라이드 클릭 이동 링크 프리셋 — 헤더 메뉴(사이트 주요 페이지) + 자주 쓰는 경로
 const LINK_PRESETS: { label: string; href: string }[] = [
@@ -71,15 +72,6 @@ type ImageSchedule = {
   mobile_image_url: string | null;
 };
 
-// ISO(UTC) → datetime-local 입력용 로컬 시각 문자열
-function toLocalInput(iso: string | null | undefined): string {
-  if (!iso) return "";
-  const d = new Date(iso);
-  if (isNaN(d.getTime())) return "";
-  const p = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
-}
-
 type SlideType = "main" | "product";
 
 const SLIDE_TYPE_LABELS: Record<SlideType, string> = {
@@ -126,7 +118,7 @@ const EMPTY: Omit<HeroSlide, "id"> = {
 
 function fmtDate(iso: string | null | undefined) {
   if (!iso) return null;
-  return iso.slice(0, 10).replace(/-/g, ".");
+  return toLocalInput(iso).slice(0, 10).replace(/-/g, ".");
 }
 
 function toIsoOrNull(val: string): string | null {
@@ -647,19 +639,34 @@ ALTER TABLE hero_slides ADD COLUMN IF NOT EXISTS image_schedules JSONB NOT NULL 
               </label>
             </div>
             {useSchedule && (
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-[2fr_3fr] gap-4">
                 <Field label="노출 시작일">
-                  <input
-                    type="datetime-local"
-                    value={editing.scheduled_start ? editing.scheduled_start.slice(0, 16) : ""}
-                    onChange={(e) => set("scheduled_start", toIsoOrNull(e.target.value))}
-                    className="w-full border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:border-[#303236] rounded"
-                  />
+                  <div className="flex flex-wrap items-center gap-2">
+                    {/* 시작일이 비어 있으면(null) 저장 즉시 노출 */}
+                    <label className="flex items-center gap-2 min-h-[44px] cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={!editing.scheduled_start}
+                        onChange={(e) => set("scheduled_start", e.target.checked ? null : new Date().toISOString())}
+                        className="w-4 h-4 accent-blue-600"
+                      />
+                      <span className="text-sm font-semibold text-slate-700">현재부터</span>
+                    </label>
+                    {editing.scheduled_start && (
+                      <input
+                        type="datetime-local"
+                        aria-label="노출 시작일시"
+                        value={toLocalInput(editing.scheduled_start)}
+                        onChange={(e) => set("scheduled_start", toIsoOrNull(e.target.value))}
+                        className="flex-1 min-w-0 border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:border-[#303236] rounded"
+                      />
+                    )}
+                  </div>
                 </Field>
                 <Field label="노출 종료일">
                   <input
                     type="datetime-local"
-                    value={editing.scheduled_end ? editing.scheduled_end.slice(0, 16) : ""}
+                    value={toLocalInput(editing.scheduled_end)}
                     onChange={(e) => set("scheduled_end", toIsoOrNull(e.target.value))}
                     className="w-full border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:border-[#303236] rounded"
                   />

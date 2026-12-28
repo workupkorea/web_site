@@ -4,6 +4,7 @@ import Link from "next/link";
 import * as XLSX from "xlsx";
 import { partsFromHours } from "@/lib/storeHours";
 import { isNewStore, newStoreBaseDate } from "@/data/stores";
+import { kstDate } from "@/lib/kst";
 
 type StoreRow = {
   id: number;
@@ -220,7 +221,7 @@ export default function ListTab() {
     ws["!cols"] = header.map((_, i) => ({ wch: i === 2 ? 24 : i === 4 ? 40 : i === 13 ? 30 : 14 }));
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, "매장목록");
-    const today = new Date().toISOString().slice(0, 10);
+    const today = kstDate();
     XLSX.writeFile(wb, `workup_stores_${today}.xlsx`);
   };
 

@@ -3,6 +3,7 @@ import { createAdminClient } from "@/lib/supabase-server";
 import { isAdmin } from "@/lib/admin-auth";
 import { logAudit } from "@/lib/audit-server";
 import { hashPassword } from "@/lib/password";
+import { kstDayEnd, kstDayStart } from "@/lib/kst";
 
 export async function GET(req: Request) {
   if (!(await isAdmin())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -25,8 +26,8 @@ export async function GET(req: Request) {
       if (sType === "email") q = q.ilike("email", `%${search}%`);
       if (sType === "phone") q = q.ilike("phone", `%${search}%`);
     }
-    if (dateStart) q = q.gte("created_at", dateStart);
-    if (dateEnd)   q = q.lte("created_at", dateEnd + "T23:59:59");
+    if (dateStart) q = q.gte("created_at", kstDayStart(dateStart));
+    if (dateEnd)   q = q.lte("created_at", kstDayEnd(dateEnd));
 
     const { data, error } = await q;
     if (error) throw error;

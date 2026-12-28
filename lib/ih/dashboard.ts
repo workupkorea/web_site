@@ -1,5 +1,6 @@
 import { createAdminClient } from "@/lib/supabase-server";
 import { stripBranchPrefix, BRANCH_MKT_STATUS_ORDER, BRANDED_PPL_CATEGORY_LABEL, type IHBranchMktStatus } from "./influencer-shared";
+import { addDays, kstDate, kstDayStart, monthStart } from "@/lib/kst";
 
 // Influencer Hub Dashboard용 집계 함수 — 전부 읽기 전용(SELECT)이며, DB에 어떤 데이터도 쓰지 않는다.
 // 데이터가 0건이어도 오류 없이 빈 값(0/null/[])을 반환해 Empty State로 이어지도록 한다.
@@ -97,16 +98,13 @@ export type IHDashboardData = {
   };
 };
 
-function monthRange(now = new Date()) {
-  const start = new Date(now.getFullYear(), now.getMonth(), 1);
-  const end = new Date(now.getFullYear(), now.getMonth() + 1, 1);
-  const iso = (d: Date) => d.toISOString().slice(0, 10);
-  return { start: iso(start), end: iso(end) };
+function monthRange(today = kstDate()) {
+  return { start: monthStart(today), end: monthStart(today, 1) };
 }
 
 export async function getIHDashboardData(): Promise<IHDashboardData> {
   const sb = createAdminClient();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = kstDate();
   const { start: monthStart, end: monthEnd } = monthRange();
 
   const [
@@ -342,32 +340,23 @@ export type IHDashboardPeriodParams = {
 };
 
 /** 기간을 [start, end) 형태(end는 미포함, 다음날 자정)로 계산한다. period가 "all"이면 둘 다 null(필터 없음). */
-function resolvePeriodRange(params: IHDashboardPeriodParams, now = new Date()): { start: string | null; end: string | null } {
-  const iso = (d: Date) => d.toISOString().slice(0, 10);
-  const addDaysIso = (dateStr: string, days: number) => {
-    const d = new Date(dateStr + "T00:00:00");
-    d.setDate(d.getDate() + days);
-    return iso(d);
-  };
+function resolvePeriodRange(params: IHDashboardPeriodParams, today = kstDate()): { start: string | null; end: string | null } {
 
   switch (params.period) {
     case "this_month": {
-      const { start, end } = monthRange(now);
+      const { start, end } = monthRange(today);
       return { start, end };
     }
     case "last_month": {
-      const lastMonthAnchor = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-      const { start, end } = monthRange(lastMonthAnchor);
+      const { start, end } = monthRange(monthStart(today, -1));
       return { start, end };
     }
     case "last_3_months": {
-      const start = iso(new Date(now.getFullYear(), now.getMonth() - 2, 1));
-      const end = iso(new Date(now.getFullYear(), now.getMonth() + 1, 1));
-      return { start, end };
+      return { start: monthStart(today, -2), end: monthStart(today, 1) };
     }
     case "custom": {
       if (!params.from || !params.to) return { start: null, end: null };
-      return { start: params.from, end: addDaysIso(params.to, 1) };
+      return { start: params.from, end: addDays(params.to, 1) };
     }
     case "all":
     default:
@@ -550,8 +539,8 @@ export async function getIHIntegratedDashboardData(params: IHDashboardPeriodPara
   // 브랜디드 PPL엔 진행 날짜 개념이 없어(예상 견적 리스트), "이 기간에 등록된 건"을 created_at 기준으로 잡는다.
   const fetchBrandedPplForPeriod = async () => {
     let q = sb.from("ih_branded_ppl").select("id, category, name, cost, status, created_at, updated_at");
-    if (start) q = q.gte("created_at", start);
-    if (end) q = q.lt("created_at", end);
+    if (start) q = q.gte("created_at", kstDayStart(start));
+    if (end) q = q.lt("created_at", kstDayStart(end));
     const { data, error } = await q;
     if (error) throw error;
     return data ?? [];

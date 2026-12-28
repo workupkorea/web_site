@@ -2,6 +2,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import * as XLSX from "xlsx";
+import { kstDate } from "@/lib/kst";
 
 // ── 방문 분석 타입 ────────────────────────────────────────────────
 type StoreStat = {
@@ -70,7 +71,7 @@ const NOTICE_STATUS_STYLE: Record<string, string> = {
   "마감": "bg-gray-100 text-gray-400",
 };
 
-const isoDate = (d: Date) => d.toISOString().slice(0, 10);
+const isoDate = (d: Date) => kstDate(d);
 const todayKst = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Seoul" });
 const currentMonthKst = () => todayKst().slice(0, 7);
 

@@ -3,6 +3,7 @@ import { useState } from "react";
 import type { IHInfluencerListItem } from "@/lib/ih/influencers";
 import { STATUS_LABEL, COLLAB_TYPE_LABEL } from "@/lib/ih/influencer-shared";
 import { downloadXlsx } from "@/lib/ih/exportXlsx";
+import { kstDate } from "@/lib/kst";
 
 /** 전체 인플루언서 DB를 Excel로 다운로드 — 현재 목록 화면의 필터와 무관하게 전체를 받는다. */
 export default function IHInfluencerExportButton() {
@@ -26,9 +27,9 @@ export default function IHInfluencerExportButton() {
         상태: STATUS_LABEL[inf.status],
         최근협업: inf.recentCollabLabel ?? "",
         협업횟수: inf.collabCount,
-        등록일: inf.created_at?.slice(0, 10) ?? "",
+        등록일: inf.created_at ? kstDate(inf.created_at) : "",
       }));
-      downloadXlsx(`workup_influencers_${new Date().toISOString().slice(0, 10)}.xlsx`, "인플루언서", rows);
+      downloadXlsx(`workup_influencers_${kstDate()}.xlsx`, "인플루언서", rows);
     } finally {
       setLoading(false);
     }

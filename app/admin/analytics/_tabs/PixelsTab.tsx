@@ -2,6 +2,7 @@
 import { useEffect, useState, useCallback, useMemo } from "react";
 import Link from "next/link";
 import ExcludedIpCard from "./ExcludedIpCard";
+import { kstDate, monthStart } from "@/lib/kst";
 
 interface PixelSetting {
   platform: string;
@@ -10,9 +11,7 @@ interface PixelSetting {
 }
 
 function getMonthLabel(offset: number) {
-  const d = new Date();
-  d.setMonth(d.getMonth() - offset);
-  return d.toISOString().slice(0, 7);
+  return monthStart(kstDate(), -offset).slice(0, 7);
 }
 
 interface PlatformConfig {

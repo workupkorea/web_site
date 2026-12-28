@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase-server";
 import { isAdmin } from "@/lib/admin-auth";
+import { addDays, kstDate, kstDayStart } from "@/lib/kst";
 
 export const dynamic = "force-dynamic";
 
@@ -11,16 +12,11 @@ export async function GET() {
 
   const now = new Date();
 
-  const weekAgo = new Date(now);
-  weekAgo.setDate(weekAgo.getDate() - 6);
-  weekAgo.setHours(0, 0, 0, 0);
-  const weekAgoIso = weekAgo.toISOString();
+  const todayStr = kstDate(now);
+  const weekAgoIso = kstDayStart(addDays(todayStr, -6));
 
   // 입고예정: 오늘 ~ 7일 후
-  const todayStr = now.toISOString().slice(0, 10);
-  const weekLater = new Date(now);
-  weekLater.setDate(weekLater.getDate() + 7);
-  const weekLaterStr = weekLater.toISOString().slice(0, 10);
+  const weekLaterStr = addDays(todayStr, 7);
 
   const [
     { count: totalMembers },

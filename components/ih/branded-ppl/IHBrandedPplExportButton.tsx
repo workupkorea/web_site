@@ -3,6 +3,7 @@ import { useState } from "react";
 import type { IHBrandedPplListRow } from "@/lib/ih/collabs";
 import { BRANDED_PPL_STATUS_LABEL, BRANDED_PPL_CATEGORY_LABEL, formatFollowerDisplay } from "@/lib/ih/influencer-shared";
 import { downloadXlsx } from "@/lib/ih/exportXlsx";
+import { kstDate } from "@/lib/kst";
 
 /** 전체 브랜디드 PPL 데이터를 Excel로 다운로드 — 현재 목록 화면의 필터와 무관하게 전체를 받는다. */
 export default function IHBrandedPplExportButton() {
@@ -28,9 +29,9 @@ export default function IHBrandedPplExportButton() {
         단가: r.cost ?? "",
         상태: BRANDED_PPL_STATUS_LABEL[r.status] ?? r.status,
         특징: r.memo ?? "",
-        최근업데이트: r.updatedAt?.slice(0, 10) ?? "",
+        최근업데이트: r.updatedAt ? kstDate(r.updatedAt) : "",
       }));
-      downloadXlsx(`workup_branded_ppl_${new Date().toISOString().slice(0, 10)}.xlsx`, "브랜디드PPL", rows);
+      downloadXlsx(`workup_branded_ppl_${kstDate()}.xlsx`, "브랜디드PPL", rows);
     } finally {
       setLoading(false);
     }

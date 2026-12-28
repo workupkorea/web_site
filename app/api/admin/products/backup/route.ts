@@ -3,6 +3,7 @@ import { ZipArchive } from "archiver";
 import { createAdminClient, mapFromDb } from "@/lib/supabase-server";
 import { isAdmin } from "@/lib/admin-auth";
 import type { Product } from "@/data/products";
+import { kstDate } from "@/lib/kst";
 
 // 상품 데이터에서 참조된 모든 이미지 URL 수집 (중복 제거)
 function collectImageUrls(products: Product[]): string[] {
@@ -87,7 +88,7 @@ export async function GET() {
   const urls = collectImageUrls(products);
   const zipBuffer = await buildZip(products, urls);
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = kstDate();
   return new NextResponse(new Uint8Array(zipBuffer), {
     headers: {
       "Content-Type": "application/zip",

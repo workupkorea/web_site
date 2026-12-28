@@ -1,10 +1,11 @@
 import Link from "next/link";
 import type { IHInfluencerMobileSummary } from "@/lib/ih/influencers";
 import { ACTIVITY_TYPE_LABEL, SPONSOR_STAGE_LABEL, STATUS_LABEL, STATUS_DOT } from "@/lib/ih/influencer-shared";
+import { kstDate } from "@/lib/kst";
 
 function fmtDate(iso: string | null) {
   if (!iso) return "";
-  const [, m, d] = iso.slice(0, 10).split("-");
+  const [, m, d] = kstDate(iso).split("-");
   return `${m}/${d}`;
 }
 

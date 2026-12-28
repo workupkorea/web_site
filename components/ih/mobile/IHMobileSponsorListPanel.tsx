@@ -2,10 +2,11 @@
 import { useMemo, useState } from "react";
 import type { IHSponsorListRow } from "@/lib/ih/collabs";
 import { SPONSOR_STAGE_ORDER, SPONSOR_STAGE_LABEL, SPONSOR_STAGE_COLOR, fmtCostCompact } from "@/lib/ih/influencer-shared";
+import { kstDate } from "@/lib/kst";
 
 function fmtDate(iso: string | null) {
   if (!iso) return "-";
-  const [y, m, d] = iso.slice(0, 10).split("-");
+  const [y, m, d] = kstDate(iso).split("-");
   return `${y.slice(2)}.${m}.${d}`;
 }
 /** 목록의 "상태 날짜" — 업로드일이 입력돼 있으면 그걸(더 최근 단계 기준), 없으면 발송일을 보여준다. */

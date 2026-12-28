@@ -1,5 +1,6 @@
 import { createAdminClient } from "./supabase-server";
 import { seasonOf } from "./arrival-season";
+import { kstDate } from "@/lib/kst";
 
 export type ArrivalStatus = "입고완료" | "입고예정" | "입고지연" | "일정미정" | "대기" | "일정미표기";
 
@@ -441,13 +442,7 @@ export async function addMultipleProducts(
 export async function autoCompleteArrivals(): Promise<string[]> {
   const supabase = createAdminClient();
 
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const todayStr = [
-    today.getFullYear(),
-    String(today.getMonth() + 1).padStart(2, "0"),
-    String(today.getDate()).padStart(2, "0"),
-  ].join("-");
+  const todayStr = kstDate();
 
   // 오늘 이하 날짜이면서 입고예정 상태인 상품 조회 (overrides 포함)
   const [{ data: products }, { data: overrideRows }] = await Promise.all([

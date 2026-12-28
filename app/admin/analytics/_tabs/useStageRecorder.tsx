@@ -5,6 +5,7 @@
  * Chrome 계열은 mp4(H.264)로, 지원하지 않으면 webm으로 저장된다.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
+import { kstDate } from "@/lib/kst";
 
 const W = 1080;
 const H = 1920;
@@ -582,7 +583,7 @@ export function useStageRecorder() {
         )}
         {error && <span className="text-amber-300">{error}</span>}
         {video && (
-          <a className="px-5 py-2.5 rounded-lg bg-[#E5541B] text-white font-bold hover:bg-[#cc4915]" href={video.url} download={`workup-당첨발표-${new Date().toISOString().slice(0, 10)}.${video.ext}`}>
+          <a className="px-5 py-2.5 rounded-lg bg-[#E5541B] text-white font-bold hover:bg-[#cc4915]" href={video.url} download={`workup-당첨발표-${kstDate()}.${video.ext}`}>
             영상 저장 (.{video.ext})
           </a>
         )}

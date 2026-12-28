@@ -6,6 +6,7 @@ import type { Product, MainExpose } from "@/data/products";
 import { mainCategories, subCategoriesByMain } from "@/data/products";
 import CatalogManagerModal from "@/components/admin/CatalogManagerModal";
 import FilterManagerModal from "@/components/admin/FilterManagerModal";
+import { kstDate } from "@/lib/kst";
 
 // 수정 페이지 왕복 시 목록 뷰(페이지/필터/스크롤)를 복원하기 위한 세션 키
 const VIEW_KEY = "admin-products-view";
@@ -41,8 +42,8 @@ function getDateCutoff(preset: DatePreset): Date | null {
 
 function fmtDate(iso?: string) {
   if (!iso) return "-";
-  const parts = iso.slice(0, 10).split("-"); // ["2026","06","15"]
-  if (parts.length !== 3) return iso.slice(0, 10);
+  const parts = kstDate(iso).split("-"); // ["2026","06","15"]
+  if (parts.length !== 3) return kstDate(iso);
   return `${parts[0].slice(2)}.${parts[1]}.${parts[2]}`; // "26.06.15"
 }
 
@@ -520,9 +521,9 @@ export default function AdminProductsPage() {
     } else if (dateStart || dateEnd) {
       list = list.filter(p => {
         if (!p.createdAt) return true;
-        const d = new Date(p.createdAt);
-        if (dateStart && d < new Date(dateStart)) return false;
-        if (dateEnd && d > new Date(dateEnd + "T23:59:59")) return false;
+        const d = kstDate(p.createdAt);
+        if (dateStart && d < dateStart) return false;
+        if (dateEnd && d > dateEnd) return false;
         return true;
       });
     }
@@ -608,13 +609,13 @@ export default function AdminProductsPage() {
       "공급가": p.supplyPrice ?? "",
       "판매상태": p.status ?? "판매중",
       "진열상태": DISPLAY_ON.includes(p.status ?? "판매중") ? "진열함" : "진열안함",
-      "업로드일자": p.createdAt ? p.createdAt.slice(0, 10) : "",
-      "수정일자": (p.updatedAt ?? p.createdAt) ? (p.updatedAt ?? p.createdAt)!.slice(0, 10) : "",
+      "업로드일자": p.createdAt ? kstDate(p.createdAt) : "",
+      "수정일자": (p.updatedAt ?? p.createdAt) ? kstDate((p.updatedAt ?? p.createdAt)!) : "",
     }));
     const ws = XLSX.utils.json_to_sheet(rows);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, "상품목록");
-    const today = new Date().toISOString().slice(0, 10);
+    const today = kstDate();
     XLSX.writeFile(wb, `상품목록_${today}.xlsx`);
   };
 
@@ -634,7 +635,7 @@ export default function AdminProductsPage() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      const today = new Date().toISOString().slice(0, 10);
+      const today = kstDate();
       a.download = `products-backup-${today}.zip`;
       document.body.appendChild(a);
       a.click();

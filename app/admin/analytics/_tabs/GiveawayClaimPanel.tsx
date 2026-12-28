@@ -3,6 +3,7 @@ import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } fr
 import { downloadText, toCsv } from "@/lib/giveaway";
 import type { ClaimDoc } from "@/lib/giveaway-claims";
 import GiveawayCostBox from "./GiveawayCostBox";
+import { kstDate } from "@/lib/kst";
 
 // 당첨자 배송 정보 수집 패널 — 확정된 이벤트 기록의 당첨자에게 고유 링크를 만들어 주고 제출 현황을 보여준다.
 interface RecordLike {
@@ -417,7 +418,7 @@ export default function GiveawayClaimPanel({ record, commentIdByUser = {}, onLoa
       const url = URL.createObjectURL(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
       const a = document.createElement("a");
       a.href = url;
-      a.download = `송장양식_${(record.eventName || "이벤트").replace(/[\\/:*?"<>|]/g, "").slice(0, 30)}_${new Date().toISOString().slice(0, 10)}.xlsx`;
+      a.download = `송장양식_${(record.eventName || "이벤트").replace(/[\\/:*?"<>|]/g, "").slice(0, 30)}_${kstDate()}.xlsx`;
       document.body.appendChild(a);
       a.click();
       a.remove();

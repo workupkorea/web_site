@@ -2,10 +2,11 @@
 import { useMemo, useState } from "react";
 import type { IHBranchMarketingListRow } from "@/lib/ih/collabs";
 import { BRANCH_MKT_STATUS_ORDER, BRANCH_MKT_STATUS_LABEL, BRANCH_MKT_STATUS_COLOR, BRANCH_MKT_STATUS_TEXT_COLOR, fmtCostCompact } from "@/lib/ih/influencer-shared";
+import { kstDate } from "@/lib/kst";
 
 function fmtDate(iso: string | null) {
   if (!iso) return "-";
-  const [y, m, d] = iso.slice(0, 10).split("-");
+  const [y, m, d] = kstDate(iso).split("-");
   return `${y.slice(2)}.${m}.${d}`;
 }
 /** 상태에 따라 날짜 라벨을 다르게 부른다 — 예: 방문예정이면 "방문예정 날짜". */

@@ -6,6 +6,7 @@ import { STATUS_LABEL, STATUS_DOT } from "@/lib/ih/influencer-shared";
 import { KOREA_PROVINCES, SUB_REGIONS } from "@/lib/ih/regions";
 import { useIHMobileSelection } from "../IHMobileSelectionContext";
 import ChannelIcon from "../ChannelIcon";
+import { kstDate } from "@/lib/kst";
 
 const CHANNELS = ["Instagram", "YouTube", "TikTok", "Blog"];
 const STATUSES: (keyof typeof STATUS_LABEL)[] = ["ACTIVE", "INACTIVE", "ENDED", "BLOCKED"];
@@ -28,7 +29,7 @@ function parseRegionFilter(v: string) {
 
 function fmtRecentDate(iso: string | null) {
   if (!iso) return "";
-  const [, m, d] = iso.slice(0, 10).split("-");
+  const [, m, d] = kstDate(iso).split("-");
   return `${Number(m)}/${Number(d)}`;
 }
 

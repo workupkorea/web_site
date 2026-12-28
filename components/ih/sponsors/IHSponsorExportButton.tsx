@@ -3,6 +3,7 @@ import { useState } from "react";
 import type { IHSponsorListRow } from "@/lib/ih/collabs";
 import { SPONSOR_STAGE_LABEL } from "@/lib/ih/influencer-shared";
 import { downloadXlsx } from "@/lib/ih/exportXlsx";
+import { kstDate } from "@/lib/kst";
 
 /** 전체 제품 협찬 데이터를 Excel로 다운로드 — 현재 목록 화면의 필터와 무관하게 전체를 받는다. */
 export default function IHSponsorExportButton() {
@@ -26,9 +27,9 @@ export default function IHSponsorExportButton() {
         비용: s.cost ?? "",
         조회수: s.views ?? "",
         상태: SPONSOR_STAGE_LABEL[s.status] ?? s.status,
-        최근업데이트: s.updatedAt?.slice(0, 10) ?? "",
+        최근업데이트: s.updatedAt ? kstDate(s.updatedAt) : "",
       }));
-      downloadXlsx(`workup_sponsors_${new Date().toISOString().slice(0, 10)}.xlsx`, "제품협찬", rows);
+      downloadXlsx(`workup_sponsors_${kstDate()}.xlsx`, "제품협찬", rows);
     } finally {
       setLoading(false);
     }

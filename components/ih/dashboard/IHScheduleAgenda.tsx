@@ -1,12 +1,9 @@
 import Link from "next/link";
 import type { IHDashboardData } from "@/lib/ih/dashboard";
 import { SPONSOR_STAGE_LABEL, SPONSOR_STAGE_COLOR, BRANCH_MKT_STATUS_LABEL, BRANCH_MKT_STATUS_COLOR } from "@/lib/ih/influencer-shared";
+import { addDays, kstDate } from "@/lib/kst";
 
 const WEEKDAY_LABEL = ["일", "월", "화", "수", "목", "금", "토"];
-
-function toIsoDate(d: Date): string {
-  return d.toISOString().slice(0, 10);
-}
 
 type AgendaEntry = {
   kind: "BRANCH" | "SPONSOR";
@@ -46,16 +43,9 @@ export default function IHScheduleAgenda({
   /** false면 내부 스크롤(최대 높이) 없이 전체를 그대로 펼친다 — 바깥 컨테이너의 스크롤에 맡길 때 사용(모바일 등). */
   scroll?: boolean;
 }) {
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const rangeStart = startDate ? new Date(startDate) : today;
-  rangeStart.setHours(0, 0, 0, 0);
-
-  const days = Array.from({ length: dayCount }, (_, i) => {
-    const d = new Date(rangeStart);
-    d.setDate(d.getDate() + i);
-    return d;
-  });
+  const today = kstDate();
+  const rangeStart = startDate ? kstDate(startDate) : today;
+  const days = Array.from({ length: dayCount }, (_, i) => addDays(rangeStart, i));
 
   const byDate = new Map<string, AgendaEntry[]>();
   for (const b of branchMarketing) {
@@ -85,25 +75,25 @@ export default function IHScheduleAgenda({
     });
   }
 
-  const rows = days.filter((d) => !hideEmptyDays || (byDate.get(toIsoDate(d)) ?? []).length > 0);
+  const rows = days.filter((day) => !hideEmptyDays || (byDate.get(day) ?? []).length > 0);
 
   const list = (
     <div className={`divide-y divide-slate-100 ${scroll ? "max-h-[520px] overflow-y-auto ih-thin-scroll" : ""}`}>
       {rows.length === 0 ? (
         <p className="px-4 py-10 text-center text-[13px] text-slate-400">해당 기간에 예정된 일정이 없습니다.</p>
       ) : (
-        rows.map((d) => {
-          const key = toIsoDate(d);
-          const isToday = key === toIsoDate(today);
+        rows.map((key) => {
+          const d = new Date(`${key}T00:00:00Z`);
+          const isToday = key === today;
           const entries = byDate.get(key) ?? [];
           return (
             <div key={key} className={`flex gap-3 px-4 py-2.5 ${isToday ? "bg-slate-50" : ""}`}>
               <div className="flex-shrink-0 w-11 text-center">
                 <p className={`text-[13px] font-bold tabular-nums leading-none ${isToday ? "text-slate-900" : "text-slate-700"}`}>
-                  {d.getMonth() + 1}/{d.getDate()}
+                  {d.getUTCMonth() + 1}/{d.getUTCDate()}
                 </p>
                 <p className={`mt-0.5 text-[11px] ${isToday ? "text-slate-600 font-semibold" : "text-slate-400"}`}>
-                  {isToday ? "오늘" : WEEKDAY_LABEL[d.getDay()]}
+                  {isToday ? "오늘" : WEEKDAY_LABEL[d.getUTCDay()]}
                 </p>
               </div>
               <div className="min-w-0 flex-1 space-y-1">

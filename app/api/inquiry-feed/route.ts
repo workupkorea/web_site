@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { unstable_cache } from "next/cache";
 import { createAdminClient } from "@/lib/supabase-server";
 import { maskName, genericContent, type FeedItem } from "@/data/inquiryDummy";
+import { kstDate } from "@/lib/kst";
 
 // 공개 엔드포인트: 우측 '문의 현황' 리스트용 통합 피드(더미 + 실제).
 // 실제 문의는 이름만 마스킹하고, 제목은 실제 제목을 그대로 노출한다(관리자 목록과 동일).
@@ -111,7 +112,7 @@ export async function GET(req: Request) {
       if (it.source !== "real") return false;
       if (q && !it.content.toLowerCase().includes(q)) return false;
       if (author && !authorMatches(it.name, author)) return false;
-      const day = it.created_at.slice(0, 10);
+      const day = kstDate(it.created_at);
       if (from && day < from) return false;
       if (to && day > to) return false;
       return true;

@@ -3,9 +3,10 @@ import { useState } from "react";
 import type { IHDashboardData } from "@/lib/ih/dashboard";
 import IHScheduleAgenda from "../dashboard/IHScheduleAgenda";
 import IHModal from "../influencers/IHModal";
+import { kstDate } from "@/lib/kst";
 
 function toIsoDate(d: Date): string {
-  return d.toISOString().slice(0, 10);
+  return kstDate(d);
 }
 function addMonths(d: Date, months: number): Date {
   const next = new Date(d);

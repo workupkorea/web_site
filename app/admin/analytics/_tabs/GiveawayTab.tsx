@@ -25,6 +25,7 @@ import {
   type GwMedia,
   type GwOptions,
 } from "@/lib/giveaway";
+import { kstDate } from "@/lib/kst";
 
 /** 신청 마감 시각(ISO) → "11월 20일(목) 오후 11:59" */
 function fmtDeadlineKo(iso: string): string {
@@ -1503,7 +1504,7 @@ export default function GiveawayTab() {
       flash("fail");
     }
   };
-  const stamp = () => new Date().toISOString().slice(0, 10);
+  const stamp = () => kstDate();
   /** 응모자 CSV — 불러온 댓글 전체(필터 적용 전). "추첨 대상" 열로 조건을 통과한 댓글과 제외된 댓글을 구분한다. */
   const exportParticipants = () => {
     const validSet = new Set(an.valid);
@@ -1642,7 +1643,7 @@ export default function GiveawayTab() {
                       <div className="w-full aspect-square bg-gray-100" />
                     )}
                     <div className="p-2">
-                      <p className="text-[12px] text-gray-400">{m.timestamp ? m.timestamp.slice(0, 10) : ""} · 댓글 {m.comments ?? "-"}</p>
+                      <p className="text-[12px] text-gray-400">{m.timestamp ? kstDate(m.timestamp) : ""} · 댓글 {m.comments ?? "-"}</p>
                       <p className="text-[13px] text-gray-700 line-clamp-2 break-words">{m.caption || "(캡션 없음)"}</p>
                     </div>
                   </button>

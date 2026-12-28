@@ -6,6 +6,7 @@ import { STATUS_LABEL, STATUS_DOT, CHANNEL_OPTIONS, COLLAB_TYPE_ORDER } from "@/
 import { KOREA_PROVINCES, SUB_REGIONS } from "@/lib/ih/regions";
 import ChannelIcon from "../ChannelIcon";
 import type { IHListMeta } from "../IHMobileSelectionContext";
+import { kstDate } from "@/lib/kst";
 
 const COLLAB_TYPE_SHORT_LABEL: Record<string, string> = { SPONSOR: "제품", VISIT: "방문" };
 const DEFAULT_STATUS = "ACTIVE";
@@ -19,7 +20,7 @@ const FOLLOWER_CUSTOM = "__custom__";
 
 function fmtRecentDate(iso: string | null) {
   if (!iso) return "";
-  const [, m, d] = iso.slice(0, 10).split("-");
+  const [, m, d] = kstDate(iso).split("-");
   return `${m}/${d}`;
 }
 // 콘텐츠 유형별로 단가가 여러 개여도 가장 비싼 값 하나만 보여준다(간결하게).

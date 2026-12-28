@@ -1,3 +1,4 @@
+import { kstDate } from "@/lib/kst";
 // Dashboard 표시용 포맷 헬퍼 — 0/null 값은 억지로 숫자를 만들지 않고 "-" 로 표시한다.
 export function fmtNumber(n: number | null | undefined): string {
   if (n == null) return "-";
@@ -11,14 +12,14 @@ export function fmtWon(n: number | null | undefined): string {
 
 export function fmtDate(iso: string | null | undefined): string {
   if (!iso) return "-";
-  const [y, m, d] = iso.slice(0, 10).split("-");
+  const [y, m, d] = kstDate(iso).split("-");
   return `${y.slice(2)}.${m}.${d}`;
 }
 
 /** "08/14" 형태 — 업로드 예정 일정 리스트용 */
 export function fmtMonthDay(iso: string | null | undefined): string {
   if (!iso) return "-";
-  const [, m, d] = iso.slice(0, 10).split("-");
+  const [, m, d] = kstDate(iso).split("-");
   return `${m}/${d}`;
 }
 

@@ -4,6 +4,7 @@ import { ZipArchive } from "archiver";
 import { createAdminClient } from "@/lib/supabase-server";
 import { isAdmin } from "@/lib/admin-auth";
 import { SUPPORT_BUCKET, SUPPORT_FILE_KINDS, type SupportFile } from "@/lib/branch-support";
+import { kstDate } from "@/lib/kst";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -49,7 +50,7 @@ export async function GET(req: Request) {
     await archive.finalize();
   })().catch(() => archive.abort());
 
-  const label = id ? `${safe(rows[0].stores?.name ?? "지점")}_증빙` : `지점마케팅지원_증빙_${new Date().toISOString().slice(0, 10)}`;
+  const label = id ? `${safe(rows[0].stores?.name ?? "지점")}_증빙` : `지점마케팅지원_증빙_${kstDate()}`;
   return new Response(Readable.toWeb(archive) as unknown as ReadableStream, {
     headers: {
       "Content-Type": "application/zip",

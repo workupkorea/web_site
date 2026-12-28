@@ -3,6 +3,7 @@ import { useEffect, useState, useMemo, useCallback } from "react";
 import Link from "next/link";
 import MemberCreateForm from "./MemberCreateForm";
 import TempPasswordModal from "@/components/admin/TempPasswordModal";
+import { kstDate, kstDateTime } from "@/lib/kst";
 
 interface Member {
   id: number;
@@ -69,7 +70,7 @@ function daysSince(iso?: string) {
 
 function fmtDate(iso?: string) {
   if (!iso) return "-";
-  return iso.slice(0, 16).replace("T", " ");
+  return kstDateTime(iso);
 }
 
 function EditModal({ member, onSave, onClose }: {
@@ -200,8 +201,8 @@ export default function ListTab() {
     }
     if (gradeFilter  !== "전체") list = list.filter(m => m.grade === gradeFilter);
     if (statusFilter !== "전체") list = list.filter(m => m.status === statusFilter);
-    if (dateStart) list = list.filter(m => m.created_at >= dateStart);
-    if (dateEnd)   list = list.filter(m => m.created_at <= dateEnd + "T23:59:59");
+    if (dateStart) list = list.filter(m => kstDate(m.created_at) >= dateStart);
+    if (dateEnd)   list = list.filter(m => kstDate(m.created_at) <= dateEnd);
     if (accessFilter !== "all") list = list.filter(m => matchAccess(accessFilter, m.last_login_at));
     list.sort((a, b) => {
       const av = (a[sortKey] ?? "") as string, bv = (b[sortKey] ?? "") as string;
@@ -495,7 +496,7 @@ export default function ListTab() {
                     </td>
                     <td className="px-2.5 py-3 whitespace-nowrap">
                       <span className={`text-[14px] font-semibold ${m.last_login_at ? "text-gray-700" : "text-gray-300"}`}>{daysSince(m.last_login_at)}</span>
-                      {m.last_login_at && <span className="block text-[12px] text-gray-400">{m.last_login_at.slice(0, 16).replace("T", " ")}</span>}
+                      {m.last_login_at && <span className="block text-[12px] text-gray-400">{kstDateTime(m.last_login_at)}</span>}
                     </td>
                     <td className="px-2.5 py-3">
                       <div className="flex flex-wrap items-center gap-1.5 justify-end">

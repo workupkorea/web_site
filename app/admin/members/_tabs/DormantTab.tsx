@@ -3,6 +3,7 @@ import { useEffect, useState, useMemo, useCallback } from "react";
 import Link from "next/link";
 import TempPasswordModal from "@/components/admin/TempPasswordModal";
 import { isDormantCandidate } from "@/lib/member-dormancy";
+import { kstDate } from "@/lib/kst";
 
 interface Member {
   id: number;
@@ -22,7 +23,7 @@ function daysSince(iso?: string) {
 
 function fmtDate(iso?: string) {
   if (!iso) return "-";
-  return iso.slice(0, 10);
+  return kstDate(iso);
 }
 
 export default function DormantTab() {

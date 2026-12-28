@@ -5,6 +5,7 @@ import type { IHBranchMarketingListRow, IHBranchOption } from "@/lib/ih/collabs"
 import { summarizeBranchPerformance } from "@/lib/ih/collabs";
 import { BRANCH_MKT_STATUS_ORDER, BRANCH_MKT_STATUS_LABEL, BRANCH_MKT_STATUS_COLOR, fmtCostCompact } from "@/lib/ih/influencer-shared";
 import { useIHMobileSelection } from "../IHMobileSelectionContext";
+import { kstDate } from "@/lib/kst";
 
 const PAGE_SIZE = 20;
 const selectCls = "rounded-md border border-slate-200 px-2.5 py-1.5 text-[13.5px] text-slate-700 bg-white";
@@ -22,7 +23,7 @@ const DEFAULT_FILTERS: Filters = { branchId: "", influencerQ: "", status: "", co
 // "상태 날짜" 컬럼 전용 — 연도 없이 월.일만 표기.
 function fmtDate(iso: string | null) {
   if (!iso) return "-";
-  const [, m, d] = iso.slice(0, 10).split("-");
+  const [, m, d] = kstDate(iso).split("-");
   return `${m}.${d}`;
 }
 

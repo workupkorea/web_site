@@ -6,6 +6,7 @@ import AckButton from "./_components/AckButton";
 import { isAdmin } from "@/lib/admin-auth";
 import { getLatestCampaign, getOpenCampaign, getStoreApplication, getStoreByToken } from "@/lib/branch-support-server";
 import { fmtWon, makeSampleApplication, type SupportStatus } from "@/lib/branch-support";
+import { kstDate } from "@/lib/kst";
 
 type Props = { params: Promise<{ token: string }>; searchParams: Promise<{ preview?: string; sample?: string }> };
 
@@ -97,7 +98,7 @@ export default async function BranchSupportPage({ params, searchParams }: Props)
                 <dl className="mt-3 text-[12.5px] text-gray-500 space-y-0.5">
                   <div>인플루언서: @{application.influencer_handle} (팔로워 {application.followers.toLocaleString()}명)</div>
                   <div>촬영비: {fmtWon(application.cost)}</div>
-                  <div>신청일: {application.created_at.slice(0, 10)}</div>
+                  <div>신청일: {kstDate(application.created_at)}</div>
                 </dl>
               </section>
             )}

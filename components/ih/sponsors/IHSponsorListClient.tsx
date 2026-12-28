@@ -6,6 +6,7 @@ import type { IHSponsorListRow } from "@/lib/ih/collabs";
 import { summarizeSponsorPerformance } from "@/lib/ih/collabs";
 import { SPONSOR_STAGE_ORDER, SPONSOR_STAGE_SELECTABLE_ORDER, SPONSOR_STAGE_LABEL, SPONSOR_STAGE_COLOR } from "@/lib/ih/influencer-shared";
 import { useIHMobileSelection } from "../IHMobileSelectionContext";
+import { kstDate } from "@/lib/kst";
 
 const PAGE_SIZE = 20;
 const selectCls = "rounded-md border border-slate-200 px-2.5 py-1.5 text-[13.5px] text-slate-700 bg-white";
@@ -24,7 +25,7 @@ const DEFAULT_FILTERS: Filters = { influencerQ: "", productQ: "", status: "", co
 // "상태 날짜" 컬럼 전용 — 연도 없이 월.일만 표기.
 function fmtDate(iso: string | null) {
   if (!iso) return "-";
-  const [, m, d] = iso.slice(0, 10).split("-");
+  const [, m, d] = kstDate(iso).split("-");
   return `${m}.${d}`;
 }
 function fmtWon(n: number | null) {
@@ -240,7 +241,7 @@ export default function IHSponsorListClient() {
 
       const products = new Set(rows.map((r) => r.product));
       const productLabel = products.size === 1 ? [...products][0] : "제품다수";
-      const yymmdd = new Date().toISOString().slice(2, 10).replace(/-/g, "");
+      const yymmdd = kstDate().slice(2).replace(/-/g, "");
       XLSX.writeFile(wb, `${yymmdd}_택배발송리스트_${productLabel}_${rows.length}명.xlsx`);
     } finally {
       setInvoiceDownloading(false);

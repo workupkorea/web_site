@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import IHModal from "./IHModal";
 import { TAX_TYPE_OPTIONS } from "@/lib/ih/influencer-shared";
 import IHNumberInput from "../IHNumberInput";
+import { kstDate } from "@/lib/kst";
 
 const inputCls = "w-full rounded-md border border-slate-200 px-3 py-2 text-[14.5px] outline-none focus:border-slate-400";
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
@@ -15,7 +16,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   );
 }
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => kstDate();
 
 /** "+ 단가 등록" — 항상 새 이력을 추가한다(기존 단가를 덮어쓰지 않음, Phase 1 결정사항). */
 export default function IHRateRegisterModal({ influencerId, onClose }: { influencerId: number; onClose: () => void }) {

@@ -5,6 +5,7 @@ import type { IHDashboardData, IHIntegratedDashboardData, IHDashboardTypeStat, I
 import { DASHBOARD_TYPE_COST_CRITERIA } from "@/lib/ih/dashboard";
 import { fmtCostCompact } from "@/lib/ih/influencer-shared";
 import IHScheduleAgenda from "../dashboard/IHScheduleAgenda";
+import { kstDate } from "@/lib/kst";
 
 function fmtNumber(n: number | null | undefined) {
   if (n == null) return "-";
@@ -19,7 +20,7 @@ function fmtWon(n: number | null | undefined) {
   return `${n.toLocaleString("ko-KR")}원`;
 }
 function toIsoDate(d: Date): string {
-  return d.toISOString().slice(0, 10);
+  return kstDate(d);
 }
 function addMonths(d: Date, months: number): Date {
   const next = new Date(d);

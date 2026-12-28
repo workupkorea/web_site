@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { IHBranchMarketingListItem } from "@/lib/ih/dashboard";
 import { fmtMonthDay, fmtDDay, fmtNumber, fmtWon } from "./format";
 import { BRANCH_MKT_STATUS_LABEL, BRANCH_MKT_STATUS_COLOR } from "@/lib/ih/influencer-shared";
+import { kstDate } from "@/lib/kst";
 
 /** 우선순위 섹션 공통 래퍼 — 제목 + (선택)부제 + 리스트/빈 상태를 감싼다. */
 export function IHListSection({
@@ -26,7 +27,7 @@ export function IHListSection({
 
 function daysRemainingFrom(dateStr: string | null): number | null {
   if (!dateStr) return null;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = kstDate();
   const due = new Date(dateStr + "T00:00:00");
   const now = new Date(today + "T00:00:00");
   return Math.round((due.getTime() - now.getTime()) / 86400000);

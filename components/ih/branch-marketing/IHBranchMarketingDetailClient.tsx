@@ -2,10 +2,11 @@
 import Link from "next/link";
 import type { IHBranchMarketingDetail } from "@/lib/ih/collabs";
 import { BRANCH_MKT_STATUS_LABEL } from "@/lib/ih/influencer-shared";
+import { kstDate } from "@/lib/kst";
 
 function fmtDate(iso: string | null) {
   if (!iso) return "-";
-  const [y, m, d] = iso.slice(0, 10).split("-");
+  const [y, m, d] = kstDate(iso).split("-");
   return `${y.slice(2)}.${m}.${d}`;
 }
 function fmtWon(n: number | null) {

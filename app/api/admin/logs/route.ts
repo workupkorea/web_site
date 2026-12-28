@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase-server";
 import { isAdmin } from "@/lib/admin-auth";
+import { kstDayEnd, kstDayStart } from "@/lib/kst";
 
 // 관리자 활동 로그(감사 로그) 조회
 // 필터: q(담당자/내용 검색), action, resource, dateStart, dateEnd · 페이지네이션
@@ -26,8 +27,8 @@ export async function GET(req: Request) {
     if (action && action !== "all")     query = query.eq("action", action);
     if (resource && resource !== "all") query = query.eq("resource", resource);
     if (q)         query = query.or(`summary.ilike.%${q}%,actor_name.ilike.%${q}%,target.ilike.%${q}%`);
-    if (dateStart) query = query.gte("created_at", dateStart);
-    if (dateEnd)   query = query.lte("created_at", dateEnd + "T23:59:59");
+    if (dateStart) query = query.gte("created_at", kstDayStart(dateStart));
+    if (dateEnd)   query = query.lte("created_at", kstDayEnd(dateEnd));
 
     const from = (page - 1) * pageSize;
     query = query.range(from, from + pageSize - 1);

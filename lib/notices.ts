@@ -5,6 +5,7 @@ import { createAdminClient } from "./supabase-server";
 import { logAudit } from "./audit-server";
 import { sendPushToAllStores } from "./push";
 import { todayKST } from "@/lib/store-changes";
+import { addDays, monthStart } from "@/lib/kst";
 
 export type NoticeStatus = "대기" | "진행중" | "마감";
 export type PassStatus = "출고" | "패스";
@@ -371,7 +372,7 @@ export async function getStorePassHistoryByToken(
 
   const mm = String(month).padStart(2, "0");
   const startDate = `${year}-${mm}-01`;
-  const endDate = new Date(year, month, 0).toISOString().slice(0, 10);
+  const endDate = addDays(monthStart(`${year}-${String(month).padStart(2, "0")}-01`, 1), -1);
 
   const { data: noticeRows } = await sb
     .from("notices")
