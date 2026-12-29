@@ -1346,7 +1346,7 @@ function UploadPanel({
 }
 
 // ─── 메인 ─────────────────────────────────────────────────────────────────────
-export default function ArrivalTab({ seasonPicker }: { seasonPicker?: ReactNode }) {
+export default function ArrivalTab({ seasonPicker, syncClosedSeason }: { seasonPicker?: ReactNode; syncClosedSeason?: string }) {
   const [products,       setProducts]       = useState<ArrivalProduct[]>([]);
   const [loading,        setLoading]        = useState(true);
   const [editProduct,    setEditProduct]    = useState<ArrivalProduct | null>(null);
@@ -1518,6 +1518,8 @@ export default function ArrivalTab({ seasonPicker }: { seasonPicker?: ReactNode 
   };
 
   const handleSyncFromSheet = async () => {
+    // 연결된 시트가 없는 시즌은 가져올 것이 없으므로 안내만 한다
+    if (syncClosedSeason) { alert(`${syncClosedSeason} 시즌은 구글 동기화가 종료되었습니다.`); return; }
     if (!confirm("구글 시트에서 전체 상품 데이터를 가져옵니다.\n기존 데이터가 시트 내용으로 교체됩니다. 계속하시겠습니까?")) return;
 
     const beforeSnapshot = [...products];

@@ -6,7 +6,7 @@ import ArrivalTab from "./ArrivalTab";
 import SeasonSnapshot from "./SeasonSnapshot";
 import AddSeasonDialog from "./AddSeasonDialog";
 
-type Meta = { current: string; seasons: string[]; defaultSeason: string; canAddSeason: boolean };
+type Meta = { current: string; seasons: string[]; defaultSeason: string; canAddSeason: boolean; syncClosed: boolean };
 
 export default function ArrivalScreen() {
   const [meta, setMeta] = useState<Meta | null>(null);
@@ -73,7 +73,7 @@ export default function ArrivalScreen() {
   return (
     <>
       {season === meta.current
-        ? <ArrivalTab seasonPicker={picker} />
+        ? <ArrivalTab seasonPicker={picker} syncClosedSeason={meta.syncClosed ? meta.current : undefined} />
         : <SeasonSnapshot key={season} season={season} seasonPicker={picker} />}
       {adding && <AddSeasonDialog current={meta.current} defaultSeason={meta.defaultSeason} onClose={() => setAdding(false)} />}
     </>

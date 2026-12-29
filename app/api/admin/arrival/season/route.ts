@@ -13,8 +13,8 @@ const failed = (e: unknown) => NextResponse.json({ error: e instanceof Error ? e
 async function listSeasons() {
   // 보관 테이블을 아직 만들지 않았어도 현재 시즌 화면은 열려야 한다
   const archived = await listSnapshotSeasons().catch(() => []);
-  const { dataSeason } = await getSeasonConfigOrDefault();
-  return { current: dataSeason, seasons: [...new Set([dataSeason, ...archived.map(a => a.season)])] };
+  const { dataSeason, sheet } = await getSeasonConfigOrDefault();
+  return { current: dataSeason, syncClosed: !sheet, seasons: [...new Set([dataSeason, ...archived.map(a => a.season)])] };
 }
 
 export async function GET(req: NextRequest) {
@@ -24,7 +24,7 @@ export async function GET(req: NextRequest) {
     const season = req.nextUrl.searchParams.get("season");
     if (season) return NextResponse.json({ products: (await getSeasonSnapshot(season)) ?? [] });
 
-    const [{ current, seasons }, { data }] = await Promise.all([
+    const [{ current, seasons, syncClosed }, { data }] = await Promise.all([
       listSeasons(),
       createAdminClient().from("site_settings").select("config").eq("section", SECTION).maybeSingle(),
     ]);
@@ -32,6 +32,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({
       current,
       seasons,
+      syncClosed,
       canAddSeason: await isSuperAdmin(),
       defaultSeason: saved && seasons.includes(saved) ? saved : current,
     });

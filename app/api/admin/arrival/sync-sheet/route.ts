@@ -418,7 +418,7 @@ export async function POST(req: Request) {
     }
     if (!sheet) {
       return NextResponse.json(
-        { error: "연결된 구글 시트가 없습니다. 시즌 추가에서 시트를 연결해주세요." },
+        { error: `${config.dataSeason} 시즌은 구글 동기화가 종료되었습니다.` },
         { status: 409 }
       );
     }
