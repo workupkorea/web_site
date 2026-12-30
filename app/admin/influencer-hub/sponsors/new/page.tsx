@@ -13,7 +13,7 @@ export default async function IHSponsorNewPage({ searchParams }: { searchParams:
         </svg>
         제품 협찬
       </Link>
-      <h1 className="text-[19px] font-bold text-slate-900 tracking-tight mb-4">협찬 등록</h1>
+      <h1 className="text-xl font-bold text-slate-900 mb-4">협찬 등록</h1>
       <IHSponsorForm mode="create" initialInfluencerId={Number.isFinite(initialInfluencerId) ? initialInfluencerId : undefined} />
     </div>
   );

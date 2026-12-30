@@ -147,7 +147,7 @@ export default function CoverAndDetailImagesField({
         {coverButtonPosition === "below" ? (
           /* 박스 자체 클릭으로 업로드 — 별도 버튼 없음 */
           <label
-            className={`relative block rounded-lg overflow-hidden border bg-gray-50 flex-shrink-0 cursor-pointer group ${dragTarget === "cover" ? "border-[#303236] ring-2 ring-[#303236]/30" : "border-gray-200"}`}
+            className={`relative block rounded-lg overflow-hidden border bg-gray-50 flex-shrink-0 cursor-pointer group ${dragTarget === "cover" ? "border-blue-600 ring-2 ring-[#303236]/30" : "border-gray-200"}`}
             style={boxStyle}
             {...dropProps("cover", (files) => handleCoverChange(files[0]))}
           >
@@ -199,7 +199,7 @@ export default function CoverAndDetailImagesField({
           /* 기존 side 배치 — 박스 + 버튼 나란히 */
           <div className="flex items-center gap-3">
             <div
-              className={`relative rounded-lg overflow-hidden border bg-gray-50 flex-shrink-0 ${dragTarget === "cover" ? "border-[#303236] ring-2 ring-[#303236]/30" : "border-gray-200"}`}
+              className={`relative rounded-lg overflow-hidden border bg-gray-50 flex-shrink-0 ${dragTarget === "cover" ? "border-blue-600 ring-2 ring-[#303236]/30" : "border-gray-200"}`}
               style={boxStyle}
               {...dropProps("cover", (files) => handleCoverChange(files[0]))}
             >
@@ -269,7 +269,7 @@ export default function CoverAndDetailImagesField({
             </div>
           ))}
           <label
-            className={`flex items-center justify-center border-2 border-dashed rounded-lg text-[11px] text-gray-400 text-center cursor-pointer hover:border-gray-300 px-1 ${compactDetail ? "w-14 h-14" : "w-20 h-20"} ${dragTarget === "detail" ? "border-[#303236] bg-gray-50" : "border-gray-200"}`}
+            className={`flex items-center justify-center border-2 border-dashed rounded-lg text-[11px] text-gray-400 text-center cursor-pointer hover:border-gray-300 px-1 ${compactDetail ? "w-14 h-14" : "w-20 h-20"} ${dragTarget === "detail" ? "border-blue-600 bg-gray-50" : "border-gray-200"}`}
             {...dropProps("detail", handleDetailAdd)}
           >
             {uploadingDetail ? "업로드 중..." : "+ 추가"}

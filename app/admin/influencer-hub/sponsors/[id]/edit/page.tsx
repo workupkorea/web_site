@@ -18,7 +18,7 @@ export default async function IHSponsorEditPage({ params }: { params: Promise<{ 
         </svg>
         협찬 상세
       </Link>
-      <h1 className="text-[19px] font-bold text-slate-900 tracking-tight mb-4">협찬 수정</h1>
+      <h1 className="text-xl font-bold text-slate-900 mb-4">협찬 수정</h1>
       <IHSponsorForm mode="edit" sponsor={sponsor} />
     </div>
   );

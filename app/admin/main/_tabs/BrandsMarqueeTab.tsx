@@ -1,5 +1,6 @@
 "use client";
 import { useState, useEffect, useCallback } from "react";
+import TabActions from "@/components/admin/TabActions";
 import Link from "next/link";
 import { DEFAULT_BRAND_MARQUEE_CONFIG, type BrandMarqueeConfig } from "@/lib/brand-marquee";
 
@@ -14,6 +15,8 @@ export default function AdminBrandMarqueePage() {
   const [saving, setSaving] = useState(false);
   const [dbMissing, setDbMissing] = useState(false);
   const [msg, setMsg] = useState("");
+  const [query, setQuery] = useState("");
+  const [dragFrom, setDragFrom] = useState<number | null>(null);
 
   const flash = (t: string) => { setMsg(t); setTimeout(() => setMsg(""), 2500); };
 
@@ -56,6 +59,8 @@ export default function AdminBrandMarqueePage() {
   const included = cfg.brandIds.map((id) => byId.get(String(id))).filter((b): b is BrandRow => !!b);
   const includedIds = new Set(cfg.brandIds.map(String));
   const selectable = brands.filter((b) => !includedIds.has(String(b.id)));
+  const q = query.trim().toLowerCase();
+  const matched = q ? selectable.filter((b) => b.name.toLowerCase().includes(q)) : selectable;
 
   const addBrand = (id: string | number) => {
     setCfg((prev) => ({ ...prev, brandIds: [...prev.brandIds, String(id)] }));
@@ -71,6 +76,16 @@ export default function AdminBrandMarqueePage() {
     setCfg((prev) => ({ ...prev, brandIds: next }));
   };
 
+  const dropAt = (to: number) => {
+    if (dragFrom === null || dragFrom === to) return;
+    // 화면에 보이는 순서(included) 기준으로 옮긴다
+    const next = included.map((b) => String(b.id));
+    const [moved] = next.splice(dragFrom, 1);
+    next.splice(to, 0, moved);
+    setCfg((prev) => ({ ...prev, brandIds: next }));
+    setDragFrom(null);
+  };
+
   if (loading) return <div className="p-6 text-sm text-gray-400">불러오는 중...</div>;
 
   if (dbMissing) {
@@ -82,35 +97,41 @@ export default function AdminBrandMarqueePage() {
   }
 
   return (
-    <div className="max-w-3xl">
-      <div className="flex items-start justify-between mb-6">
-        <div>
-          <h1 className="text-3xl font-bold text-gray-900">브랜드 로고 영역</h1>
-          <p className="mt-1 text-sm text-gray-500">
-            매장검색 바로 아래, 브랜드 로고가 무한 마퀴로 흐르는 영역입니다. 여기서는 어떤 브랜드를 어떤 순서로 보여줄지만 정합니다.
-          </p>
-        </div>
-        <div className="flex items-center gap-3">
-          {msg && <span className="text-sm font-medium text-green-600">{msg}</span>}
-          <button
-            onClick={save}
-            disabled={saving}
-            className="px-5 py-2.5 bg-blue-600 text-white text-sm font-semibold rounded-lg hover:bg-blue-700 disabled:opacity-50 transition-colors shadow-sm"
-          >
-            {saving ? "저장 중..." : "저장"}
-          </button>
-        </div>
-      </div>
+    <div className="w-full pt-1">
+      <h2 className="sr-only">브랜드 로고 영역</h2>
+      <TabActions>
+        {msg && <span className="text-sm font-medium text-green-600">{msg}</span>}
+        <button
+          onClick={save}
+          disabled={saving}
+          className="min-h-9 px-5 bg-blue-600 text-white text-sm font-semibold rounded-lg hover:bg-blue-700 disabled:opacity-50 transition-colors shadow-sm"
+        >
+          {saving ? "저장 중..." : "저장"}
+        </button>
+      </TabActions>
 
       <div className="mb-6 rounded-lg border border-slate-200 bg-white p-5">
-        <label className="block text-sm font-semibold text-slate-700 mb-2">섹션 제목</label>
+        <div className="flex flex-wrap items-center gap-4">
+        <label className="text-sm font-semibold text-slate-700">섹션 제목</label>
         <input
           type="text"
           value={cfg.title}
           onChange={(e) => setCfg((prev) => ({ ...prev, title: e.target.value }))}
-          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500"
+          className="min-w-0 max-w-xl flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500"
           placeholder="워크업에서 만나는 브랜드"
         />
+        </div>
+        <ul aria-label="마퀴 미리보기" className="mt-4 flex gap-3 overflow-x-auto border-t border-slate-100 pt-4 pb-1">
+          {included.map((b) => (
+            <li key={b.id} className="flex h-11 flex-shrink-0 items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3">
+              {b.logo_url && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={b.logo_url} alt="" loading="lazy" className="h-6 w-auto max-w-[80px] object-contain" />
+              )}
+              <span className="whitespace-nowrap text-sm font-semibold text-slate-700">{b.name}</span>
+            </li>
+          ))}
+        </ul>
       </div>
 
       <div className="mb-4 text-xs text-slate-500 bg-slate-50 border border-slate-200 rounded-lg px-4 py-3">
@@ -129,7 +150,17 @@ export default function AdminBrandMarqueePage() {
               <li className="px-4 py-6 text-xs text-slate-400 text-center">오른쪽에서 브랜드를 추가하세요.</li>
             )}
             {included.map((b, i) => (
-              <li key={b.id} className="flex items-center gap-3 px-4 py-2.5">
+              <li
+                key={b.id}
+                draggable
+                onDragStart={() => setDragFrom(i)}
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={() => dropAt(i)}
+                onDragEnd={() => setDragFrom(null)}
+                className="flex items-center gap-3 px-4 py-2.5"
+              >
+                <span aria-hidden="true" className="cursor-grab text-slate-300">⠿</span>
+                <span className="w-5 flex-shrink-0 text-center text-xs font-semibold text-slate-400">{i + 1}</span>
                 {b.logo_url
                   // eslint-disable-next-line @next/next/no-img-element
                   ? <img src={b.logo_url} alt="" className="h-8 w-8 object-contain flex-shrink-0 bg-slate-50 rounded" />
@@ -143,7 +174,7 @@ export default function AdminBrandMarqueePage() {
                     <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" /></svg>
                   </button>
                 </div>
-                <button onClick={() => removeBrand(String(b.id))} className="text-slate-300 hover:text-red-500 flex-shrink-0 text-lg leading-none px-1" title="제외">×</button>
+                <button onClick={() => removeBrand(String(b.id))} className="min-h-9 flex-shrink-0 px-2 text-xs font-medium text-slate-500 hover:text-red-500">제외</button>
               </li>
             ))}
           </ul>
@@ -151,14 +182,22 @@ export default function AdminBrandMarqueePage() {
 
         {/* 추가 가능 목록 */}
         <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
-          <div className="px-4 py-3 border-b border-slate-100">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 border-b border-slate-100">
             <h2 className="text-sm font-semibold text-slate-700">추가 가능 ({selectable.length})</h2>
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              aria-label="브랜드 검색"
+              placeholder="브랜드 검색"
+              className="w-56 max-w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm outline-none focus:border-blue-500"
+            />
           </div>
           <ul className="divide-y divide-slate-100 max-h-[420px] overflow-y-auto">
-            {selectable.length === 0 && (
-              <li className="px-4 py-6 text-xs text-slate-400 text-center">추가할 수 있는 브랜드가 없습니다.</li>
+            {matched.length === 0 && (
+              <li className="px-4 py-6 text-xs text-slate-400 text-center">{q ? "검색 결과가 없습니다." : "추가할 수 있는 브랜드가 없습니다."}</li>
             )}
-            {selectable.map((b) => (
+            {matched.map((b) => (
               <li key={b.id} className="flex items-center gap-3 px-4 py-2.5">
                 {b.logo_url
                   // eslint-disable-next-line @next/next/no-img-element

@@ -1,7 +1,10 @@
 "use client";
 import { useState, useEffect, useRef } from "react";
+import TabActions from "@/components/admin/TabActions";
 import Link from "next/link";
 import { HERO_PANEL_WIDTH_RATIO, heroPanelHeight } from "@/lib/heroPanel";
+import { isCampaignActive, normalizeHomeLayout, passesIdFilter, resolveHomeLayout, type HomeLayoutConfig } from "@/lib/home-layout";
+import { kstDate } from "@/lib/kst";
 import {
   type Banner, type HeroTag, type ProductItem, type SearchProduct,
   emptyBanner, uid,
@@ -478,6 +481,9 @@ function InfoTip({ children }: { children: React.ReactNode }) {
 // 추가 이미지 타일 너비(px)
 const EXTRA_TILE_W = 130;
 
+// PC·모바일 공용 기획전 대배너 가이드 (1500×2000, 글자 없는 색 구역)
+const HERO_GUIDE_URL = "/guides/editorial-hero-guide.png";
+
 function HeroEditor({ hero, onChange, products, productSection }: {
   hero: EditorialBlock["hero"];
   productSection?: React.ReactNode;
@@ -487,7 +493,9 @@ function HeroEditor({ hero, onChange, products, productSection }: {
   const [posView, setPosView] = useState<"pc" | "mobile">("pc");
   // PC 이미지 따로 등록 모드. 이미지가 아직 없는 새 블록은 처음부터 켜 둔다
   // (image_url_pc 가 빈 값이면 체크 상태를 저장할 수 없어서, 화면 상태로 따로 관리).
-  const [pcMode, setPcMode] = useState(!!hero.image_url_pc || !hero.image_url);
+  // 기본은 한 장으로 통일 — PC 전용 이미지가 있는 기획전만 켜진 상태로 연다.
+  const [pcMode, setPcMode] = useState(!!hero.image_url_pc);
+  const [showGuide, setShowGuide] = useState(false); // 공용 이미지 가이드
   // 실제 PC 히어로 패널은 "화면 폭의 약 절반 × 화면 높이"(FeatureHeroLayout)라 object-cover로 아래가 잘린다.
   // 미리보기도 현재 브라우저 창 기준 같은 비율로 맞춰, 보이는 그대로 노출 위치를 조정하게 한다.
   const [pcPanelRatio, setPcPanelRatio] = useState("1/1");
@@ -634,12 +642,29 @@ function HeroEditor({ hero, onChange, products, productSection }: {
     const list = hero[key] ?? [];
     const ratio = key === "image_urls" && hasPc ? "3/4" : "8/9";
     return (
-      <div className="space-y-2 flex-1 min-w-0">
+      <div data-extras className="space-y-2 flex-1 min-w-0">
+        <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-[11px] font-semibold text-gray-700">
           {label} ({list.length}장)
           <InfoTip>2장 이상이면 약 7초마다 교체됩니다. 제품 태그는 대표 이미지일 때만 보입니다. 권장 {key === "image_urls" && hasPc ? "950 × 1280px (3:4)" : "1600 × 1800px (8:9)"}</InfoTip>
         </p>
-        <div className="flex flex-wrap gap-2">
+        {list.length > 1 && (
+          <div className="flex gap-1">
+            {([["이전", -1], ["다음", 1]] as const).map(([text, dir]) => (
+              <button key={text} type="button"
+                onClick={(e) => {
+                  const track = e.currentTarget.closest("[data-extras]")?.querySelector("[data-track]");
+                  track?.scrollBy({ left: dir * track.clientWidth * 0.8, behavior: "smooth" });
+                }}
+                className="min-h-8 rounded-md border border-gray-200 bg-white px-3 text-[11px] font-semibold text-gray-600 hover:bg-gray-50">
+                {text}
+              </button>
+            ))}
+          </div>
+        )}
+        </div>
+        {/* 한 줄로 놓고 옆으로 넘겨 본다 */}
+        <div data-track className="flex snap-x gap-2 overflow-x-auto pb-2">
           {list.map((url, i) => (
             <div
               key={`${url}-${i}`}
@@ -653,7 +678,7 @@ function HeroEditor({ hero, onChange, products, productSection }: {
                 dragFrom.current = null;
                 moveExtra(key, f.i, i);
               }}
-              className="relative rounded-md overflow-hidden border border-gray-200 cursor-grab active:cursor-grabbing"
+              className="relative flex-shrink-0 snap-start rounded-md overflow-hidden border border-gray-200 cursor-grab active:cursor-grabbing"
               style={{ width: EXTRA_TILE_W, aspectRatio: ratio }}
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -675,7 +700,7 @@ function HeroEditor({ hero, onChange, products, productSection }: {
               </div>
             </div>
           ))}
-          <div style={{ width: EXTRA_TILE_W }}>
+          <div className="flex-shrink-0 snap-start" style={{ width: EXTRA_TILE_W }}>
             <ImageField
               label=""
               hint=""
@@ -704,21 +729,57 @@ function HeroEditor({ hero, onChange, products, productSection }: {
               const on = (hero.image_order ?? "sequential") === v;
               return (
                 <button key={v} type="button" onClick={() => onChange({ image_order: v })}
-                  className={`px-3 py-1 text-[11px] font-semibold transition-colors ${on ? "bg-[#303236] text-white" : "bg-white text-gray-500 hover:bg-gray-50"}`}>
+                  className={`px-3 py-1 text-[11px] font-semibold transition-colors ${on ? "bg-blue-600 text-white" : "bg-white text-gray-500 hover:bg-gray-50"}`}>
                   {label}
                 </button>
               );
             })}
           </div>
           <InfoTip>순서대로: 대표 → 추가 이미지 1, 2, 3… 순서로 노출. 랜덤: 교체될 때마다 무작위로 선택합니다. 2장 이상일 때 적용되며 모바일·PC에 함께 적용됩니다.</InfoTip>
+          <div className="ml-auto flex gap-2">
+            <button type="button" onClick={() => setShowGuide((v) => !v)} aria-pressed={showGuide}
+              className={`min-h-9 rounded-lg border px-3 text-xs font-semibold ${showGuide ? "border-blue-600 bg-blue-50 text-blue-700" : "border-gray-300 bg-white text-gray-600 hover:bg-gray-50"}`}>
+              {showGuide ? "가이드 닫기" : "가이드 보기"}
+            </button>
+            <a href={HERO_GUIDE_URL} download="workup-editorial-guide-1500x2000.png"
+              className="inline-flex min-h-9 items-center rounded-lg border border-gray-300 bg-white px-3 text-xs font-semibold text-gray-600 hover:bg-gray-50">
+              가이드 내려받기
+            </a>
+          </div>
         </div>
 
+        {showGuide && (
+          <div className="flex flex-wrap items-start gap-4 rounded-xl border border-gray-200 bg-white p-4">
+            <div className="relative w-56 aspect-[3/4] overflow-hidden rounded-lg border border-gray-200">
+              {hero.image_url && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={hero.image_url} alt="" className="absolute inset-0 h-full w-full object-cover" />
+              )}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={HERO_GUIDE_URL} alt="" className={`absolute inset-0 h-full w-full ${hero.image_url ? "opacity-50" : ""}`} />
+            </div>
+            <div className="space-y-2 text-xs text-gray-600">
+              <p className="font-semibold text-gray-800">1500 × 2000px(3:4) 한 장이면 PC·모바일 모두 사용</p>
+              <ul className="space-y-1.5">
+                {([["#bbf7d0", "인물·제품을 두는 곳"], ["#e5e7eb", "배경 (여백)"], ["#fdba74", "제목·버튼이 덮는 곳"], ["#fca5a5", "PC에서 잘림 (모바일은 제목·버튼)"]] as const).map(([color, text]) => (
+                  <li key={color} className="flex items-center gap-1.5">
+                    <span className="h-3 w-3 rounded-sm border border-gray-300" style={{ backgroundColor: color }} />
+                    {text}
+                  </li>
+                ))}
+              </ul>
+              <p className="text-gray-400">PC 이미지 체크를 끄고, PC 이미지 위치는 기본값(위쪽)일 때 기준입니다.</p>
+            </div>
+          </div>
+        )}
+
+        <div className="grid gap-4 items-start xl:grid-cols-2">
         {/* 모바일 */}
-        <div className="flex gap-4 items-start">
+        <div className="flex min-w-0 flex-col gap-3 rounded-xl border border-gray-200 bg-gray-50/40 p-4">
           <div className="flex-shrink-0 space-y-2" style={{ width: 200 }}>
             <ImageField
-              label="모바일 이미지"
-              hint="950 × 1280px (3:4)"
+              label={hasPc ? "모바일 이미지" : "공용 이미지 (PC·모바일)"}
+              hint={hasPc ? "950 × 1280px (3:4)" : "1500 × 2000px (3:4) · PC 겸용"}
               value={hero.image_url}
               onChange={(url) => onChange({ image_url: url })}
               compact
@@ -728,7 +789,7 @@ function HeroEditor({ hero, onChange, products, productSection }: {
         </div>
 
         {/* PC — 체크박스를 타이틀 앞에 붙여 "PC 이미지 다르게 등록" 토글로 사용 */}
-        <div className="pt-4 border-t border-gray-200 space-y-2">
+        <div className="min-w-0 rounded-xl border border-gray-200 bg-gray-50/40 p-4 space-y-2">
           <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-gray-700 cursor-pointer">
             <input
               type="checkbox"
@@ -738,10 +799,10 @@ function HeroEditor({ hero, onChange, products, productSection }: {
                 onChange({ image_url_pc: e.target.checked ? (hero.image_url_pc || hero.image_url) : "" });
               }}
             />
-            PC 이미지
+            PC 이미지 따로 등록
           </label>
           {hasPc ? (
-            <div className="flex gap-4 items-start">
+            <div className="flex flex-col gap-3">
               <div className="flex-shrink-0" style={{ width: 200 }}>
                 <ImageField
                   label=""
@@ -755,9 +816,10 @@ function HeroEditor({ hero, onChange, products, productSection }: {
             </div>
           ) : (
             <p className="text-[10px] text-gray-400 leading-snug">
-              체크하면 PC 전용 이미지(1600×1800px, 8:9)를 따로 등록할 수 있습니다. 체크 해제 시 모바일 이미지를 PC에서도 사용합니다.
+              지금은 공용 이미지 한 장을 PC에서도 사용합니다. 따로 필요할 때만 체크하세요 (1600×1800px).
             </p>
           )}
+        </div>
         </div>
 
         <div className="pt-4 border-t border-gray-200">{ctaFields}</div>
@@ -783,7 +845,7 @@ function HeroEditor({ hero, onChange, products, productSection }: {
                   <button key={v} type="button" onClick={() => setPosView(v)}
                     className={`text-[11px] font-semibold px-3 py-1 rounded border transition-colors ${
                       posView === v
-                        ? (v === "pc" ? "bg-indigo-600 text-white border-indigo-600" : "bg-[#303236] text-white border-[#303236]")
+                        ? (v === "pc" ? "bg-indigo-600 text-white border-indigo-600" : "bg-[#303236] text-white border-blue-600")
                         : "bg-white text-gray-500 border-gray-200 hover:border-gray-400"
                     }`}>
                     {v === "pc" ? "🖥️ PC" : "📱 모바일"}
@@ -1058,10 +1120,10 @@ function BlockCard({
       {isOpen && (
         <div className="bg-white">
           {/* 기본 설정 바 */}
-          <div className="flex items-center gap-4 px-5 py-3 bg-gray-50 border-b border-gray-100">
+          <div className="flex flex-wrap items-end gap-4 px-5 py-4 bg-white border-b border-gray-100">
             {/* 레이아웃 */}
-            <div className="flex items-center gap-2 flex-shrink-0">
-              <span className="text-xs text-gray-500">레이아웃</span>
+            <div className="flex flex-col gap-1.5 flex-shrink-0">
+              <span className="text-xs font-semibold text-gray-600">레이아웃</span>
               <div className="flex rounded-lg overflow-hidden border border-gray-200">
                 {(["normal", "reversed"] as const).map((v) => (
                   <button
@@ -1069,7 +1131,7 @@ function BlockCard({
                     onClick={() => onUpdate({ reversed: v === "reversed" })}
                     className={`text-xs px-3 py-1.5 transition-colors ${
                       (v === "reversed") === block.reversed
-                        ? "bg-[#303236] text-white"
+                        ? "bg-blue-600 text-white"
                         : "bg-white text-gray-600 hover:bg-gray-50"
                     }`}
                   >
@@ -1079,25 +1141,25 @@ function BlockCard({
               </div>
             </div>
             {/* 제목 */}
-            <div className="flex items-center gap-1.5 flex-1 min-w-0">
-              <span className="text-xs text-gray-500 flex-shrink-0">제목</span>
+            <div className="flex flex-col gap-1.5 flex-1 min-w-[180px]">
+              <span className="text-xs font-semibold text-gray-600">제목</span>
               <input
                 type="text"
                 value={block.hero.title}
                 onChange={(e) => onUpdate({ hero: { ...block.hero, title: e.target.value } })}
                 placeholder="UV 대책 특집"
-                className="flex-1 min-w-0 text-sm border border-gray-200 rounded-lg px-3 py-1.5 bg-white focus:outline-none focus:border-[#303236]"
+                className="w-full min-w-0 text-sm border border-gray-200 rounded-lg px-3 py-1.5 bg-white focus:outline-none focus:border-blue-600"
               />
             </div>
             {/* 부제목 — 이미지 위 제목 위에 뜨는 작은 문구 (예: 가볍고 따뜻하게) */}
-            <div className="flex items-center gap-1.5 flex-1 min-w-0">
-              <span className="text-xs text-gray-500 flex-shrink-0">부제목</span>
+            <div className="flex flex-col gap-1.5 flex-1 min-w-[180px]">
+              <span className="text-xs font-semibold text-gray-600">부제목</span>
               <input
                 type="text"
                 value={block.hero.subtitle}
                 onChange={(e) => onUpdate({ hero: { ...block.hero, subtitle: e.target.value, hero_subtitle: e.target.value } })}
                 placeholder="이미지 위 작은 문구"
-                className="flex-1 min-w-0 text-sm border border-gray-200 rounded-lg px-3 py-1.5 bg-white focus:outline-none focus:border-[#303236]"
+                className="w-full min-w-0 text-sm border border-gray-200 rounded-lg px-3 py-1.5 bg-white focus:outline-none focus:border-blue-600"
               />
             </div>
             {/* 카드 타입 — 선택된 배너 탭 기준 (메인 기획전 탭에서는 숨김) */}
@@ -1144,7 +1206,7 @@ function BlockCard({
                     onClick={() => setTab(t.key)}
                     className={`flex-1 py-3 text-sm font-medium transition-colors ${isBanner ? "cursor-grab" : ""} ${
                       tab === t.key
-                        ? "text-[#303236] border-b-2 border-[#303236]"
+                        ? "text-[#303236] border-b-2 border-blue-600"
                         : "text-gray-400 hover:text-gray-600"
                     }`}
                   >
@@ -1242,6 +1304,14 @@ function BlockCard({
 export default function AdminMainEditorialPage() {
   const [blocks, setBlocks] = useState<EditorialBlock[]>(createDefaultBlocks);
   const [activeIdx, setActiveIdx] = useState(0);
+  // 메인 배치(예약 메인 포함) — 목록의 노출 표시가 실제 사이트와 같아지도록 함께 읽는다
+  const [homeLayout, setHomeLayout] = useState<HomeLayoutConfig | null>(null);
+  useEffect(() => {
+    fetch("/api/admin/site-settings/home_layout")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => data && setHomeLayout(normalizeHomeLayout(data)))
+      .catch(() => {});
+  }, []);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [saveMsg, setSaveMsg] = useState<"ok" | "err" | null>(null);
@@ -1314,36 +1384,44 @@ export default function AdminMainEditorialPage() {
     setBlocks((prev) => { setActiveIdx(prev.length); return [...prev, b]; });
   }
 
+  const resolved = homeLayout ? resolveHomeLayout(homeLayout) : null;
+  const campaign = homeLayout?.campaign;
+  const statusOf = (block: EditorialBlock) => {
+    if (!block.is_visible) return "숨김";
+    if (!resolved) return "노출";
+    if (resolved.sections.some((s) => s.key === "editorial" && !s.visible)) return "숨김";
+    if (passesIdFilter(resolved.editorialFilter, block.id)) return "노출";
+    return resolved.campaignActive ? "비노출" : "예약";
+  };
+  // 예약 메인 때문에 달라지는 기획전이 있으면 이유를 목록 아래에 알려 준다
+  const campaignNote = campaign?.start && blocks.some((b) => ["비노출", "예약"].includes(statusOf(b)))
+    ? isCampaignActive(campaign, Date.now())
+      ? `예약 메인 진행 중${campaign.end ? ` (~${kstDate(campaign.end)})` : ""} — 예약에서 선택한 기획전만 노출됩니다.`
+      : "예약 표시는 예약 메인 기간에만 노출되는 기획전입니다."
+    : "";
+
   if (loading) {
     return <div className="flex items-center justify-center h-64 text-gray-400 text-sm">불러오는 중...</div>;
   }
 
   return (
     <div>
-      {/* 헤더 */}
-      <div className="flex items-start justify-between mb-8">
-        <div>
-          <h1 className="text-3xl font-bold text-gray-900">기획전 영역</h1>
-          <p className="text-base text-gray-400 mt-1">
-            메인 에디토리얼 블록을 관리합니다. 블록은 순서대로 메인에 표시됩니다.
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Link
-            href="/admin/main/editorial/list"
-            className="px-5 py-2.5 border border-gray-300 text-gray-600 text-sm font-semibold rounded hover:bg-gray-50 transition-colors"
-          >
-            목록 보기
-          </Link>
-          <button
-            onClick={save}
-            disabled={saving}
-            className="px-6 py-2.5 bg-[#303236] text-white text-sm font-semibold rounded hover:bg-[#243d6a] disabled:opacity-50 transition-colors"
-          >
-            {saving ? "저장 중..." : "전체 저장"}
-          </button>
-        </div>
-      </div>
+      <h2 className="sr-only">기획전 영역</h2>
+      <TabActions>
+        <Link
+          href="/admin/main/editorial/list"
+          className="inline-flex min-h-9 items-center px-4 border border-gray-300 text-gray-600 text-sm font-semibold rounded-lg hover:bg-gray-50 transition-colors"
+        >
+          목록 보기
+        </Link>
+        <button
+          onClick={save}
+          disabled={saving}
+          className="min-h-9 px-5 bg-blue-600 text-white text-sm font-semibold rounded-lg hover:bg-blue-700 disabled:opacity-50 transition-colors"
+        >
+          {saving ? "저장 중..." : "전체 저장"}
+        </button>
+      </TabActions>
 
       {saveMsg === "ok" && (
         <div className="mb-4 px-4 py-2.5 bg-green-50 border border-green-200 rounded-lg text-green-700 text-sm">
@@ -1356,47 +1434,47 @@ export default function AdminMainEditorialPage() {
         </div>
       )}
 
-      {/* 블록 탭 */}
-      {blocks.length === 0 ? (
-        <div className="text-center py-16 text-gray-400 text-sm border-2 border-dashed border-gray-200 rounded-xl mb-4">
-          등록된 기획전 블록이 없습니다.
-        </div>
-      ) : (
-        <>
-          {/* 탭 바 */}
-          <div className="flex items-stretch gap-0 border-b border-gray-200 mb-0 overflow-x-auto">
+      <div className="flex flex-col gap-4 pt-1 lg:flex-row lg:items-start">
+        {/* 기획전 목록 */}
+        <aside className="w-full flex-shrink-0 overflow-hidden rounded-xl border border-slate-200 bg-white lg:sticky lg:top-16 lg:w-56">
+          <p className="border-b border-slate-100 px-4 py-3 text-sm font-semibold text-slate-700">기획전 목록 ({blocks.length})</p>
+          <ul className="divide-y divide-slate-100">
             {blocks.map((block, index) => (
-              <div key={block.id} className="relative flex-shrink-0 group flex items-stretch">
+              <li key={block.id} className={`flex items-center ${activeIdx === index ? "bg-blue-50" : "hover:bg-slate-50"}`}>
                 <button
                   onClick={() => setActiveIdx(index)}
-                  className={`px-5 py-3 text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${
-                    activeIdx === index
-                      ? "text-[#303236] border-[#303236] bg-[#f5f7ff]"
-                      : "text-gray-500 border-transparent hover:text-[#303236] hover:bg-gray-50"
-                  }`}
+                  aria-current={activeIdx === index ? "true" : undefined}
+                  className="flex min-h-11 min-w-0 flex-1 items-center gap-2 px-4 text-left text-sm font-medium text-slate-700"
                 >
-                  <span className="text-[10px] text-gray-400 mr-1">#{index + 1}</span>
-                  {block.hero.title || "제목 없음"}
-                  {/* 노출 상태 dot */}
-                  <span className={`ml-1.5 inline-block w-1.5 h-1.5 rounded-full ${block.is_visible ? "bg-green-400" : "bg-gray-300"}`} />
+                  <span className="text-[11px] text-slate-400">#{index + 1}</span>
+                  <span className="min-w-0 break-keep py-2 leading-snug [overflow-wrap:anywhere]">{block.hero.title || "제목 없음"}</span>
+                  <span className={`ml-auto flex-shrink-0 text-[11px] ${statusOf(block) === "노출" ? "text-emerald-600" : statusOf(block) === "예약" ? "text-orange-600" : "text-slate-400"}`}>
+                    {statusOf(block)}
+                  </span>
                 </button>
-                {/* 탭 내 삭제 버튼 */}
                 <button
                   onClick={() => deleteBlock(block.id)}
-                  className="opacity-0 group-hover:opacity-100 self-center -ml-2 mr-1 w-4 h-4 flex items-center justify-center rounded-full text-gray-400 hover:text-red-500 hover:bg-red-50 transition-all text-[10px] flex-shrink-0"
+                  aria-label={`${block.hero.title || "제목 없음"} 삭제`}
                   title="블록 삭제"
+                  className="mr-1 flex h-9 w-7 flex-shrink-0 items-center justify-center text-slate-300 hover:text-red-500"
                 >×</button>
-              </div>
+              </li>
             ))}
-            {/* + 추가 버튼 */}
-            <button
-              onClick={addBlock}
-              className="px-4 py-3 text-sm text-gray-400 hover:text-[#303236] border-b-2 border-transparent hover:border-[#303236] transition-colors flex-shrink-0 whitespace-nowrap"
-            >+ 추가</button>
-          </div>
+          </ul>
+          <button onClick={addBlock} className="min-h-11 w-full border-t border-slate-100 text-sm font-semibold text-blue-600 hover:bg-blue-50">
+            기획전 추가
+          </button>
+          {campaignNote && (
+            <p className="border-t border-slate-100 px-4 py-3 text-xs leading-relaxed text-slate-500">
+              {campaignNote}{" "}
+              <Link href="/admin/main/home?tab=sections" className="font-semibold text-blue-600 underline">메인 배치</Link>
+            </p>
+          )}
+        </aside>
 
-          {/* 선택된 블록 에디터 */}
-          {blocks[activeIdx] && (
+        {/* 선택된 블록 에디터 */}
+        <div className="w-full min-w-0 lg:flex-1">
+          {blocks[activeIdx] ? (
             <BlockCard
               key={blocks[activeIdx].id}
               products={products}
@@ -1408,9 +1486,13 @@ export default function AdminMainEditorialPage() {
               onMove={(dir) => moveBlock(activeIdx, dir)}
               alwaysOpen
             />
+          ) : (
+            <div className="text-center py-16 text-gray-400 text-sm border-2 border-dashed border-gray-200 rounded-xl">
+              등록된 기획전 블록이 없습니다.
+            </div>
           )}
-        </>
-      )}
+        </div>
+      </div>
 
       {/* DB 오류 안내 */}
       {dbError && (

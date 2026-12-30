@@ -1,10 +1,13 @@
 "use client";
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ADMIN_SECTION_NAV_IN_CONTENT } from "@/components/admin/AdminSectionNav";
 import GiveawayClaimPanel from "./GiveawayClaimPanel";
 import { useStageRecorder } from "./useStageRecorder";
 import {
   analyze,
   analyzeChoices,
+  keyMatches,
+  parsePrizeLines,
   downloadText,
   drawOne,
   drawPicks,
@@ -143,7 +146,14 @@ interface Prize {
   id: string;
   name: string;
   count: number;
+  /** 대상 키워드(쉼표 구분). 비우면 유효 참여자 전체가 대상 */
+  keys?: string;
 }
+
+const prizeName = (p: { name: string }) => p.name.trim() || "상품";
+const prizeKeys = (p: { keys?: string }) => (p.keys ?? "").split(",").map((k) => k.trim().toLowerCase()).filter(Boolean);
+/** 당첨 항목이 이 상품의 것인지 (옛 임시 저장본에는 prizeId 가 없어 이름으로 맞춘다) */
+const belongsTo = (r: { prizeId?: string; prize: string }, p: Prize) => (r.prizeId ? r.prizeId === p.id : r.prize === prizeName(p));
 
 interface ResultItem {
   comment: GwComment;
@@ -151,6 +161,7 @@ interface ResultItem {
   label: string;
   /** 이 당첨자가 받는 상품 (예비는 승급될 때 배정) */
   prize: string;
+  prizeId?: string;
   status: "ok" | "void";
   note?: string;
   /** 팔로우 확인 완료 여부 (인스타 API로는 확인 불가 → 수동 체크) */
@@ -182,7 +193,25 @@ interface DrawRecord {
   /** 같은 이벤트를 상품별로 나눠 만든 기록을 하나로 묶는 그룹 (기록은 각각 유지되고 목록에서만 한 줄로 보인다) */
   groupId?: string;
   groupName?: string;
+  /** 운영기간 (YYYY-MM-DD). 확정할 때 자동으로 채우고 이벤트 기록에서 고칠 수 있다 */
+  period?: Period;
 }
+
+type Period = { from: string; to: string };
+
+/** 댓글 작성 시각의 처음~끝 날짜. 시각이 없으면(직접 입력) 빈 값 */
+const periodFrom = (list: { ts?: string }[]): Period => {
+  const days = list.flatMap((c) => (c.ts ? [kstDate(c.ts)] : [])).sort();
+  return { from: days[0] ?? "", to: days[days.length - 1] ?? "" };
+};
+const shortDay = (d: string) => (d ? `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}` : "");
+/** 여러 기록(병합)은 가장 이른 시작 ~ 가장 늦은 종료 */
+const periodText = (list: { period?: Period }[]) => {
+  const from = list.map((h) => h.period?.from).filter(Boolean).sort()[0] ?? "";
+  const ends = list.map((h) => h.period?.to).filter(Boolean).sort();
+  const to = ends[ends.length - 1] ?? "";
+  return from || to ? `${shortDay(from)} ~ ${shortDay(to)}` : "미설정";
+};
 
 /** 선택 분석 결과 표시 (참여 분석·이벤트 기록에서 함께 사용) */
 function ChoiceSummary({ res, name }: { res: GwChoiceAnalysis; name: string }) {
@@ -216,7 +245,7 @@ function ChoiceSummary({ res, name }: { res: GwChoiceAnalysis; name: string }) {
               <span className="w-6 text-gray-400 text-right">{i + 1}</span>
               <span className="w-40 truncate font-semibold text-gray-800" title={o.label}>{o.label}</span>
               <div className="flex-1 bg-gray-100 rounded h-4">
-                <div className={`h-4 rounded ${i === 0 && o.users.length > 0 ? "bg-[#E5541B]" : "bg-[#303236]"}`} style={{ width: `${(o.users.length / max) * 100}%` }} />
+                <div className={`h-4 rounded ${i === 0 && o.users.length > 0 ? "bg-blue-600" : "bg-blue-300"}`} style={{ width: `${(o.users.length / max) * 100}%` }} />
               </div>
               <span className="w-24 text-right font-bold text-[#303236]">{n(o.users.length)}명 <span className="font-normal text-gray-400">{pctOf(o.users.length)}%</span></span>
             </div>
@@ -235,84 +264,90 @@ function ChoiceSummary({ res, name }: { res: GwChoiceAnalysis; name: string }) {
 
 /** 참여 분석 차트·지표 (추첨 화면의 2번과 이벤트 기록에서 함께 사용) */
 function AnalysisCharts({ ins }: { ins: GwInsights }) {
-  const maxHour = Math.max(1, ...ins.hourly);
+  // 24시간을 3시간씩 8칸으로 묶어 09시부터 보여준다
+  const slots = [9, 12, 15, 18, 21, 0, 3, 6].map((h) => ({ h, count: ins.hourly[h] + ins.hourly[h + 1] + ins.hourly[h + 2] }));
+  const maxSlot = Math.max(1, ...slots.map((x) => x.count));
   const maxDay = Math.max(1, ...ins.daily.map((d) => d.count));
+  const shade = (ratio: number) => (ratio >= 1 ? "bg-blue-600" : ratio >= 0.75 ? "bg-blue-400" : ratio >= 0.45 ? "bg-blue-300" : ratio >= 0.25 ? "bg-blue-200" : "bg-blue-100");
+  const box = "border border-slate-200 rounded-lg p-3 min-w-0";
+  const title = "text-xs font-bold text-slate-800 mb-2.5";
   return (
     <>
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-          {[
-            { l: "전체 댓글", v: fmt(ins.comments) },
-            { l: "참여자", v: fmt(ins.users) },
-            { l: "평균 멘션/댓글", v: ins.avgMentions.toFixed(1) },
-            { l: "멘션된 계정(도달 추정)", v: fmt(ins.uniqueMentioned) },
-            { l: "댓글 좋아요 합", v: ins.totalLikes ? fmt(ins.totalLikes) : "-" },
-          ].map((k) => (
-            <div key={k.l} className="bg-gray-50 rounded-lg p-4 text-center">
-              <p className="text-[13px] text-gray-500 mb-1">{k.l}</p>
-              <p className="text-2xl font-black text-[#303236]">{k.v}</p>
-            </div>
-          ))}
-        </div>
+      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 mb-4">
+        {[
+          { l: "전체 댓글", v: fmt(ins.comments) },
+          { l: "참여자", v: fmt(ins.users), accent: true },
+          { l: "평균 멘션", v: ins.avgMentions.toFixed(1) },
+          { l: "도달 추정", v: fmt(ins.uniqueMentioned), tip: "멘션된 계정 수" },
+          { l: "댓글 좋아요", v: ins.totalLikes ? fmt(ins.totalLikes) : "-" },
+        ].map((k) => (
+          <div key={k.l} className="bg-slate-50 border border-slate-200/80 rounded-lg p-3" title={k.tip}>
+            <div className="text-[11px] text-slate-500 font-medium">{k.l}</div>
+            <div className={`text-base font-bold mt-0.5 ${k.accent ? "text-blue-600" : "text-slate-900"}`}>{k.v}</div>
+          </div>
+        ))}
+      </div>
 
-        <div className="grid md:grid-cols-2 gap-6 mt-6">
-          <div>
-            <h3 className="text-[15px] font-bold text-gray-700 mb-3">시간대별 댓글 수</h3>
-            {ins.hasTime ? (
-              <div className="flex items-end gap-[3px] h-32">
-                {ins.hourly.map((c, h) => (
-                  <div key={h} className="flex-1 flex flex-col items-center justify-end h-full" title={`${h}시 · ${c}개`}>
-                    <div className="w-full bg-[#303236] rounded-t-sm" style={{ height: `${c ? Math.max(3, (c / maxHour) * 100) : 0}%` }} />
-                    <span className="text-[10px] text-gray-400 mt-1">{h % 6 === 0 ? h : ""}</span>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="text-[14px] text-gray-400">주소로 불러온 댓글에서만 시간 분석이 가능합니다.</p>
-            )}
-          </div>
-          <div>
-            <h3 className="text-[15px] font-bold text-gray-700 mb-3">일자별 댓글 수</h3>
-            {ins.hasTime ? (
-              <div className="space-y-1.5 max-h-32 overflow-y-auto pr-1">
-                {ins.daily.map((d) => (
-                  <div key={d.date} className="flex items-center gap-2 text-[13px]">
-                    <span className="w-20 text-gray-500">{d.date.slice(5)}</span>
-                    <div className="flex-1 bg-gray-100 rounded h-3">
-                      <div className="bg-[#E5541B] h-3 rounded" style={{ width: `${(d.count / maxDay) * 100}%` }} />
-                    </div>
-                    <span className="w-10 text-right font-semibold">{d.count}</span>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="text-[14px] text-gray-400">-</p>
-            )}
-          </div>
-          <div>
-            <h3 className="text-[15px] font-bold text-gray-700 mb-2">댓글 많은 계정 TOP 5</h3>
-            <ol className="text-[14px] text-gray-600 space-y-1">
-              {ins.topCommenters.map((t, i) => (
-                <li key={t.user}>
-                  {i + 1}. @{t.user} <span className="text-gray-400">· {t.count}개</span>
-                </li>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-3">
+        <div className={box}>
+          <div className={title}>시간대별 댓글 수</div>
+          {ins.hasTime ? (
+            <div className="flex items-end justify-between gap-1.5 h-24">
+              {slots.map((x) => (
+                <div key={x.h} className="flex-1 h-full flex flex-col items-center justify-end gap-1" title={`${x.h}~${x.h + 2}시 · ${x.count}개`}>
+                  <div className={`w-full rounded-t ${shade(x.count / maxSlot)}`} style={{ height: `${x.count ? Math.max(4, (x.count / maxSlot) * 76) : 0}px` }} />
+                  <span className={`text-[10px] ${x.count === maxSlot ? "text-slate-700 font-bold" : "text-slate-400"}`}>{String(x.h).padStart(2, "0")}시</span>
+                </div>
               ))}
-            </ol>
-          </div>
-          <div>
-            <h3 className="text-[15px] font-bold text-gray-700 mb-2">많이 쓰인 해시태그</h3>
-            {ins.topTags.length ? (
-              <div className="flex flex-wrap gap-2">
-                {ins.topTags.map((t) => (
-                  <span key={t.tag} className="px-2.5 py-1 bg-gray-100 rounded-full text-[13px] text-gray-600">
-                    {t.tag} <b>{t.count}</b>
-                  </span>
-                ))}
-              </div>
-            ) : (
-              <p className="text-[14px] text-gray-400">해시태그가 없습니다.</p>
-            )}
-          </div>
+            </div>
+          ) : (
+            <p className="text-xs text-slate-400">주소로 불러온 댓글에서만 시간 분석이 가능합니다.</p>
+          )}
         </div>
+        <div className={box}>
+          <div className={title}>일자별 댓글 수</div>
+          {ins.hasTime ? (
+            <div className="space-y-2 text-xs max-h-24 overflow-y-auto pr-1">
+              {ins.daily.map((d) => (
+                <div key={d.date} className="flex items-center gap-2">
+                  <span className="w-12 text-slate-500">{d.date.slice(5).replace("-", "/")}</span>
+                  <div className="flex-1 bg-slate-100 rounded-full h-2 overflow-hidden">
+                    <div className={`h-full rounded-full ${shade(d.count / maxDay)}`} style={{ width: `${(d.count / maxDay) * 85}%` }} />
+                  </div>
+                  <span className="w-9 text-right font-semibold text-slate-700">{fmt(d.count)}</span>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="text-xs text-slate-400">-</p>
+          )}
+        </div>
+        <div className={box}>
+          <div className={title}>댓글 많은 계정 TOP 5</div>
+          <ul className="space-y-1.5 text-xs">
+            {ins.topCommenters.map((t, i) => (
+              <li key={t.user} className="flex items-center justify-between gap-2">
+                <span className="text-slate-700 font-medium truncate">{i + 1}. @{t.user}</span>
+                <span className="text-slate-500 shrink-0">{t.count}건</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div className={box}>
+          <div className={title}>많이 쓰인 해시태그</div>
+          {ins.topTags.length ? (
+            <div className="flex flex-wrap gap-1.5">
+              {ins.topTags.map((t) => (
+                <span key={t.tag} className="px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 text-[11px] font-medium">
+                  {t.tag} ({t.count})
+                </span>
+              ))}
+            </div>
+          ) : (
+            <p className="text-xs text-slate-400">해시태그가 없습니다.</p>
+          )}
+        </div>
+      </div>
     </>
   );
 }
@@ -366,6 +401,8 @@ const igUrl = (u: string) => `https://www.instagram.com/${encodeURIComponent(u)}
 const clamp = (n: number, a: number, b: number) => Math.min(b, Math.max(a, n));
 const fmt = (n: number) => n.toLocaleString("ko-KR");
 
+// 이벤트 기록 표: 머리글과 각 줄이 같은 열 폭을 쓴다 (휴대폰에서는 줄바꿈)
+const HIST_ROW = "min-w-0 flex flex-wrap items-center gap-x-3 gap-y-1 sm:grid sm:grid-cols-[0.75rem_8rem_minmax(0,1fr)_4.5rem_3.5rem_4.5rem_6rem]";
 export default function GiveawayTab() {
   // ── 입력 ────────────────────────────────────────────────────────────────
   const [url, setUrl] = useState("");
@@ -392,7 +429,6 @@ export default function GiveawayTab() {
   // ── 이벤트 · 상품 ────────────────────────────────────────────────────────
   const [eventName, setEventName] = useState("");
   const [prizes, setPrizes] = useState<Prize[]>([{ id: "p1", name: "경품", count: 3 }]);
-  const winnersN = prizes.reduce((a, p) => a + clamp(Number(p.count) || 0, 0, 100), 0);
 
   // ── 조건 ────────────────────────────────────────────────────────────────
   const [minMentions, setMinMentions] = useState(0);
@@ -456,19 +492,24 @@ export default function GiveawayTab() {
   const [copied, setCopied] = useState("");
   const confettiRef = useRef<HTMLCanvasElement>(null);
 
+  const [supersedeId, setSupersedeId] = useState<string | null>(null); // 재추첨 진행 중 — 대체될 이전 확정 기록
+  const [excludePast, setExcludePast] = useState(false); // 이전 이벤트 당첨자 제외
+  const [bulk, setBulk] = useState<string | null>(null); // 상품 여러 줄 입력 (null = 닫힘)
+  const [view, setView] = useState<"draw" | "ship" | "flags" | "hist">("draw");
+
   // 아이디별 과거 당첨 횟수 — 이력(서버 저장)에서 집계. 지금 진행 중인 추첨 건은 제외해 "이전" 횟수만 센다.
   // 확정된 당첨자만 센다: 예비 번호는 승급된 경우만, 취소·미팔로우로 빠진 사람은 제외.
   const winCounts = useMemo(() => {
     const m = new Map<string, number>();
     for (const h of history) {
-      if (h.id === record?.id) continue;
+      if (h.id === record?.id || h.id === supersedeId) continue;
       for (const w of h.winners) {
         const won = w.status === "확정" && (!w.label.startsWith("예비") || (w.note || "").includes("승급"));
         if (won) m.set(w.user.toLowerCase(), (m.get(w.user.toLowerCase()) || 0) + 1);
       }
     }
     return m;
-  }, [history, record]);
+  }, [history, record, supersedeId]);
   const winBadge = (user: string) => {
     const n = winCounts.get(user.toLowerCase()) || 0;
     return n > 0 ? (
@@ -537,13 +578,14 @@ export default function GiveawayTab() {
         ...Object.values(flags)
           .filter((f) => f.cherry || f.bad)
           .map((f) => f.user.toLowerCase()),
+        ...(excludePast ? winCounts.keys() : []),
       ]),
       dedupe,
       from: fromStr ? Date.parse(fromStr) : undefined,
       to: toStr ? Date.parse(toStr) : undefined,
       minLength: clamp(minLength || 0, 0, 500),
     }),
-    [minMentions, keywords, banWords, exclude, dedupe, fromStr, toStr, minLength, flags],
+    [minMentions, keywords, banWords, exclude, dedupe, fromStr, toStr, minLength, flags, excludePast, winCounts],
   );
 
   const an = useMemo(() => analyze(rows, opts), [rows, opts]);
@@ -605,7 +647,6 @@ export default function GiveawayTab() {
   // 확정하면 지우고(분석 결과는 이벤트 기록에 저장됨), 다시 불러오면 덮어쓴다.
   const [draftAt, setDraftAt] = useState("");
   const stage = useStageRecorder();
-  const [supersedeId, setSupersedeId] = useState<string | null>(null); // 재추첨 진행 중 — 대체될 이전 확정 기록
   // 이벤트 기록 목록 — 지금 다시 추첨 중인 이벤트의 이전 기록은 숨긴다(진행 중인 건 기록에 섞이지 않게)
   // 방금 확정한 현재 이벤트(record)도 숨긴다 — 다음 이벤트를 시작(댓글 새로 불러오기·비우기)하면 그때 리포트 목록에 들어간다.
   const pastHistory = useMemo(
@@ -621,6 +662,7 @@ export default function GiveawayTab() {
 
   // ── 이벤트 기록 병합(묶기): 같은 이벤트를 상품별로 나눠 추첨한 기록을 한 줄로 묶어 본다 ──
   const [mergeSel, setMergeSel] = useState<string[]>([]);
+  const [mergeMode, setMergeMode] = useState(false); // 병합할 때만 체크박스를 보여준다
   const [openGroups, setOpenGroups] = useState<string[]>([]);
   const historyView = useMemo(() => {
     const shown = pastHistory.filter((h) => !histQuery.trim() || ((h.eventName || "") + (h.groupName || "")).toLowerCase().includes(histQuery.trim().toLowerCase()));
@@ -657,6 +699,7 @@ export default function GiveawayTab() {
     const nm = name.trim() || recs[0].eventName || "병합된 이벤트";
     saveHistory(stateRef.current.history.map((h) => (mergeSel.includes(h.id) ? { ...h, groupId: gid, groupName: nm } : h)));
     setMergeSel([]);
+    setMergeMode(false);
     setOpenGroups((g) => [...g, gid]);
   };
   const ungroup = (gid: string) => {
@@ -696,13 +739,6 @@ export default function GiveawayTab() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [showCond]);
-  const [showHistory, setShowHistory] = useState(false); // 이벤트 기록 팝업
-  useEffect(() => {
-    if (!showHistory) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setShowHistory(false);
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [showHistory]);
   // ── 진행 중 작업 저장: 불러온 댓글 + 추첨 조건. 이 브라우저(즉시) + 서버(다른 PC·재접속) 양쪽에 둔다. ──
   // 추첨을 확정하면 지운다(분석 결과는 이벤트 기록에 저장됨). 확정 전 추첨 결과는 저장하지 않는다.
   const draftReady = useRef(false);
@@ -721,6 +757,7 @@ export default function GiveawayTab() {
     banWords?: string;
     exclude?: string;
     dedupe?: boolean;
+    excludePast?: boolean;
     minLength?: number;
     fromStr?: string;
     toStr?: string;
@@ -740,7 +777,9 @@ export default function GiveawayTab() {
     setStageLabel("");
     setStageName("");
   }
+  const [restored, setRestored] = useState<{ url: string; eventName: string } | null>(null); // 임시 저장에서 되살린 이벤트
   const applyDraft = (d: Draft) => {
+    setRestored({ url: (d.url || "").trim(), eventName: (d.eventName || "").trim() });
     setUrl(d.url || "");
     setEventName(d.eventName || "");
     setApiRows(Array.isArray(d.apiRows) ? d.apiRows : []);
@@ -753,6 +792,7 @@ export default function GiveawayTab() {
     if (typeof d.banWords === "string") setBanWords(d.banWords);
     if (typeof d.exclude === "string") setExclude(d.exclude);
     if (typeof d.dedupe === "boolean") setDedupe(d.dedupe);
+    setExcludePast(!!d.excludePast);
     if (typeof d.minLength === "number") setMinLength(d.minLength);
     if (typeof d.fromStr === "string") setFromStr(d.fromStr);
     if (typeof d.toStr === "string") setToStr(d.toStr);
@@ -800,7 +840,7 @@ export default function GiveawayTab() {
     const savedAt = new Date(savedMs).toLocaleString("ko-KR");
     const sn = drawSnap.current;
     const d: Draft = {
-      savedMs, savedAt, url, source, apiRows, pasteText, eventName, includeReplies, prizes, minMentions, keywords, banWords, exclude, dedupe, minLength, fromStr, toStr,
+      savedMs, savedAt, url, source, apiRows, pasteText, eventName, includeReplies, prizes, minMentions, keywords, banWords, exclude, dedupe, excludePast, minLength, fromStr, toStr,
       ...(results.length && sn && !drawing
         ? { record, supersedeId, results, snap: { stamp: sn.stamp, postUrl: sn.postUrl, participants: sn.participants, validComments: sn.validComments, fingerprint: sn.fingerprint, conditions: sn.conditions, prizes: sn.prizes } }
         : {}),
@@ -815,7 +855,7 @@ export default function GiveawayTab() {
       fetch("/api/admin/giveaway/draft", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ draft: d }) }).catch(() => null);
     }, 1500);
     return () => clearTimeout(t);
-  }, [url, source, apiRows, pasteText, eventName, includeReplies, prizes, minMentions, keywords, banWords, exclude, dedupe, minLength, fromStr, toStr, rows.length, record, results, drawing, supersedeId]);
+  }, [url, source, apiRows, pasteText, eventName, includeReplies, prizes, minMentions, keywords, banWords, exclude, dedupe, excludePast, minLength, fromStr, toStr, rows.length, record, results, drawing, supersedeId]);
   /** 확정 전 추첨(당첨자·예비 명단)만 삭제 — 불러온 댓글·조건은 그대로 두어 바로 다시 추첨할 수 있다 */
   const discardDraw = () => {
     if (drawing || record) return;
@@ -834,6 +874,8 @@ export default function GiveawayTab() {
     setApiRows([]);
     setPasteText("");
     setSource("paste");
+    setUrl("");
+    setEventName("");
     clearDrawState();
   };
   /**
@@ -863,6 +905,15 @@ export default function GiveawayTab() {
   useEffect(() => {
     if (staleDone) clearDrawState();
   }, [staleDone]);
+
+  // 임시 저장본이 이미 완료 처리한 이벤트(같은 게시물·같은 이름)면 화면에 남기지 않는다. 이벤트 기록에서만 본다.
+  const restoredDone =
+    !!restored?.url && history.some((h) => !!h.completedAt && h.postUrl.trim() === restored.url && (h.eventName ?? "").trim() === restored.eventName);
+  useEffect(() => {
+    if (!restoredDone) return;
+    setRestored(null);
+    finishSession();
+  }, [restoredDone]);
 
   useEffect(() => {
     fetch("/api/admin/giveaway/comments")
@@ -955,7 +1006,7 @@ export default function GiveawayTab() {
     if (!next.cherry && !next.noFollow && !next.bad && !next.inactive && !next.following) delete all[key];
     saveFlags(all);
   };
-  const followControl = (user: string, onNoFollow?: () => void) => {
+  const followControl = (user: string, onNoFollow?: () => void, compact = false) => {
     const f = flags[user.toLowerCase()];
     const status = f?.noFollow ? "not_following" : f?.following ? "following" : "unknown";
     const checked = f?.followCheckedAt ? new Date(f.followCheckedAt).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" }) : "확인 시점 기록 없음";
@@ -963,7 +1014,7 @@ export default function GiveawayTab() {
       <select
         aria-label={`@${user} 팔로우 확인 상태`}
         title={status === "unknown" ? "팔로우 여부를 아직 확인하지 않았습니다. 미확인은 추첨에서 자동 제외하지 않습니다." : `수동 확인 기록 · ${checked} · 현재 상태는 재확인이 필요할 수 있습니다.`}
-        className={`min-h-11 max-w-full rounded border px-1 text-[12px] ${status === "following" ? "border-emerald-200 bg-emerald-50 text-emerald-700" : status === "not_following" ? "border-red-200 bg-red-50 text-red-700" : "border-gray-200 bg-gray-50 text-gray-600"}`}
+        className={`max-w-full rounded border px-1 ${compact ? "py-0.5 text-[11px] font-medium" : "min-h-11 text-[12px]"} ${status === "following" ? "border-emerald-200 bg-emerald-50 text-emerald-700" : status === "not_following" ? "border-red-200 bg-red-50 text-red-700" : "border-gray-200 bg-gray-50 text-gray-600"}`}
         value={status}
         onChange={(e) => {
           if (e.target.value === "not_following" && onNoFollow) onNoFollow();
@@ -975,6 +1026,19 @@ export default function GiveawayTab() {
         <option value="not_following">비팔로우</option>
       </select>
     );
+  };
+  const setPeriod = (id: string, period: Period) =>
+    saveHistory(stateRef.current.history.map((h) => (h.id === id ? { ...h, period } : h)));
+  /** 옛 기록: 저장해 둔 참여자 댓글 날짜로 운영기간을 채운다 */
+  const fillPeriod = async (h: DrawRecord) => {
+    try {
+      const r = await fetch(`/api/admin/giveaway/event/${h.id}`);
+      const period = periodFrom(r.ok ? ((await r.json()) as EventDetail).participants : []);
+      if (period.from) setPeriod(h.id, period);
+      else alert("저장된 댓글 날짜가 없습니다. 직접 입력해 주세요.");
+    } catch {
+      alert("불러오지 못했습니다. 잠시 후 다시 시도해 주세요.");
+    }
   };
   /** 이력에서 이벤트 상세(추첨 당시 참여자 명단) 열기 */
   const openDetail = async (h: DrawRecord) => {
@@ -1065,7 +1129,6 @@ export default function GiveawayTab() {
       setRecord(null);
       // 불러온 것이 바로 보이게 1번은 접고 참여 분석을 펼친다 (0개면 안내 문구가 보이게 그대로 둔다)
       if (list.length) {
-        setFolded((f) => ({ ...f, load: true }));
         setShowAnalysis(true);
       }
       setFetchMsg(`댓글 ${fmt(list.length)}개를 불러왔습니다.`);
@@ -1114,14 +1177,27 @@ export default function GiveawayTab() {
   const confetti = () => runConfetti(confettiRef.current);
 
   // ── 추첨 ────────────────────────────────────────────────────────────────
-  const conditionText = () =>
+  // 상품별 대상: 키워드가 있는 상품은 "댓글 중 키워드를 쓴 사람"에서만 뽑는다. 1인 1회면 첫 댓글이 아니어도 인정한다.
+  const allValid = useMemo(() => analyze(rows, { ...opts, dedupe: false }).valid, [rows, opts]);
+  const poolFor = (pz?: Prize): GwComment[] => {
+    const keys = pz ? prizeKeys(pz) : [];
+    if (!keys.length) return an.valid;
+    const hit = allValid.filter((c) => keys.some((k) => keyMatches(c.text.toLowerCase(), k)));
+    if (!dedupe) return hit;
+    const seen = new Set<string>();
+    return hit.filter((c) => !seen.has(c.user.toLowerCase()) && !!seen.add(c.user.toLowerCase()));
+  };
+  const prizeOf = (r: ResultItem) => prizes.find((p) => belongsTo(r, p));
+
+  const conditionText = (list: Prize[] = prizes) =>
     [
-      `상품: ${prizes.map((p) => `${p.name.trim() || "상품"} ${clamp(Number(p.count) || 0, 0, 100)}명`).join(", ")} / 예비 없음(취소 시 추가 추첨)`,
+      `상품: ${list.map((p) => `${prizeName(p)} ${clamp(Number(p.count) || 0, 0, 100)}명${prizeKeys(p).length ? `(대상: ${prizeKeys(p).join("/")})` : ""}`).join(", ")} / 예비 없음(취소 시 추가 추첨)`,
       dedupe ? "1인 1회" : "댓글당 응모권",
       opts.minMentions ? `멘션 ${opts.minMentions}명 이상` : "",
       opts.keywords.length ? `키워드: ${opts.keywords.join(", ")}` : "",
       opts.banWords?.length ? `제외 단어: ${opts.banWords.join(", ")}` : "",
-      opts.exclude.size ? `제외: ${[...opts.exclude].join(", ")}` : "",
+      opts.exclude.size ? `제외: ${[...opts.exclude].filter((u) => !(excludePast && winCounts.has(u))).join(", ")}` : "",
+      excludePast ? `이전 당첨자 ${winCounts.size}명 제외` : "",
       fromStr || toStr ? `기간: ${fromStr || "처음"} ~ ${toStr || "끝"}` : "",
     ]
       .filter(Boolean)
@@ -1164,9 +1240,10 @@ export default function GiveawayTab() {
       validComments: snap.validComments,
       fingerprint: snap.fingerprint,
       conditions: snap.conditions,
-      prizes: snap.prizes,
+      prizes: snap.prizes.filter((p) => winners.some((w) => w.prize === p.name)),
       winners,
       analysis: { ins, choices: choiceRes ?? undefined },
+      period: { from: fromStr.slice(0, 10) || periodFrom(rows).from, to: toStr.slice(0, 10) || periodFrom(rows).to },
     };
   };
 
@@ -1195,6 +1272,8 @@ export default function GiveawayTab() {
   const confirmDraw = async () => {
     const snap = drawSnap.current;
     if (!snap || record || confirming) return;
+    const undrawn = prizes.filter((p) => Number(p.count) > 0 && !results.some((r) => belongsTo(r, p)));
+    if (undrawn.length && !confirm(`아직 뽑지 않은 상품이 있습니다: ${undrawn.map(prizeName).join(", ")}\n뽑은 상품만 확정할까요?`)) return;
     setConfirming(true);
     try {
       // 당첨 확정 자체는 팔로우 확인이 아니다. 명시적으로 확인한 기록만 반영한다.
@@ -1229,69 +1308,110 @@ export default function GiveawayTab() {
     }
   };
 
-  const draw = async () => {
+  /**
+   * 추첨. targets 상품의 결과만 새로 뽑고 나머지 상품의 당첨자는 그대로 둔다. 한 사람은 한 상품만 당첨된다.
+   * 확정한 기록이 있을 때는 전체를 다시 뽑는 것만 가능하다.
+   */
+  const draw = async (targets: Prize[]) => {
     if (drawing) return;
-    if (results.length > 0 && !record && !confirm("확정하지 않은 추첨 결과가 사라집니다. 다시 추첨할까요?")) return;
+    const redrawn = targets.filter((p) => results.some((r) => belongsTo(r, p)));
     if (record && !confirm("이미 확정된 기록이 있습니다. 다시 추첨해 확정하면 기존 기록은 새 결과로 대체됩니다. 계속할까요?")) return;
+    if (!record && redrawn.length && !confirm(`${redrawn.map(prizeName).join(", ")}의 확정하지 않은 당첨자가 사라집니다. 다시 뽑을까요?`)) return;
     setMsg("");
     if (!an.users.size) {
       setMsg("조건을 만족하는 참여자가 없습니다. 댓글이나 조건을 확인해 주세요.");
       return;
     }
-    // 상품별 당첨 자리 펼치기 (예: 에코백 2명 → "에코백 1", "에코백 2")
-    const slots = prizes.flatMap((pz) => {
-      const n = clamp(Number(pz.count) || 0, 0, 100);
-      const nm = pz.name.trim() || "상품";
-      return Array.from({ length: n }, (_, k) => ({ prize: nm, label: n > 1 ? `${nm} ${k + 1}` : nm }));
-    });
-    if (!slots.length) {
-      setMsg("상품과 당첨 인원을 1명 이상 설정해 주세요.");
+    const names0 = prizes.map(prizeName);
+    if (new Set(names0).size !== names0.length) {
+      setMsg("같은 이름의 상품이 있습니다. 상품명을 다르게 적어 주세요.");
       return;
     }
-    const nW = slots.length;
-    const nB = 0; // 예비 인원 없음 — 취소되면 그 자리는 추가 추첨으로 채운다
-    const picked = drawPicks(an.valid, nW, nB);
-    if (picked.length < nW + nB) setMsg(`참여자가 ${an.users.size}명뿐이라 ${picked.length}명만 추첨했습니다.`);
+    const keep = record ? [] : results.filter((r) => !targets.some((p) => belongsTo(r, p)));
+    if (keep.length && drawSnap.current && drawSnap.current.postUrl !== url.trim()) {
+      setMsg("게시물 주소가 바뀌었습니다. \"전체 비우기\" 후 다시 뽑아 주세요.");
+      return;
+    }
+    const taken = new Set(keep.map((r) => r.comment.user.toLowerCase()));
+    // 후보가 좁은 상품부터 뽑아야 대상이 겹칠 때 자리가 비지 않는다.
+    const order = targets
+      .map((pz) => ({ pz, pool: poolFor(pz), narrow: prizeKeys(pz).length > 0 }))
+      .sort((x, y) => Number(y.narrow) - Number(x.narrow) || (x.narrow ? x.pool.length - y.pool.length : 0));
+    const queue: ResultItem[] = [];
+    const short: string[] = [];
+    for (const { pz, pool } of order) {
+      const n = clamp(Number(pz.count) || 0, 0, 100);
+      if (!n) continue;
+      const nm = prizeName(pz);
+      const picked = drawPicks(pool.filter((c) => !taken.has(c.user.toLowerCase())), n, 0);
+      picked.forEach((c, k) => {
+        taken.add(c.user.toLowerCase());
+        queue.push({ comment: c, role: "winner", label: n > 1 ? `${nm} ${k + 1}` : nm, prize: nm, prizeId: pz.id, status: "ok", followOk: false });
+      });
+      if (picked.length < n) short.push(`${nm} ${picked.length}/${n}명`);
+    }
+    if (!queue.length) {
+      setMsg(short.length ? `대상 참여자가 없습니다: ${short.join(", ")}` : "상품과 당첨 인원을 1명 이상 설정해 주세요.");
+      return;
+    }
+    if (short.length) setMsg(`대상 참여자가 부족합니다: ${short.join(", ")}`);
+    // 화면과 기록에는 상품 설정 순서대로 보인다.
+    const rank = (r: ResultItem) => prizes.findIndex((p) => belongsTo(r, p));
+    queue.sort((x, y) => rank(x) - rank(y));
 
     setDrawing(true);
-    setResults([]);
-    setFolded((f) => ({ ...f, res: false })); // 새 추첨 결과는 펼쳐서 보여준다
+    setResults(keep);
     if (record) setSupersedeId(record.id); // 진행 중인 재추첨이 끝나 확정되기 전까지 기록 목록에서 숨기고, 확정 시 대체
     setRecord(null);
     const names = [...new Set(an.valid.map((r) => r.user))];
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const dur = picked.length <= 5 ? 1800 : picked.length <= 20 ? 800 : 300;
-    const items: ResultItem[] = [];
+    const dur = queue.length <= 5 ? 1800 : queue.length <= 20 ? 800 : 300;
+    const items: ResultItem[] = [...keep];
 
-    for (let i = 0; i < picked.length; i++) {
-      const isBackup = i >= nW;
-      const label = isBackup ? `예비 ${i - nW + 1}` : slots[i].label;
-      setStageLabel(`${label} 추첨 중…`);
+    for (const item of queue) {
+      setStageLabel(`${item.label} 추첨 중…`);
       if (!reduced && names.length > 1) {
         await rollNames(names, dur, (n) => setStageName("@" + n));
       }
-      setStageName("@" + picked[i].user);
+      setStageName("@" + item.comment.user);
       await sleep(reduced ? 0 : 320);
-      items.push({ comment: picked[i], role: isBackup ? "backup" : "winner", label, prize: isBackup ? "" : slots[i].prize, status: "ok", followOk: false });
+      items.push(item);
       setResults([...items]);
     }
 
+    const drawn = prizes.filter((p) => items.some((r) => belongsTo(r, p)));
     setStageLabel("추첨 완료");
-    setStageName(`당첨 ${Math.min(nW, picked.length)}명 · 확정 전`);
+    setStageName(`당첨 ${items.filter((r) => r.status === "ok" && r.role === "winner").length}명 · 확정 전`);
     drawSnap.current = {
       stamp: stampNow(),
       postUrl: url.trim(),
       participants: an.users.size,
       validComments: an.valid.length,
       fingerprint: await participantsFingerprint(an.valid),
-      conditions: conditionText(),
-      prizes: prizes.map((pz) => ({ name: pz.name.trim() || "상품", count: clamp(Number(pz.count) || 0, 0, 100) })),
+      conditions: conditionText(drawn),
+      prizes: drawn.map((pz) => ({ name: prizeName(pz), count: clamp(Number(pz.count) || 0, 0, 100) })),
       valid: an.valid,
       total: an.total,
     };
     await commit(items, null);
     setDrawing(false);
     confetti();
+  };
+
+  /** 확정 전, 한 상품의 당첨자만 지운다 (상품 설정을 고치거나 상품을 뺄 때) */
+  const clearPrize = (pz: Prize) => {
+    if (drawing || record) return false;
+    if (!confirm(`${prizeName(pz)}의 당첨자를 지울까요?`)) return false;
+    const rest = results.filter((r) => !belongsTo(r, pz));
+    setResults(rest);
+    setReplaceIdx(null);
+    setMsg("");
+    if (!rest.length) {
+      drawSnap.current = null;
+      setStageLabel("");
+      setStageName("");
+    }
+    return true;
   };
 
   /** 추가 당첨자 뽑기 — 확정 전·후 모두 가능. 이미 결과에 있는 사람(취소된 사람 포함)은 제외하고 무작위로 n명을 더 뽑는다. */
@@ -1306,11 +1426,11 @@ export default function GiveawayTab() {
     const taken = new Set(items.map((r) => r.comment.user.toLowerCase()));
     let added = 0;
     for (let k = 0; k < n; k++) {
-      const extra = drawOne(an.valid, taken);
+      const extra = drawOne(poolFor(prizes.find((p) => prizeName(p) === prize)), taken);
       if (!extra) break;
       taken.add(extra.user.toLowerCase());
       const seq = items.filter((r) => r.label.startsWith("추가") || (r.slot || "").includes("추가")).length + 1;
-      items.push({ comment: extra, role: "winner", label: `추가 ${seq}`, prize, slot: `${prize} 추가 ${seq}`, status: "ok", followOk: false, note: "추가 당첨" });
+      items.push({ comment: extra, role: "winner", label: `추가 ${seq}`, prize, prizeId: prizes.find((p) => prizeName(p) === prize)?.id, slot: `${prize} 추가 ${seq}`, status: "ok", followOk: false, note: "추가 당첨" });
       added++;
     }
     if (!added) return setMsg("더 뽑을 참여자가 없습니다.");
@@ -1355,9 +1475,9 @@ export default function GiveawayTab() {
       target.link = { kind: "promote", user: promote.comment.user, flagged: newlyFlagged, flagKind };
     } else {
       const taken = new Set(items.map((r) => r.comment.user.toLowerCase()));
-      const extra = drawOne(an.valid, taken);
+      const extra = drawOne(poolFor(prizeOf(target)), taken);
       if (extra) {
-        items.push({ comment: extra, role: "winner", label: `추가 ${items.filter((r) => r.label.startsWith("추가")).length + 1}`, prize: target.prize, slot: target.slot ?? target.label, status: "ok", followOk: false, note: `${target.label} ${why}로 추가 추첨` });
+        items.push({ comment: extra, role: "winner", label: `추가 ${items.filter((r) => r.label.startsWith("추가")).length + 1}`, prize: target.prize, prizeId: target.prizeId, slot: target.slot ?? target.label, status: "ok", followOk: false, note: `${target.label} ${why}로 추가 추첨` });
         target.link = { kind: "extra", user: extra.user, flagged: newlyFlagged, flagKind };
       } else setMsg("더 뽑을 참여자가 없습니다.");
     }
@@ -1406,7 +1526,7 @@ export default function GiveawayTab() {
       outside = !hit;
       comment = hit ?? { user: u, text: "" };
     } else {
-      comment = drawOne(an.valid, new Set(items.map((r) => r.comment.user.toLowerCase())));
+      comment = drawOne(poolFor(prizeOf(target)), new Set(items.map((r) => r.comment.user.toLowerCase())));
       if (!comment) {
         setMsg("더 뽑을 참여자가 없습니다.");
         return;
@@ -1420,6 +1540,7 @@ export default function GiveawayTab() {
       role: target.role,
       label: target.label,
       prize: target.prize,
+      prizeId: target.prizeId,
       slot: target.slot,
       status: "ok",
       followOk: false,
@@ -1504,6 +1625,32 @@ export default function GiveawayTab() {
       flash("fail");
     }
   };
+  /** 이벤트를 열 때 게시물 본문에 붙이는 참여 안내 문구 — 지금 설정한 상품·조건으로 만든다 */
+  const copyGuide = async () => {
+    const tags = keywords.split(/[,\n]/).map((k) => k.trim()).filter(Boolean);
+    const day = (v: string) => (v ? fmtMD(Date.parse(v)) : "");
+    const text = [
+      `🎁 ${eventName.trim() || "댓글 이벤트"}`,
+      "",
+      "✅ 참여 방법",
+      "- 워크업 계정 팔로우",
+      `- 이 게시물에 댓글 남기기${minMentions > 0 ? ` (친구 ${minMentions}명 태그)` : ""}`,
+      ...(tags.length ? [`- 댓글에 ${tags.join(", ")} 포함`] : []),
+      "",
+      "🎉 당첨 상품",
+      ...prizes.map((p) => `- ${prizeName(p)} ${clamp(Number(p.count) || 0, 0, 100)}명${prizeKeys(p).length ? ` (댓글에 ${prizeKeys(p).join(" 또는 ")} 포함)` : ""}`),
+      ...(fromStr || toStr ? ["", `📅 기간: ${day(fromStr)} ~ ${day(toStr)}`] : []),
+      "",
+      "※ 비공개 계정·스크랩 계정은 당첨에서 제외될 수 있습니다.",
+      "📍 가까운 워크업 매장에서 직접 입어보고 만나보세요.",
+    ].join("\n");
+    try {
+      await navigator.clipboard.writeText(text);
+      flash("guide");
+    } catch {
+      flash("fail");
+    }
+  };
   const stamp = () => kstDate();
   /** 응모자 CSV — 불러온 댓글 전체(필터 적용 전). "추첨 대상" 열로 조건을 통과한 댓글과 제외된 댓글을 구분한다. */
   const exportParticipants = () => {
@@ -1575,8 +1722,6 @@ export default function GiveawayTab() {
     an.dropped.dup && `중복 ${an.dropped.dup}`,
   ].filter(Boolean);
 
-  // 영역별 접기 — 제목을 누르면 아래 내용이 접히고 펼쳐진다
-  const [folded, setFolded] = useState<Record<string, boolean>>({ flags: true }); // 4. 참여자 표시 관리는 기본 접힘
   /** 추첨 결과 제목 앞에 붙일 제품명 (여러 제품이면 · 로 연결) */
   const prizeTitle = [...new Set(results.filter((r) => r.role === "winner" && r.prize).map((r) => r.prize!.trim()))].join(" · ");
   /** 목록에서는 제품명을 빼고 번호만 보인다: "울트라 웜기어 3" → "3" (제품명이 라벨에 없으면 그대로) */
@@ -1585,355 +1730,561 @@ export default function GiveawayTab() {
     if (!p || !r.label.startsWith(p)) return r.label;
     return r.label.slice(p.length).trim() || r.label;
   };
-  /** 추첨 확정 후에는 준비 단계(1~4번)를 접어 결과·배송 영역이 먼저 보이게 한다 (제목을 누르면 다시 펼칠 수 있음) */
+  /** 추첨 확정 후에는 참여 분석을 접어 결과가 먼저 보이게 한다 */
   function foldSetupSections() {
-    setFolded((f) => ({ ...f, load: true, cond: true, flags: true, res: true }));
     setShowAnalysis(false);
   }
-  const foldTitle = (key: string, text: ReactNode) => (
-    <h2 className="text-xl font-bold text-gray-800 whitespace-nowrap">
-      <button type="button" className="inline-flex items-center gap-2 text-left" onClick={() => setFolded((f) => ({ ...f, [key]: !f[key] }))} aria-expanded={!folded[key]} title={folded[key] ? "펼치기" : "접기"}>
-        <span className="text-gray-400 text-[13px] w-3">{folded[key] ? "▶" : "▼"}</span>
-        {text}
-      </button>
-    </h2>
-  );
 
   const card = "bg-white border border-gray-200 rounded-xl p-6";
-  const input =
-    "w-full border border-gray-300 rounded-lg px-4 py-2.5 text-[15px] focus:outline-none focus:border-[#303236]";
   const label = "block text-[13px] font-semibold text-gray-600 mb-1";
   const cInput =
-    "w-full border border-gray-300 rounded-lg px-3 py-2 text-[14px] focus:outline-none focus:border-[#303236]";
-  const btn = "px-5 py-2.5 rounded-lg text-[15px] font-bold transition-colors disabled:opacity-50";
+    "w-full border border-gray-300 rounded-lg px-3 py-2 text-[14px] focus:outline-none focus:border-blue-600";
+
+  const step = record ? 3 : results.length ? 2 : rows.length ? 1 : 0;
+  const drawnPrizes = prizes.filter((p) => results.some((r) => belongsTo(r, p)));
+  const remaining = prizes.filter((p) => Number(p.count) > 0 && !drawnPrizes.includes(p));
+  const partial = !record && drawnPrizes.length > 0 && remaining.length > 0;
+  const openBulk = () =>
+    setBulk(prizes.filter((p) => p.name.trim()).map((p) => `${p.name.trim()} ${p.count}${p.keys?.trim() ? ` : ${p.keys.trim()}` : ""}`).join("\n"));
+  const applyBulk = () => {
+    const list = parsePrizeLines(bulk ?? "");
+    if (!list.length) return setBulk(null);
+    setPrizes(list.map((x) => ({ id: newId(), ...x })));
+    setBulk(null);
+  };
+  // 결과 목록은 상품 순서로 묶어 보여준다 (원래 순번 i 는 그대로 써야 취소·교체가 맞게 동작한다)
+  const prizeRank = (r: ResultItem) => {
+    const k = prizes.findIndex((p) => belongsTo(r, p));
+    return k < 0 ? prizes.length : k;
+  };
+  const rowsByPrize = results.map((r, i) => ({ r, i })).sort((x, y) => prizeRank(x.r) - prizeRank(y.r));
+  const grouped = new Set(results.map((r) => r.prize)).size > 1;
+
+  const tabs = [
+    ["draw", "추첨하기"],
+    ["ship", "배송 정보 수집"],
+    ["flags", "참여자 표시 관리"],
+    ["hist", `이벤트 기록 (${pastHistory.length})`],
+  ] as const;
+
+  const winnersCount = results.filter((r) => r.status === "ok" && r.role === "winner").length;
+  const panel = "bg-white border border-slate-200 rounded-xl p-4 shadow-sm";
+  const heading = "text-sm font-bold text-slate-900";
+  const outline = "px-2.5 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 disabled:opacity-50 whitespace-nowrap";
+  const primary = "font-bold text-white bg-blue-600 rounded-lg hover:bg-blue-700 shadow-sm disabled:opacity-50 whitespace-nowrap";
+  const field = "w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-blue-600";
+  const small = "border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:border-blue-600";
+  const rowBtn = "px-1.5 py-0.5 text-[11px] border rounded whitespace-nowrap";
+  const th = "py-2.5 px-3 !text-left";
+  const td = "py-2.5 px-3 align-middle";
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-        <h1 className="text-xl font-bold text-gray-900">인스타그램 댓글 추첨 · 분석</h1>
-        <p className="text-sm text-gray-400">
-          게시물 주소로 댓글을 불러와 참여 현황을 분석하고, 조건에 맞는 참여자를 공정하게 추첨합니다.
-        </p>
-      </div>
-
-      {/* 1. 댓글 불러오기 */}
-      <section className={`${card} !p-4`}>
-        {/* 제목 | 게시물·릴스 주소 | 내 게시물에서 선택 — 한 줄 */}
-        <div className="flex items-center gap-3 flex-wrap md:flex-nowrap mb-2">
-          {foldTitle("load", "1. 댓글 불러오기")}
-          <input className={`${input} !py-2 flex-1 min-w-[200px]`} value={url} onChange={(e) => setUrl(e.target.value)} placeholder="게시물 · 릴스 주소  https://www.instagram.com/p/XXXXXXXX/" aria-label="게시물 · 릴스 주소" />
-          <button className="shrink-0 px-4 py-2 rounded-lg border border-gray-300 text-[14px] font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50 whitespace-nowrap" onClick={loadMedia} disabled={mediaLoading}>
-            {mediaLoading ? "불러오는 중…" : "내 게시물에서 선택"}
-          </button>
-          {mediaList && <button className="shrink-0 text-[13px] text-gray-400 underline whitespace-nowrap" onClick={() => setMediaList(null)}>닫기</button>}
-        </div>
-        {!folded.load && (
-        <>
-        <div className="grid md:grid-cols-2 gap-x-4 gap-y-2">
-          <div className="md:col-span-2 empty:hidden">
-            {mediaMsg && <p className="text-[13px] text-red-600">{mediaMsg}</p>}
-            {mediaList && mediaList.length > 0 && (
-              <div className="mt-3 grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3 max-h-[440px] overflow-y-auto pr-1">
-                {mediaList.map((m) => (
-                  <button key={m.id} onClick={() => pickMedia(m)} className={`text-left border rounded-lg overflow-hidden hover:border-[#303236] ${url.trim() === m.permalink ? "border-[#E5541B] ring-1 ring-[#E5541B]" : "border-gray-200"}`}>
-                    {m.thumb ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={m.thumb} alt="" loading="lazy" className="w-full aspect-square object-cover bg-gray-100" />
-                    ) : (
-                      <div className="w-full aspect-square bg-gray-100" />
-                    )}
-                    <div className="p-2">
-                      <p className="text-[12px] text-gray-400">{m.timestamp ? kstDate(m.timestamp) : ""} · 댓글 {m.comments ?? "-"}</p>
-                      <p className="text-[13px] text-gray-700 line-clamp-2 break-words">{m.caption || "(캡션 없음)"}</p>
-                    </div>
-                  </button>
-                ))}
-              </div>
+    <div className="space-y-3">
+      {/* 제목 옆에 화면 탭 — 탭 상태가 이 컴포넌트에 있어 제목 줄도 여기서 그린다 */}
+      <div className={`flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-[var(--admin-line)] px-3 sm:px-5 lg:px-6 py-2 ${ADMIN_SECTION_NAV_IN_CONTENT}`}>
+        <h1 className="whitespace-nowrap text-xl font-bold text-slate-900">댓글 추첨기</h1>
+        <nav className="flex flex-wrap items-center gap-1.5" aria-label="댓글추첨기 화면">
+          {tabs.map(([key, name]) => (
+            <button key={key} type="button" aria-current={view === key ? "page" : undefined} onClick={() => setView(key)} className={`px-3 py-1.5 rounded-lg border text-xs ${view === key ? "font-bold bg-blue-600 border-blue-600 text-white shadow-sm" : "font-medium text-slate-600 bg-white border-slate-200 hover:bg-slate-50"}`}>
+              {name}
+            </button>
+          ))}
+        </nav>
+        {serverReady !== null && (
+          <div className="ml-auto flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
+            <span className={`w-2 h-2 rounded-full inline-block ${useServer && !tokenNote?.warn ? "bg-green-500" : "bg-amber-500"}`} />
+            <span className={tokenNote?.warn ? "text-red-600 font-semibold" : ""}>
+              {useServer ? `서버 토큰 사용${tokenNote ? ` · ${tokenNote.text}` : ""}` : serverReady ? "토큰 직접 입력 중" : "서버 토큰 없음"}
+            </span>
+            {serverReady && (
+              <button className="underline text-slate-400 hover:text-slate-700" onClick={() => setManualToken((v) => !v)}>
+                {useServer ? "직접 입력" : "서버 토큰 사용"}
+              </button>
             )}
           </div>
-          {serverReady === false && (
-            <p className="md:col-span-2 text-[13px] text-gray-400">
-              서버 토큰이 설정되지 않았습니다. Vercel 환경변수 IG_GIVEAWAY_TOKEN을 설정하면 입력 없이 쓸 수 있습니다.
-            </p>
-          )}
-          {!useServer && (
-          <>
-          <div>
-            <label className={label}>인스타그램 계정 ID (Facebook 로그인 방식 토큰이면 입력)</label>
-            <input className={input} name="gw-ig-id" autoComplete="off" value={igId} onChange={(e) => setIgId(e.target.value.replace(/\D/g, ""))} placeholder="17841473476577810" inputMode="numeric" />
-          </div>
-          <div>
-            <label className={label}>액세스 토큰 (이 페이지 메모리에만 있고 저장·전송되지 않습니다)</label>
-            {/* type=password는 브라우저가 저장된 비밀번호를 자동 입력하므로, 텍스트 입력 + 마스킹으로 처리 */}
-            <input
-              className={input}
-              type="text"
-              name="gw-access-token"
-              autoComplete="off"
-              autoCorrect="off"
-              autoCapitalize="off"
-              spellCheck={false}
-              data-lpignore="true"
-              data-1p-ignore="true"
-              style={{ WebkitTextSecurity: "disc" } as React.CSSProperties}
-              value={token}
-              onChange={(e) => setToken(e.target.value)}
-              placeholder="토큰을 붙여넣으세요"
-            />
-            {token && <p className="mt-1 text-[12px] text-gray-400">입력된 길이: {token.trim().length}자 (정상 토큰은 보통 100자 이상)</p>}
-          </div>
-          </>
-          )}
-        </div>
-        <div className="flex items-center gap-4 mt-2 flex-wrap">
-          <button className={`${btn} !py-1.5 bg-[#E5541B] text-white hover:bg-[#cc4915]`} onClick={load} disabled={fetching}>
-            {fetching ? "불러오는 중…" : "댓글 불러오기"}
-          </button>
-          <label className="flex items-center gap-2 text-[14px] text-gray-600">
-            <input type="checkbox" checked={includeReplies} onChange={(e) => setIncludeReplies(e.target.checked)} />
-            대댓글 포함
-          </label>
-          <button className="text-[14px] text-gray-500 underline" onClick={() => setShowPaste((v) => !v)}>
-            {showPaste ? "직접 붙여넣기 닫기" : "직접 붙여넣기"}
-          </button>
-          {useServer && (
-            <span className="text-[13px] text-emerald-700 whitespace-nowrap" title="서버에 저장된 토큰을 사용합니다. 토큰을 입력할 필요가 없습니다.">
-              ✓ 서버 토큰 사용 ·{" "}
-              <button className="underline" onClick={() => setManualToken(true)}>직접 입력</button>
-            </span>
-          )}
-          {useServer && tokenNote && <span className={`text-[13px] ${tokenNote.warn ? "text-red-600 font-semibold" : "text-gray-500"}`}>{tokenNote.text}</span>}
-          {fetchMsg && <span className={`text-[14px] ${fetchMsg.startsWith("불러오기 실패") ? "text-red-600" : "text-gray-500"}`}>{fetchMsg}</span>}
-        </div>
-        {/* DM 자동 발송 가능 기간 추천 — 이벤트 시작 때 게시물을 불러오면 며칠까지 진행해야 하는지 알려준다 */}
-        <div className={`mt-2 flex items-center gap-x-3 gap-y-1 flex-wrap rounded-lg border px-3 py-2 text-[13px] ${dmPlan.hasComments && dmPlan.expired > 0 ? "border-amber-300 bg-amber-50 text-amber-900" : "border-sky-200 bg-sky-50 text-sky-900"}`}>
-          <span className="font-bold">📅 DM 자동 발송 가능 기간</span>
-          {dmPlan.hasComments ? (
-            <span>
-              가장 이른 댓글 {fmtMD(dmPlan.base)} → 자동 DM 가능 기한 <b>{fmtMD(dmPlan.limit)}</b>
-              {dmPlan.daysLeft >= 0 ? ` (D-${dmPlan.daysLeft})` : " (지남)"}
-              {dmPlan.expired > 0 ? ` · 7일이 지난 댓글 ${fmt(dmPlan.expired)}개는 자동 DM 불가(문구 복사로 직접 발송)` : " · 전부 자동 발송 가능"}
-            </span>
-          ) : (
-            <span>
-              {fmtMD(dmPlan.base)} 시작이면 이벤트는 <b>{fmtMD(dmPlan.recommendedEnd)}까지</b>(5일) 진행하고, 추첨·확정·DM 발송은 <b>{fmtMD(dmPlan.limit)} 안에</b> 끝내세요.
-            </span>
-          )}
-          <button
-            type="button"
-            className="ml-auto px-2.5 py-1 rounded-md border border-current/30 bg-white/70 font-semibold whitespace-nowrap hover:bg-white"
-            onClick={() => {
-              setFromStr(toLocalInputMs(dmPlan.base));
-              setToStr(toLocalInputMs(dmPlan.recommendedEnd));
-            }}
-            title="추첨 조건의 댓글 시작·마감 시각에 추천 기간(시작 ~ 시작+5일 23:59)을 넣습니다."
-          >
-            추천 기간을 댓글 기간에 적용
-          </button>
-        </div>
-        {showPaste && (
-          <div className="mt-4">
-            <label className={label}>줄마다 “아이디 댓글내용” 형식 (인스타 웹에서 복사한 댓글도 가능)</label>
-            <textarea
-              className={`${input} h-40 font-mono text-[13px]`}
-              value={source === "paste" ? pasteText : rows.map((r) => `${r.user} ${r.text}`).join("\n")}
-              onChange={(e) => {
-                setSource("paste");
-                setPasteText(e.target.value);
-              }}
-            />
-            <div className="flex gap-3 mt-2">
-              <button className="text-[14px] text-gray-500 underline" onClick={() => { setSource("paste"); setPasteText(SAMPLE); }}>
-                예시 넣기
-              </button>
-              <button className="text-[14px] text-gray-500 underline" onClick={() => { setSource("paste"); setPasteText(""); setApiRows([]); setResults([]); setRecord(null); clearDraft(); }}>
-                비우기
-              </button>
-            </div>
-          </div>
         )}
-        </>
-        )}
-      </section>
+      </div>
 
-      {/* 2. 참여 분석 */}
-      <section className={card}>
-        <div className={`flex items-baseline gap-x-3 gap-y-1 flex-wrap ${showAnalysis ? "mb-4" : ""}`}>
-          <button className="text-left" onClick={() => setShowAnalysis((v) => !v)} aria-expanded={showAnalysis}>
-            <h2 className="text-xl font-bold text-gray-800">
-              <span className="text-gray-400 text-[14px] mr-2">{showAnalysis ? "▼" : "▶"}</span>2. 참여 분석
-              <span className="ml-2 text-[13px] font-normal text-gray-400">{showAnalysis ? "접기" : "펼치기"}</span>
-            </h2>
-          </button>
-          {rows.length > 0 && !record && draftAt && (
-            <span className="text-[13px] text-gray-400">
-              불러온 댓글·분석을 저장해 둠 ({draftAt}) · 추첨을 확정하면 정리됩니다{" "}
-              <button className="underline hover:text-red-600" onClick={() => { if (confirm("저장된 댓글·분석을 지울까요?")) { setApiRows([]); setPasteText(""); setSource("paste"); setResults([]); clearDraft(); } }}>
-                지우기
-              </button>
-            </span>
-          )}
-        </div>
-        {!showAnalysis ? null : rows.length === 0 ? (
-          <p className="text-[15px] text-gray-400">아직 불러온 댓글이 없습니다.</p>
-        ) : (
-          <>
-            <AnalysisCharts ins={ins} />
+      {stateMsg && <p className="text-xs text-red-600" role="alert">{stateMsg}</p>}
 
-            {/* 선택형 이벤트: 댓글로 고른 제품별 선택 수 */}
-            <div className="mt-6 border-t border-gray-100 pt-5">
-              <div className="flex items-center gap-3 flex-wrap">
-                <label className="flex items-center gap-2 min-h-[36px] cursor-pointer">
-                  <input type="checkbox" className="w-4 h-4 accent-[#E5541B]" checked={choiceOn} onChange={(e) => toggleChoice(e.target.checked)} />
-                  <span className="text-[15px] font-bold text-gray-700">선택 분석</span>
-                  <span className="text-[13px] text-gray-400">(댓글로 제품을 고르는 이벤트용)</span>
-                </label>
-                {choiceOn && (
+      {view === "draw" && (
+        <>
+          <ol className="bg-white border border-slate-200 rounded-lg px-4 py-2.5 flex flex-wrap items-center gap-2 sm:gap-4 text-xs shadow-sm">
+            {["댓글 불러오기", "조건 설정", "추첨", "확정·배송"].map((name, i) => (
+              <Fragment key={name}>
+                {i > 0 && <li aria-hidden="true" className="text-slate-300">→</li>}
+                <li aria-current={i === step ? "step" : undefined} className={`flex items-center gap-1.5 ${i === step ? "px-2.5 py-1 rounded-full bg-blue-50 text-blue-600 font-bold" : i < step ? "text-blue-600 font-semibold" : "text-slate-400 font-medium"}`}>
+                  {i < step && (
+                    <svg className="w-4 h-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                      <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.7-9.3a1 1 0 00-1.4-1.4L9 10.6 7.7 9.3a1 1 0 00-1.4 1.4l2 2a1 1 0 001.4 0l4-4z" clipRule="evenodd" />
+                    </svg>
+                  )}
+                  {"①②③④"[i]} {name}
+                </li>
+              </Fragment>
+            ))}
+          </ol>
+
+          <div className="flex flex-col lg:flex-row items-start gap-5 pt-1">
+            <div className="w-full lg:w-[68%] min-w-0 flex flex-col gap-5">
+              {/* 댓글 불러오기 */}
+              <section className={panel}>
+                <h2 className={`${heading} mb-3`}>댓글 불러오기</h2>
+                <div className="flex flex-wrap items-center gap-2">
+                  <input className={`${field} !w-auto flex-1 min-w-[220px]`} value={url} onChange={(e) => setUrl(e.target.value)} placeholder="게시물·릴스 주소" aria-label="게시물 · 릴스 주소" />
+                  <button className={`${outline} !py-2 !px-3`} onClick={loadMedia} disabled={mediaLoading}>
+                    {mediaLoading ? "불러오는 중…" : "내 게시물에서 선택"}
+                  </button>
+                  <button className={`${primary} px-4 py-2 text-xs`} onClick={load} disabled={fetching}>
+                    {fetching ? "불러오는 중…" : "댓글 불러오기"}
+                  </button>
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2 mt-2.5">
+                  <label className="inline-flex items-center gap-1.5 text-xs text-slate-600 cursor-pointer">
+                    <input type="checkbox" checked={includeReplies} onChange={(e) => setIncludeReplies(e.target.checked)} />
+                    <span>대댓글 포함</span>
+                  </label>
+                  <button className="text-xs font-medium text-blue-600 hover:underline" onClick={() => setShowPaste((v) => !v)}>
+                    {showPaste ? "직접 붙여넣기 닫기" : "직접 붙여넣기"}
+                  </button>
+                </div>
+                {fetchMsg && <p className={`mt-2 text-xs ${fetchMsg.startsWith("불러오기 실패") ? "text-red-600" : "text-slate-500"}`} role="status">{fetchMsg}</p>}
+                {mediaMsg && <p className="mt-2 text-xs text-red-600">{mediaMsg}</p>}
+                {mediaList && mediaList.length > 0 && (
+                  <>
+                    <div className="mt-3 text-right">
+                      <button className="text-xs text-slate-400 underline" onClick={() => setMediaList(null)}>게시물 목록 닫기</button>
+                    </div>
+                    <div className="mt-1 grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3 max-h-[440px] overflow-y-auto pr-1">
+                      {mediaList.map((m) => (
+                        <button key={m.id} onClick={() => pickMedia(m)} className={`text-left border rounded-lg overflow-hidden hover:border-blue-600 ${url.trim() === m.permalink ? "border-blue-600 ring-1 ring-blue-600" : "border-slate-200"}`}>
+                          {m.thumb ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img src={m.thumb} alt="" loading="lazy" className="w-full aspect-square object-cover bg-slate-100" />
+                          ) : (
+                            <div className="w-full aspect-square bg-slate-100" />
+                          )}
+                          <div className="p-2">
+                            <p className="text-[11px] text-slate-400">{m.timestamp ? kstDate(m.timestamp) : ""} · 댓글 {m.comments ?? "-"}</p>
+                            <p className="text-xs text-slate-700 line-clamp-2 break-words">{m.caption || "(캡션 없음)"}</p>
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                )}
+                {!useServer && serverReady !== null && (
+                  <div className="mt-3 grid md:grid-cols-2 gap-2">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">인스타그램 계정 ID (Facebook 로그인 방식 토큰이면 입력)</label>
+                      <input className={field} name="gw-ig-id" autoComplete="off" value={igId} onChange={(e) => setIgId(e.target.value.replace(/\D/g, ""))} placeholder="17841473476577810" inputMode="numeric" />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">액세스 토큰 (이 페이지 메모리에만 있고 저장·전송되지 않습니다)</label>
+                      {/* type=password는 브라우저가 저장된 비밀번호를 자동 입력하므로, 텍스트 입력 + 마스킹으로 처리 */}
+                      <input className={field} type="text" name="gw-access-token" autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} data-lpignore="true" data-1p-ignore="true" style={{ WebkitTextSecurity: "disc" } as React.CSSProperties} value={token} onChange={(e) => setToken(e.target.value)} placeholder="토큰을 붙여넣으세요" />
+                      {token && <p className="mt-1 text-[11px] text-slate-400">입력된 길이: {token.trim().length}자 (정상 토큰은 보통 100자 이상)</p>}
+                    </div>
+                  </div>
+                )}
+                {/* DM 자동 발송 가능 기간 안내 */}
+                <div className={`mt-3 border rounded-lg px-3 py-2 flex flex-wrap items-center justify-between gap-2 ${dmPlan.hasComments && dmPlan.expired > 0 ? "bg-amber-50 border-amber-200" : "bg-blue-50/70 border-blue-100"}`}>
+                  <div className="flex items-center gap-2 text-xs text-slate-700 min-w-0 flex-1">
+                    <svg className="w-4 h-4 shrink-0 text-blue-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} aria-hidden="true">
+                      <circle cx="12" cy="12" r="9" />
+                      <path strokeLinecap="round" d="M12 11v5m0-8h.01" />
+                    </svg>
+                    {dmPlan.hasComments ? (
+                      <span>
+                        DM 기한 <strong className="text-slate-900">{fmtMD(dmPlan.limit)} {dmPlan.daysLeft >= 0 ? `(D-${dmPlan.daysLeft})` : "지남"}</strong>
+                        {dmPlan.expired > 0 && ` · 직접 발송 ${fmt(dmPlan.expired)}개`}
+                      </span>
+                    ) : (
+                      <span>
+                        권장 마감 <strong className="text-slate-900">{fmtMD(dmPlan.recommendedEnd)}</strong> · DM 기한 {fmtMD(dmPlan.limit)}
+                      </span>
+                    )}
+                  </div>
                   <button
                     type="button"
-                    className="ml-auto px-3 py-1.5 rounded-lg border border-dashed border-[#E5541B]/50 text-[14px] font-semibold text-[#E5541B] hover:bg-orange-50 whitespace-nowrap"
-                    onClick={() => updateChoiceItems([...choiceItems, { id: newId(), name: "", keys: "" }])}
+                    className="px-2.5 py-1 text-[11px] font-semibold text-blue-600 bg-white border border-blue-200 rounded hover:bg-blue-50 whitespace-nowrap"
+                    onClick={() => {
+                      setFromStr(toLocalInputMs(dmPlan.base));
+                      setToStr(toLocalInputMs(dmPlan.recommendedEnd));
+                    }}
+                    title="댓글 시작·마감 시각에 추천 기간(시작 ~ 시작+5일 23:59)을 넣습니다."
                   >
-                    + 제품 추가
+                    추천 기간 적용
                   </button>
+                </div>
+                {showPaste && (
+                  <div className="mt-3">
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">줄마다 “아이디 댓글내용” 형식 (인스타 웹에서 복사한 댓글도 가능)</label>
+                    <textarea
+                      className={`${field} h-40 font-mono text-xs`}
+                      value={source === "paste" ? pasteText : rows.map((r) => `${r.user} ${r.text}`).join("\n")}
+                      onChange={(e) => {
+                        setSource("paste");
+                        setPasteText(e.target.value);
+                      }}
+                    />
+                    <div className="flex gap-3 mt-1">
+                      <button className="text-xs text-slate-500 underline" onClick={() => { setSource("paste"); setPasteText(SAMPLE); }}>예시 넣기</button>
+                      <button className="text-xs text-slate-500 underline" onClick={() => { setSource("paste"); setPasteText(""); setApiRows([]); setResults([]); setRecord(null); clearDraft(); }}>비우기</button>
+                    </div>
+                  </div>
                 )}
-              </div>
-              {choiceOn && (
-              <div className="mt-2 grid md:grid-cols-12 gap-x-6 gap-y-3 items-start">
-                <div className="md:col-span-5">
-                  <div className="space-y-2">
-                    {choiceItems.map((it) => (
-                      <div key={it.id} className="flex items-center gap-1.5">
-                        <input
-                          className={`${cInput} !w-32 !py-1.5 shrink-0`}
-                          value={it.name}
-                          onChange={(e) => updateChoiceItems(choiceItems.map((x) => (x.id === it.id ? { ...x, name: e.target.value } : x)))}
-                          placeholder="제품명"
-                          aria-label="제품명"
-                        />
-                        <input
-                          className={`${cInput} !py-1.5 min-w-0`}
-                          value={it.keys}
-                          onChange={(e) => updateChoiceItems(choiceItems.map((x) => (x.id === it.id ? { ...x, keys: e.target.value } : x)))}
-                          placeholder="찾을 키워드 (쉼표 구분, 비우면 제품명)"
-                          aria-label="찾을 키워드"
-                        />
-                        <button
-                          className="px-1 text-[16px] leading-none text-gray-400 hover:text-red-600 disabled:opacity-30 shrink-0"
-                          onClick={() => updateChoiceItems(choiceItems.filter((x) => x.id !== it.id))}
-                          disabled={choiceItems.length <= 1}
-                          aria-label="제품 삭제"
-                          title="제품 삭제"
-                        >
-                          ×
-                        </button>
-                      </div>
-                    ))}
+              </section>
+
+              {/* 참여 분석 */}
+              <section className={panel}>
+                <div className={`flex items-center justify-between gap-3 flex-wrap ${showAnalysis ? "mb-3" : ""}`}>
+                  <h2 className={heading}>참여 분석</h2>
+                  <div className="flex items-center gap-3 flex-wrap">
+                    {rows.length > 0 && !record && draftAt && (
+                      <span className="text-[11px] text-slate-400" title="추첨을 확정하면 정리됩니다">
+                        임시 저장 {draftAt}{" "}
+                        <button className="underline hover:text-red-600" onClick={() => { if (confirm("저장된 댓글·분석을 지울까요?")) { setApiRows([]); setPasteText(""); setSource("paste"); setResults([]); clearDraft(); } }}>지우기</button>
+                      </span>
+                    )}
+                    <button className="flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-slate-800" onClick={() => setShowAnalysis((v) => !v)} aria-expanded={showAnalysis}>
+                      {showAnalysis ? "접기" : "펼치기"}
+                      <svg className={`w-4 h-4 ${showAnalysis ? "" : "rotate-180"}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden="true">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M6 15l6-6 6 6" />
+                      </svg>
+                    </button>
                   </div>
                 </div>
-                <div className="md:col-span-7 min-w-0">
-                  {choiceRes ? <ChoiceSummary res={choiceRes} name={eventName || "event"} /> : <p className="text-[13px] text-gray-400 pt-2">제품과 키워드를 입력하면 결과가 여기에 표시됩니다.</p>}
-                </div>
-              </div>
-              )}
-              {choiceOn && <p className="mt-2 text-[12px] text-gray-400">중복 선택은 1명 · 숫자 1은 01·1번 포함, 10·12 제외 · 제외 아이디 미집계</p>}
-            </div>
-          </>
-        )}
-      </section>
+                {!showAnalysis ? null : rows.length === 0 ? (
+                  <p className="text-xs text-slate-400">아직 불러온 댓글이 없습니다.</p>
+                ) : (
+                  <>
+                    <AnalysisCharts ins={ins} />
+                    <div className="pt-2 border-t border-slate-100">
+                      <div className="flex items-center gap-3 flex-wrap">
+                        <label className="inline-flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                          <input type="checkbox" checked={choiceOn} onChange={(e) => toggleChoice(e.target.checked)} />
+                          <span>선택 분석 (댓글로 제품 고르는 이벤트)</span>
+                        </label>
+                        {choiceOn && (
+                          <button type="button" className="ml-auto px-2.5 py-1 text-[11px] font-semibold text-blue-600 bg-blue-50 border border-blue-200 rounded-lg" onClick={() => updateChoiceItems([...choiceItems, { id: newId(), name: "", keys: "" }])}>
+                            + 제품 추가
+                          </button>
+                        )}
+                      </div>
+                      {choiceOn && (
+                        <div className="mt-2 flex flex-col gap-3">
+                          <div className="space-y-2">
+                            {choiceItems.map((it) => (
+                              <div key={it.id} className="flex items-center gap-1.5">
+                                <input className={`${small} w-32 shrink-0`} value={it.name} onChange={(e) => updateChoiceItems(choiceItems.map((x) => (x.id === it.id ? { ...x, name: e.target.value } : x)))} placeholder="제품명" aria-label="제품명" />
+                                <input className={`${small} flex-1 min-w-0`} value={it.keys} onChange={(e) => updateChoiceItems(choiceItems.map((x) => (x.id === it.id ? { ...x, keys: e.target.value } : x)))} placeholder="찾을 키워드 (쉼표 구분, 비우면 제품명)" aria-label="찾을 키워드" />
+                                <button className="px-2 py-1.5 text-xs text-slate-500 border border-slate-200 rounded-lg hover:text-red-600 disabled:opacity-30" onClick={() => updateChoiceItems(choiceItems.filter((x) => x.id !== it.id))} disabled={choiceItems.length <= 1}>삭제</button>
+                              </div>
+                            ))}
+                          </div>
+                          {choiceRes ? <ChoiceSummary res={choiceRes} name={eventName || "event"} /> : <p className="text-xs text-slate-400">제품과 키워드를 입력하면 결과가 여기에 표시됩니다.</p>}
+                          <p className="text-[11px] text-slate-400">중복 선택은 1명 · 숫자 1은 01·1번 포함, 10·12 제외 · 제외 아이디 미집계</p>
+                        </div>
+                      )}
+                    </div>
+                  </>
+                )}
+              </section>
 
-      {/* 3. 추첨 조건 · 추첨 결과 (추첨 영역을 따로 두지 않고 조건 아래에 이어 붙인다) */}
-      <section id="gw-draw-section" className={`${card} relative overflow-hidden`}>
-        <canvas ref={confettiRef} className="absolute inset-0 w-full h-full pointer-events-none" />
-        <div className="flex items-center gap-3 mb-3 flex-wrap">
-          {foldTitle("cond", "3. 추첨 조건")}
-          <input className={`${cInput} flex-1 min-w-[220px]`} value={eventName} onChange={(e) => setEventName(e.target.value)} placeholder="이벤트 이름 (이력 관리용) 예: 11월 신상 오픈 기념 댓글 이벤트" aria-label="이벤트 이름 (이력 관리용)" />
-          <button className={`${btn} bg-[#303236] text-white hover:bg-black text-[16px] px-6 py-2 whitespace-nowrap`} onClick={draw} disabled={drawing || !an.users.size}>
-            {drawing ? "추첨 중…" : results.length ? "다시 추첨" : "추첨하기"}
-          </button>
-        </div>
-        {!folded.cond && (
-        <>
-        <div className="grid grid-cols-2 md:grid-cols-12 gap-x-3 gap-y-3">
-          <div className="col-span-2 md:col-span-12">
-            <label className={label}>상품 · 당첨 인원 <span className="font-normal text-gray-400">(총 {winnersN}명)</span></label>
-            {/* 상품은 가로로 이어 붙이고, 공간이 모자라면 다음 줄로 넘어간다 */}
-            <div className="flex flex-wrap items-center gap-2">
-              {prizes.map((pz) => (
-                <div key={pz.id} className="flex items-center gap-1.5 border border-gray-200 rounded-lg pl-1 pr-2 py-1 bg-gray-50">
-                  <input className={`${cInput} !w-40 !py-1.5`} value={pz.name} onChange={(e) => setPrizes((l) => l.map((x) => (x.id === pz.id ? { ...x, name: e.target.value } : x)))} placeholder="상품명" />
-                  <input className={`${cInput} !w-16 !py-1.5 shrink-0`} type="number" min={0} max={100} value={pz.count} onChange={(e) => setPrizes((l) => l.map((x) => (x.id === pz.id ? { ...x, count: Number(e.target.value) } : x)))} aria-label={`${pz.name || "상품"} 당첨 인원`} />
-                  <span className="text-[13px] text-gray-500 shrink-0">명</span>
-                  <button className="px-1 text-[16px] leading-none text-gray-400 hover:text-red-600 disabled:opacity-30 shrink-0" onClick={() => setPrizes((l) => l.filter((x) => x.id !== pz.id))} disabled={prizes.length <= 1} aria-label="상품 삭제" title="상품 삭제">
-                    ×
+              {/* 추첨 결과 */}
+              <section className={`${panel} relative overflow-hidden`}>
+                <canvas ref={confettiRef} className="absolute inset-0 w-full h-full pointer-events-none" />
+                <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <h2 className={heading}>추첨 결과</h2>
+                    <span className="text-xs font-semibold text-blue-600 bg-blue-50 px-2 py-0.5 rounded-full" title={prizeTitle}>
+                      당첨 {winnersCount}명 · {record ? "확정됨" : "확정 전"}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1" title="이미 뽑힌 사람을 제외하고 무작위로 더 뽑습니다. 확정 후에도 가능합니다.">
+                      <span className="text-[11px] font-medium text-slate-600">추가 당첨자 뽑기</span>
+                      <select className="text-xs border border-slate-200 rounded py-0.5 px-1 bg-white max-w-[140px]" value={addPrize} onChange={(e) => setAddPrize(e.target.value)} aria-label="추가 당첨 상품">
+                        {(record?.prizes ?? prizes.map((p) => ({ name: p.name.trim() || "상품" }))).map((p, i) => (
+                          <option key={i} value={p.name}>{p.name}</option>
+                        ))}
+                      </select>
+                      <input type="number" min={1} max={100} className="w-12 text-xs border border-slate-200 rounded py-0.5 px-1.5 bg-white text-center" value={addCount} onChange={(e) => setAddCount(Number(e.target.value))} aria-label="추가 인원" />
+                      <button className="px-2 py-0.5 text-[11px] font-bold text-blue-600 bg-blue-50 rounded hover:bg-blue-100 disabled:opacity-40" onClick={addWinners} disabled={drawing || !results.length}>뽑기</button>
+                    </div>
+                    <button className="px-2.5 py-1.5 text-xs font-semibold text-red-600 bg-white border border-red-200 rounded-lg hover:bg-red-50 disabled:opacity-40" onClick={discardDraw} disabled={drawing || !!record || !results.length} title={record ? "확정한 결과는 이벤트 기록에서 삭제합니다" : "당첨자 명단을 비웁니다. 불러온 댓글과 조건은 남습니다."}>
+                      전체 비우기
+                    </button>
+                  </div>
+                </div>
+
+                {drawing && (
+                  <div className="mb-3 bg-blue-50 border border-blue-100 rounded-lg px-4 py-3 text-center" role="status">
+                    <span className="text-xs text-slate-500 mr-3">{stageLabel}</span>
+                    <span className="text-xl font-black text-blue-700 break-all">{stageName}</span>
+                  </div>
+                )}
+                {msg && <p className="mb-2 text-xs text-amber-700">{msg}</p>}
+                <datalist id="gw-users">
+                  {[...new Set(an.valid.map((c) => c.user))].slice(0, 1000).map((u) => (
+                    <option key={u} value={u} />
+                  ))}
+                </datalist>
+
+                <div className="overflow-x-auto border border-slate-200 rounded-lg">
+                  <table className="w-full min-w-[600px] table-fixed border-collapse">
+                    <thead>
+                      <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-600">
+                        <th className={`${th} w-20`}>구분</th>
+                        <th className={`${th} w-36`}>아이디</th>
+                        <th className={th}>댓글 내용</th>
+                        <th className={`${th} w-28`}>팔로우 확인</th>
+                        <th className="py-2.5 px-3 !text-right w-48">처리</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 text-xs">
+                      {results.length === 0 && (
+                        <tr>
+                          <td colSpan={5} className="py-8 px-3 text-center text-slate-400">&quot;추첨하기&quot;를 누르면 당첨자가 여기에 표시됩니다.</td>
+                        </tr>
+                      )}
+                      {rowsByPrize.map(({ r, i }, at) => {
+                        const head = grouped && r.prize !== rowsByPrize[at - 1]?.r.prize;
+                        const f = flags[r.comment.user.toLowerCase()];
+                        const live = r.status === "ok";
+                        const flagBtn = (kind: "cherry" | "inactive" | "noFollow", text: string, onColor: string) => (
+                          <button
+                            className={`${rowBtn} ${f?.[kind] ? onColor : "text-slate-600 border-slate-200 hover:bg-slate-100"}`}
+                            onClick={() => (f?.[kind] ? toggleFlag(r.comment.user, kind) : voidWinner(i, kind === "noFollow" ? "nofollow" : kind))}
+                            title={f?.[kind] ? `${text} 해제` : `${text}(으)로 표시하고 당첨을 자동 취소합니다`}
+                          >
+                            {text}
+                          </button>
+                        );
+                        return (
+                          <Fragment key={r.comment.user + i}>
+                            {head && (
+                              <tr className="bg-blue-50/60">
+                                <td data-align-start colSpan={5} className="py-1.5 px-3 text-xs font-bold text-slate-800">
+                                  {r.prize} <span className="font-medium text-slate-500">{results.filter((x) => x.prize === r.prize && x.status === "ok" && x.role === "winner").length}명</span>
+                                </td>
+                              </tr>
+                            )}
+                            <tr className={live ? "" : "opacity-50"}>
+                              <td data-align-start className={td}>
+                                <span className={`inline-flex px-2 py-0.5 rounded text-[11px] font-bold ${!live ? "bg-slate-100 text-slate-500" : r.role === "winner" ? "bg-blue-50 text-blue-600" : "bg-amber-50 text-amber-700"}`}>
+                                  {!live ? "취소" : r.role === "winner" ? "당첨" : "예비"}
+                                </span>
+                                <span className="block mt-0.5 text-[10px] text-slate-400 break-words">{shortLabel(r)}</span>
+                              </td>
+                              <td data-align-start className={`${td} font-semibold text-slate-900 break-all`}>
+                                <a className={`hover:underline ${!live ? "line-through" : ""}`} href={igUrl(r.comment.user)} target="_blank" rel="noopener noreferrer">@{r.comment.user}</a>
+                                <span className="flex flex-wrap gap-1 mt-0.5 font-normal">
+                                  {winBadge(r.comment.user)}
+                                  {f?.cherry && <span className="px-1 rounded bg-purple-100 text-purple-700 text-[10px]">체리피커</span>}
+                                  {f?.noFollow && <span className="px-1 rounded bg-red-100 text-red-700 text-[10px]">비팔로우 이력</span>}
+                                  {f?.bad && <span className="px-1 rounded bg-slate-800 text-white text-[10px]" title={f.reason || "악성 계정"}>악성</span>}
+                                  {f?.inactive && <span className="px-1 rounded bg-amber-100 text-amber-800 text-[10px]">비활성</span>}
+                                </span>
+                              </td>
+                              <td data-align-start className={`${td} text-slate-600 break-words`}>
+                                {r.comment.text?.trim() ? highlightKeywords(r.comment.text, opts.keywords, opts.banWords) : "-"}
+                                {r.note && <span className="block text-[11px] text-emerald-700">{r.note}</span>}
+                              </td>
+                              <td data-align-start className={td}>{followControl(r.comment.user, live ? () => { void voidWinner(i, "nofollow"); } : undefined, true)}</td>
+                              <td className={`${td} !text-right`}>
+                                {!live && !drawing && !record && (
+                                  <button className={`${rowBtn} text-slate-700 border-slate-200`} onClick={() => undoVoid(i)}>되돌리기</button>
+                                )}
+                                {live && !drawing && (
+                                  <div className="flex flex-col items-end gap-1">
+                                    <div className="inline-flex items-center gap-1">
+                                      {flagBtn("cherry", "체리", "bg-purple-100 border-purple-300 text-purple-700")}
+                                      {flagBtn("inactive", "비활성", "bg-amber-100 border-amber-300 text-amber-800")}
+                                      {flagBtn("noFollow", "비팔로우", "bg-red-100 border-red-300 text-red-700")}
+                                    </div>
+                                    <div className="inline-flex gap-2">
+                                      <button className="text-[11px] text-slate-500 hover:underline" onClick={() => { setReplaceIdx(replaceIdx === i ? null : i); setReplaceInput(""); }}>교체</button>
+                                      <button className="text-[11px] text-slate-400 hover:text-red-600" onClick={() => voidWinner(i, "cancel")}>취소</button>
+                                    </div>
+                                  </div>
+                                )}
+                              </td>
+                            </tr>
+                            {replaceIdx === i && live && (
+                              <tr className="bg-slate-50">
+                                <td data-align-start colSpan={5} className={td}>
+                                  <div className="flex items-center gap-2 flex-wrap">
+                                    <span className="text-slate-600 whitespace-nowrap">@{r.comment.user} →</span>
+                                    <input className={`${small} w-56`} list="gw-users" value={replaceInput} onChange={(e) => setReplaceInput(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && replaceInput.trim()) void replaceWinner(i, replaceInput); }} placeholder="교체할 아이디 (명단 선택·직접 입력)" autoFocus />
+                                    <button className={`${primary} px-3 py-1.5 text-xs`} disabled={!replaceInput.trim()} onClick={() => replaceWinner(i, replaceInput)}>교체</button>
+                                    <button className={outline} onClick={() => replaceWinner(i, null)}>랜덤으로</button>
+                                    <button className="text-slate-400 hover:underline" onClick={() => { setReplaceIdx(null); setReplaceInput(""); }}>닫기</button>
+                                  </div>
+                                </td>
+                              </tr>
+                            )}
+                          </Fragment>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+
+                {record && !drawing && (
+                  <p className="mt-2 text-[11px] text-emerald-700 break-all">✓ 확정됨 · {shortAt(record.at)} · 참여자 {fmt(record.participants)}명 · 명단 지문 {record.fingerprint.slice(0, 12)}…</p>
+                )}
+                {!record && results.length > 0 && !drawing && (
+                  <p className="mt-2 text-[11px] text-slate-500">확정하면 이력과 당첨 횟수에 반영되고, 취소·교체 내역은 삭제됩니다.</p>
+                )}
+                <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
+                  {results.length > 0 && !drawing && (
+                    <div className="mr-auto flex flex-wrap gap-1.5">
+                      <button className={outline} onClick={copyAnnounce} title="상품별 당첨 아이디를 묶은 인스타 공지 문구를 복사합니다">{copied === "ann" ? "복사됨" : "공지용 복사"}</button>
+                      <button className={outline} onClick={() => openProfiles(results.filter((r) => r.status === "ok" && r.role === "winner").map((r) => ({ user: r.comment.user })))}>프로필 모두 열기</button>
+                      <button className={outline} onClick={exportWinners}>당첨자 CSV</button>
+                      <button className={outline} onClick={exportParticipants} title="불러온 댓글 전체를 담습니다">응모자 CSV</button>
+                      {record && <button className={outline} onClick={() => makeVideo(record)}>발표 영상 만들기</button>}
+                    </div>
+                  )}
+                  {record ? (
+                    <button className={`${primary} px-4 py-2 text-xs`} onClick={() => setView("ship")}>배송 정보 수집으로</button>
+                  ) : (
+                    <button className={`${primary} px-4 py-2 text-xs`} onClick={confirmDraw} disabled={confirming || drawing || !results.length}>
+                      {confirming ? "저장 중…" : "당첨자 확정"}
+                    </button>
+                  )}
+                </div>
+              </section>
+            </div>
+
+            {/* 추첨 설정 — 넓은 화면에서는 오른쪽에 고정 */}
+            <aside className="w-full lg:w-[32%] min-w-0 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto">
+              <div className={`${panel} flex flex-col gap-4`}>
+                <h2 className={heading}>추첨 설정</h2>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5" htmlFor="gw-event-name">이벤트 이름</label>
+                  <input id="gw-event-name" className={field} value={eventName} onChange={(e) => setEventName(e.target.value)} placeholder="예: 11월 신상 오픈 댓글 이벤트" />
+                </div>
+                <div>
+                  <div className="flex items-center justify-between gap-2 mb-1.5">
+                    <p className="text-xs font-semibold text-slate-700">상품 · 당첨 인원</p>
+                    <button
+                      className="text-xs font-medium text-blue-600 hover:underline disabled:opacity-40 disabled:no-underline"
+                      onClick={() => (bulk === null ? openBulk() : setBulk(null))}
+                      disabled={!record && results.length > 0}
+                      title={!record && results.length > 0 ? "추첨한 당첨자를 비운 뒤 사용할 수 있습니다" : undefined}
+                    >
+                      {bulk === null ? "여러 줄 입력" : "입력 닫기"}
+                    </button>
+                  </div>
+                  {bulk !== null ? (
+                    <div>
+                      <textarea className={`${small} w-full h-32`} value={bulk} onChange={(e) => setBulk(e.target.value)} placeholder={"울트라 웜기어 30\n볼컴 패딩 10 : 패딩, 클로그\n볼컴 스웻셔츠 10 : 스웻"} aria-label="상품 여러 줄 입력" autoFocus />
+                      <p className="mt-1 text-[11px] text-slate-400">한 줄에 &quot;상품명 인원 : 대상 키워드&quot;. 키워드를 생략하면 전체가 대상입니다.</p>
+                      <button className={`${primary} mt-2 w-full py-1.5 text-xs`} onClick={applyBulk}>적용</button>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="space-y-2">
+                        {prizes.map((pz) => {
+                          const drawn = drawnPrizes.includes(pz);
+                          const locked = drawing || (!record && drawn);
+                          const count = clamp(Number(pz.count) || 0, 0, 100);
+                          const candidates = rows.length ? new Set(poolFor(pz).map((c) => c.user.toLowerCase())).size : null;
+                          const set = (patch: Partial<Prize>) => setPrizes((l) => l.map((x) => (x.id === pz.id ? { ...x, ...patch } : x)));
+                          return (
+                            <div key={pz.id} className={`border rounded-lg p-2 space-y-1.5 ${drawn ? "border-blue-200 bg-blue-50/40" : "border-slate-200"}`}>
+                              <div className="flex items-center gap-1.5">
+                                <input className={`${small} flex-1 min-w-0 bg-white disabled:text-slate-500`} value={pz.name} onChange={(e) => set({ name: e.target.value })} disabled={locked} placeholder="상품명" aria-label="상품명" />
+                                <input className={`${small} w-14 !px-2 text-center bg-white disabled:text-slate-500`} type="number" min={0} max={100} value={pz.count} onChange={(e) => set({ count: Number(e.target.value) })} disabled={locked} aria-label={`${prizeName(pz)} 당첨 인원`} />
+                                <button
+                                  className="px-2 py-1.5 text-xs text-slate-500 border border-slate-200 bg-white rounded-lg hover:text-red-600 hover:bg-red-50 disabled:opacity-30 whitespace-nowrap"
+                                  onClick={() => { if (!record && drawn && !clearPrize(pz)) return; setPrizes((l) => l.filter((x) => x.id !== pz.id)); }}
+                                  disabled={drawing || prizes.length <= 1}
+                                >
+                                  삭제
+                                </button>
+                              </div>
+                              <input className={`${small} w-full bg-white disabled:text-slate-500`} value={pz.keys ?? ""} onChange={(e) => set({ keys: e.target.value })} disabled={locked} placeholder="대상 키워드 (비우면 전체)" aria-label={`${prizeName(pz)} 대상 키워드`} />
+                              <div className="flex items-center justify-between gap-2 text-[11px]">
+                                <span className={candidates !== null && candidates < count ? "font-semibold text-red-600" : "text-slate-500"}>
+                                  {candidates === null ? "" : `후보 ${fmt(candidates)}명`}
+                                </span>
+                                {!record && (
+                                  <span className="flex gap-1">
+                                    {drawn && <button className="px-2 py-1 text-slate-500 hover:text-red-600 disabled:opacity-40" onClick={() => clearPrize(pz)} disabled={drawing}>결과 지우기</button>}
+                                    <button className="px-2 py-1 font-semibold text-blue-600 bg-white border border-blue-200 rounded hover:bg-blue-50 disabled:opacity-40" onClick={() => draw([pz])} disabled={drawing || !count || !candidates}>
+                                      {drawn ? "다시 뽑기" : "이 상품 추첨"}
+                                    </button>
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                      <button className="mt-2 w-full py-1.5 text-xs font-semibold text-blue-600 bg-blue-50/70 border border-blue-200 rounded-lg hover:bg-blue-50" onClick={() => setPrizes((l) => [...l, { id: newId(), name: "", count: 1 }])}>
+                        + 상품 추가
+                      </button>
+                    </>
+                  )}
+                </div>
+                <div className="space-y-2.5 pt-2 border-t border-slate-100">
+                  <label className="flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer" title="끄면 유효 댓글 1개가 응모권 1장">
+                    <input type="checkbox" checked={dedupe} onChange={(e) => setDedupe(e.target.checked)} />
+                    <span>1인 1회</span>
+                  </label>
+                  <label className="flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer" title="저장된 이벤트 기록의 당첨자를 이번 추첨에서 뺍니다">
+                    <input type="checkbox" checked={excludePast} onChange={(e) => setExcludePast(e.target.checked)} />
+                    <span>이전 당첨자 제외 ({fmt(winCounts.size)}명)</span>
+                  </label>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-medium text-slate-700">댓글 조건 (멘션·글자 수·키워드·제외 단어)</span>
+                    <button type="button" role="switch" aria-checked={commentCondOn} aria-label="댓글 조건" onClick={() => toggleCommentCond(!commentCondOn)} className={`relative shrink-0 w-9 h-5 rounded-full transition-colors ${commentCondOn ? "bg-blue-600" : "bg-slate-200"}`}>
+                      <span className={`absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white shadow transition-transform ${commentCondOn ? "translate-x-4" : ""}`} />
+                    </button>
+                  </div>
+                  {commentCondOn && (
+                    <div className="grid grid-cols-2 gap-2">
+                      <label className="text-[11px] text-slate-600">최소 멘션
+                        <input className={`${small} w-full mt-1`} type="number" min={0} max={20} value={minMentions} onChange={(e) => setMinMentions(Number(e.target.value))} />
+                      </label>
+                      <label className="text-[11px] text-slate-600">최소 글자
+                        <input className={`${small} w-full mt-1`} type="number" min={0} max={500} value={minLength} onChange={(e) => setMinLength(Number(e.target.value))} />
+                      </label>
+                      <label className="col-span-2 text-[11px] text-slate-600">필수 키워드 · 해시태그
+                        <input className={`${small} w-full mt-1`} value={keywords} onChange={(e) => setKeywords(e.target.value)} placeholder="#워크업이벤트, 참여 (쉼표 구분)" />
+                      </label>
+                      <label className="col-span-2 text-[11px] text-slate-600">제외 단어
+                        <input className={`${small} w-full mt-1`} value={banWords} onChange={(e) => setBanWords(e.target.value)} placeholder="바위, 보 (쉼표 구분)" />
+                      </label>
+                    </div>
+                  )}
+                </div>
+                <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 space-y-2.5">
+                  <div className="text-xs font-bold text-slate-800" title={dropParts.join(" · ")}>
+                    {rows.length ? `댓글 ${fmt(an.total)} → 유효 ${fmt(an.valid.length)} · 참여자 ${fmt(an.users.size)}` : "불러온 댓글이 없습니다."}
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {([["cherry", "체리"], ["noFollow", "비팔로우"], ["bad", "악성"], ["inactive", "비활성"]] as const).map(([k, name]) => (
+                      <span key={k} className="px-2 py-0.5 rounded bg-white border border-slate-200 text-[11px] text-slate-600">{name} {flagCount(k)}</span>
+                    ))}
+                  </div>
+                  <button className="text-xs font-semibold text-blue-600 hover:underline" onClick={() => setShowCond(true)}>제외 아이디·기간 설정</button>
+                </div>
+                <div>
+                  <button className={`${primary} w-full py-2.5 text-sm`} onClick={() => draw(partial ? remaining : prizes)} disabled={drawing || !an.users.size || bulk !== null}>
+                    {drawing ? "추첨 중…" : partial ? `남은 상품 ${remaining.length}개 추첨` : results.length ? "전체 다시 추첨" : "추첨하기"}
+                  </button>
+                  <button className="mt-2 w-full text-xs font-medium text-slate-500 hover:text-blue-600 hover:underline" onClick={copyGuide} title="지금 설정한 상품·조건으로 게시물에 붙일 참여 안내 문구를 복사합니다">
+                    {copied === "guide" ? "복사됨" : "참여 안내 문구 복사"}
                   </button>
                 </div>
-              ))}
-              <button className="px-3 py-2 rounded-lg border border-dashed border-[#E5541B]/50 text-[14px] font-semibold text-[#E5541B] hover:bg-orange-50 whitespace-nowrap" onClick={() => setPrizes((l) => [...l, { id: newId(), name: "", count: 1 }])}>
-                + 상품 추가
-              </button>
-            </div>
+              </div>
+            </aside>
           </div>
-
-          <label className="col-span-2 md:col-span-12 flex items-center gap-2 min-h-[36px] cursor-pointer w-fit">
-            <input type="checkbox" className="w-4 h-4 accent-[#E5541B]" checked={commentCondOn} onChange={(e) => toggleCommentCond(e.target.checked)} />
-            <span className="text-[15px] font-bold text-gray-700">댓글 조건</span>
-            <span className="text-[13px] text-gray-400">(멘션 · 글자 수 · 키워드 · 제외 단어)</span>
-          </label>
-          {commentCondOn && (
-            <>
-              <div className="md:col-span-2">
-                <label className={label}>최소 멘션</label>
-                <input className={cInput} type="number" min={0} max={20} value={minMentions} onChange={(e) => setMinMentions(Number(e.target.value))} />
-              </div>
-              <div className="md:col-span-2">
-                <label className={label}>최소 글자</label>
-                <input className={cInput} type="number" min={0} max={500} value={minLength} onChange={(e) => setMinLength(Number(e.target.value))} />
-              </div>
-              <div className="col-span-2 md:col-span-4">
-                <label className={label}>필수 키워드 · 해시태그</label>
-                <input className={cInput} value={keywords} onChange={(e) => setKeywords(e.target.value)} placeholder="#워크업이벤트, 참여 (쉼표 구분, 모두 포함)" />
-              </div>
-              <div className="col-span-2 md:col-span-4">
-                <label className={label}>제외 단어 <span className="font-normal text-gray-400">(하나라도 포함된 댓글은 제외)</span></label>
-                <input className={cInput} value={banWords} onChange={(e) => setBanWords(e.target.value)} placeholder="바위, 보 (쉼표 구분)" />
-              </div>
-            </>
-          )}
-          {/* 조건 요약 바: 왼쪽 = 댓글 집계·응모 방식, 오른쪽 = 제외 요약 + 상세 설정 버튼 */}
-          <div className="col-span-2 md:col-span-12 flex items-center justify-between gap-x-4 gap-y-2 flex-wrap min-w-0 bg-gray-50 border border-gray-200 rounded-lg px-4 py-2.5">
-            <div className="flex items-center gap-x-4 gap-y-1.5 flex-wrap text-[14px] text-gray-600">
-              <p className="text-gray-800">
-                {rows.length ? (
-                  <>
-                    댓글 <b>{fmt(an.total)}</b> → 유효 <b>{fmt(an.valid.length)}</b>
-                    {an.users.size !== an.valid.length && <> · 참여자 <b>{fmt(an.users.size)}</b></>}
-                    {dropParts.length > 0 && <span className="text-gray-400" title="유효하지 않은 댓글 내역 (제외 아이디 · 조건 미충족 · 기간 밖 · 너무 짧음 · 중복)"> ({dropParts.join(" · ")})</span>}
-                  </>
-                ) : (
-                  "불러온 댓글이 없습니다."
-                )}
-              </p>
-              <label className="flex items-center gap-1.5 text-gray-700" title="끄면 유효 댓글 1개가 응모권 1장">
-                <input type="checkbox" checked={dedupe} onChange={(e) => setDedupe(e.target.checked)} />
-                1인 1회
-              </label>
-              <span className="px-2 py-0.5 rounded-full bg-white border border-gray-200 text-[12px]" title="표시 관리에 등록된 체리피커는 항상 추첨에서 제외됩니다">체리 {flagCount("cherry")}</span>
-              <span className="px-2 py-0.5 rounded-full bg-white border border-gray-200 text-[12px]" title="비팔로우 이력자는 제외하지 않고 '비팔로우 이력' 표기만 합니다">비팔로우 {flagCount("noFollow")}</span>
-              <span className="px-2 py-0.5 rounded-full bg-white border border-gray-200 text-[12px]" title="악플·비정상 행동으로 등록한 계정은 항상 추첨에서 제외됩니다">악성 {flagCount("bad")}</span>
-              <span className="px-2 py-0.5 rounded-full bg-white border border-gray-200 text-[12px]" title="비활성 계정은 제외하지 않고 '비활성' 표기만 합니다">비활성 {flagCount("inactive")}</span>
-            </div>
-            <div className="flex items-center gap-3 ml-auto min-w-0">
-              <span className="text-[13px] text-gray-400 truncate">
-                제외 {exclude.split(/[\s,]+/).filter(Boolean).length}{fromStr || toStr ? " · 기간" : ""} · 표시 {Object.keys(flags).length}
-              </span>
-              <button className="shrink-0 whitespace-nowrap min-h-[32px] px-3 rounded-lg border border-gray-300 text-[13px] font-semibold text-[#303236] hover:bg-gray-50" onClick={() => setShowCond(true)} title="제외 아이디 · 댓글 기간 · 표시된 참여자 설정">
-                조건 설정
-              </button>
-            </div>
-          </div>
-        </div>
-
         {/* 조건 상세 설정 팝업 */}
         {showCond && (
           <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/50 p-4 overflow-y-auto" onClick={() => setShowCond(false)} role="dialog" aria-modal="true" aria-label="추첨 조건 상세 설정">
@@ -1964,7 +2315,7 @@ export default function GiveawayTab() {
                   표시된 참여자 <span className="font-normal text-[13px] text-gray-500">비팔로우 {flagCount("noFollow")} · 체리 {flagCount("cherry")} · 악성 {flagCount("bad")} · 비활성 {flagCount("inactive")}</span>
                 </p>
                 {Object.keys(flags).length === 0 ? (
-                  <p className="text-[13px] text-gray-400">표시된 참여자가 없습니다. 4번 &quot;참여자 표시 관리&quot;에서 추가할 수 있습니다.</p>
+                  <p className="text-[13px] text-gray-400">표시된 참여자가 없습니다. &quot;참여자 표시 관리&quot; 탭에서 추가할 수 있습니다.</p>
                 ) : (
                   <div className="flex flex-wrap gap-1.5 items-center">
                     {Object.values(flags)
@@ -2003,192 +2354,27 @@ export default function GiveawayTab() {
             </span>
           </div>
         )}
-
         </>
-        )}
-      </section>
-
-      {/* 3-2. 추첨 결과 (당첨자·예비 리스트) — 조건과 분리 */}
-      {results.length > 0 && (
-        <section className={card}>
-          <div className="flex items-center gap-3 flex-wrap">
-            {foldTitle("res", <>{prizeTitle ? `${prizeTitle} ` : ""}추첨 결과 <span className="text-[14px] font-normal text-gray-400">당첨 {results.filter((r) => r.status === "ok" && r.role === "winner").length}명{record ? " · 확정됨" : " · 확정 전"}</span></>)}
-          </div>
-          {!folded.res && (
-          <>
-        {results.length > 0 && (
-          <>
-            <div className="mt-4 flex items-center justify-between gap-3 flex-wrap">
-              <p className="text-[14px] text-gray-600">
-                당첨 <b>{results.filter((r) => r.status === "ok" && r.role === "winner").length}</b>명 · 체리·비활성·비팔로우를 누르면 그 당첨이 자동 취소되고 새 당첨자가 추가로 뽑힙니다.
-              </p>
-              <div className="flex items-center gap-2 flex-wrap">
-                {!drawing && (
-                  <span className="inline-flex items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-2 py-1" title="이미 뽑힌 사람을 제외하고 무작위로 당첨자를 더 뽑습니다. 확정 후에도 가능하며, 배송 정보 수집에서 '반영'하면 새 당첨자 링크가 만들어집니다.">
-                    <select className="text-[13px] bg-transparent outline-none" value={addPrize} onChange={(e) => setAddPrize(e.target.value)} aria-label="추가 당첨 상품">
-                      {(record?.prizes ?? prizes.map((p) => ({ name: p.name.trim() || "상품" }))).map((p, i) => (
-                        <option key={i} value={p.name}>{p.name}</option>
-                      ))}
-                    </select>
-                    <input type="number" min={1} max={100} className="w-12 text-[13px] text-center border border-gray-200 rounded px-1 py-0.5" value={addCount} onChange={(e) => setAddCount(Number(e.target.value))} aria-label="추가 인원" />
-                    <span className="text-[13px] text-gray-500">명</span>
-                    <button className="px-2.5 py-1 rounded-md bg-[#303236] text-white text-[13px] font-semibold hover:bg-black whitespace-nowrap" onClick={addWinners}>＋ 추가 당첨자 뽑기</button>
-                  </span>
-                )}
-                {!record && !drawing && (
-                  <button className="px-3 py-1.5 rounded-lg border border-red-200 text-[13px] font-semibold text-red-600 hover:bg-red-50 whitespace-nowrap" onClick={discardDraw} title="당첨자·예비 명단을 한 번에 모두 비웁니다. 불러온 댓글과 조건은 그대로 남습니다.">
-                    🗑 추첨 리스트 전체 비우기
-                  </button>
-                )}
-              </div>
-            </div>
-            <datalist id="gw-users">
-              {[...new Set(an.valid.map((c) => c.user))].slice(0, 1000).map((u) => (
-                <option key={u} value={u} />
-              ))}
-            </datalist>
-            <ol className="mt-2 grid grid-cols-1 lg:grid-cols-2 gap-1.5">
-              {results.map((r, i) => {
-                const f = flags[r.comment.user.toLowerCase()];
-                const live = r.status === "ok";
-                return (
-                  <Fragment key={r.comment.user + i}>
-                  <li className={`px-3 py-1.5 rounded-lg border flex items-center gap-x-3 gap-y-1 flex-wrap ${!live ? "bg-gray-50 border-gray-200 opacity-60" : r.role === "winner" ? "border-[#E5541B]/40 bg-orange-50" : "border-gray-200"}`}>
-                    <span className={`px-2 py-0.5 rounded-full text-[12px] font-bold whitespace-nowrap shrink-0 ${r.role === "winner" && live ? "bg-[#E5541B] text-white" : "bg-gray-200 text-gray-600"}`}>
-                      {r.role === "winner" && r.label.startsWith("예비") && r.prize ? `${r.prize} · ${r.label} 승급` : shortLabel(r)}
-                    </span>
-                    <a className={`font-bold text-[15px] hover:underline shrink-0 ${!live ? "line-through" : ""}`} href={igUrl(r.comment.user)} target="_blank" rel="noopener noreferrer">
-                      @{r.comment.user} ↗
-                    </a>
-                    {winBadge(r.comment.user)}
-                    {followControl(r.comment.user, live ? () => { void voidWinner(i, "nofollow"); } : undefined)}
-                    {f?.cherry && <span className="px-1.5 py-0.5 rounded bg-purple-100 text-purple-700 text-[11px] font-bold shrink-0">체리피커</span>}
-                    {f?.noFollow && <span className="px-1.5 py-0.5 rounded bg-red-100 text-red-700 text-[11px] font-bold shrink-0">비팔로우 이력</span>}
-                    {f?.bad && <span className="px-1.5 py-0.5 rounded bg-gray-800 text-white text-[11px] font-bold shrink-0" title={f.reason || "악성 계정으로 등록됨"}>악성 계정</span>}
-                    {f?.inactive && <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[11px] font-bold shrink-0">비활성 계정</span>}
-                    {r.note && <span className="text-[12px] text-emerald-700 shrink-0">{r.note}</span>}
-                    {/* 실제로 단 댓글 — 가위바위보 등 조건에 맞지 않은 댓글을 눈으로 걸러낼 수 있게 아이디 아래에 작게 보여준다 */}
-                    {r.comment.text?.trim() && (
-                      <p className="order-last basis-full text-[12px] leading-snug text-gray-500 line-clamp-2 break-words" title={r.comment.text}>
-                        {highlightKeywords(r.comment.text, opts.keywords, opts.banWords)}
-                      </p>
-                    )}
-                    {!live && !drawing && !record && (
-                      <button className="min-h-[32px] text-[13px] font-semibold text-[#303236] hover:underline whitespace-nowrap shrink-0 ml-auto" onClick={() => undoVoid(i)}>
-                        되돌리기
-                      </button>
-                    )}
-                    {live && !drawing && (
-                      <span className="flex items-center gap-x-3 shrink-0 ml-auto">
-                        <span className="flex items-center gap-1 shrink-0">
-                        <button className={`px-2 py-0.5 rounded border text-[12px] font-bold whitespace-nowrap ${f?.cherry ? "bg-purple-100 border-purple-300 text-purple-700" : "bg-white border-gray-300 text-gray-400 hover:text-purple-700 hover:border-purple-300"}`} onClick={() => (f?.cherry ? toggleFlag(r.comment.user, "cherry") : voidWinner(i, "cherry"))} title={f?.cherry ? "체리피커 해제" : "체리피커로 표시하고 당첨을 자동 취소합니다 (예비 당첨자가 승급, 다음 추첨부터 자동 제외)"}>
-                          체리
-                        </button>
-                        <button className={`px-2 py-0.5 rounded border text-[12px] font-bold whitespace-nowrap ${f?.inactive ? "bg-amber-100 border-amber-300 text-amber-800" : "bg-white border-gray-300 text-gray-400 hover:text-amber-800 hover:border-amber-300"}`} onClick={() => (f?.inactive ? toggleFlag(r.comment.user, "inactive") : voidWinner(i, "inactive"))} title={f?.inactive ? "비활성 해제" : "비활성 계정으로 표시하고 당첨을 자동 취소합니다 (예비 당첨자가 승급)"}>
-                          비활성
-                        </button>
-                        <button className={`px-2 py-0.5 rounded border text-[12px] font-bold whitespace-nowrap ${f?.noFollow ? "bg-red-100 border-red-300 text-red-700" : "bg-white border-gray-300 text-gray-400 hover:text-red-700 hover:border-red-300"}`} onClick={() => (f?.noFollow ? toggleFlag(r.comment.user, "noFollow") : voidWinner(i, "nofollow"))} title={f?.noFollow ? "비팔로우 해제" : "비팔로우로 표시하고 당첨을 자동 취소합니다 (예비 당첨자가 승급)"}>
-                          비팔로우
-                        </button>
-                        </span>
-                        <button className="min-h-[32px] text-[13px] text-gray-600 hover:underline whitespace-nowrap" onClick={() => { setReplaceIdx(replaceIdx === i ? null : i); setReplaceInput(""); }}>
-                          교체
-                        </button>
-                        <button className="min-h-[32px] text-[13px] text-gray-400 hover:text-red-600 whitespace-nowrap" onClick={() => voidWinner(i, "cancel")}>
-                          취소
-                        </button>
-                      </span>
-                    )}
-                  </li>
-                  {replaceIdx === i && live && (
-                    <li className="lg:col-span-2 ml-6 px-3 py-2 rounded-lg bg-gray-50 border border-gray-200 flex items-center gap-2 flex-wrap">
-                      <span className="text-[13px] text-gray-600 whitespace-nowrap">@{r.comment.user} →</span>
-                      <input
-                        className={`${cInput} !w-56 !py-1.5`}
-                        list="gw-users"
-                        value={replaceInput}
-                        onChange={(e) => setReplaceInput(e.target.value)}
-                        onKeyDown={(e) => { if (e.key === "Enter" && replaceInput.trim()) void replaceWinner(i, replaceInput); }}
-                        placeholder="교체할 아이디 (명단에서 선택·직접 입력)"
-                        autoFocus
-                      />
-                      <button className="px-3 py-1.5 rounded-lg bg-[#303236] text-white text-[13px] font-semibold disabled:opacity-40 whitespace-nowrap" disabled={!replaceInput.trim()} onClick={() => replaceWinner(i, replaceInput)}>
-                        교체
-                      </button>
-                      <button className="px-3 py-1.5 rounded-lg border border-gray-300 text-[13px] font-semibold text-gray-700 whitespace-nowrap" onClick={() => replaceWinner(i, null)}>
-                        랜덤으로
-                      </button>
-                      <button className="text-[13px] text-gray-400 hover:underline whitespace-nowrap" onClick={() => { setReplaceIdx(null); setReplaceInput(""); }}>
-                        닫기
-                      </button>
-                    </li>
-                  )}
-                  </Fragment>
-                );
-              })}
-            </ol>
-          </>
-        )}
-
-        {results.length > 0 && !drawing && (
-          <div className="mt-4">
-            {record ? (
-              <div className="flex items-center justify-between gap-3 flex-wrap">
-                <p className="text-[13px] text-emerald-700 break-all">
-                  ✓ 확정됨 · 이력에 저장됨 · {shortAt(record.at)} · 참여자 {fmt(record.participants)}명 · 명단 지문 {record.fingerprint.slice(0, 12)}…
-                  <span className="text-gray-400"> · 이 화면은 이벤트 완료 처리 전까지 임시 저장됩니다</span>
-                </p>
-                <span className="text-[12px] text-gray-500">📦 모든 당첨자에게 발송한 뒤 아래 배송 정보 수집의 <b>“이벤트 완료 처리”</b>를 누르세요.</span>
-              </div>
-            ) : (
-              <div className="flex items-center gap-3 flex-wrap bg-amber-50 border border-amber-200 rounded-lg px-4 py-3">
-                <p className="text-[14px] text-amber-800 flex-1 min-w-[220px]">
-                  아직 확정 전입니다. 확정하면 남은 당첨자는 모두 팔로우 확인 처리되어 이력과 당첨 횟수에 반영되고, 취소·교체된 내역은 삭제됩니다.
-                </p>
-                <button className={`${btn} bg-[#E5541B] text-white hover:bg-[#cc4915] px-6 py-2`} onClick={confirmDraw} disabled={confirming}>
-                  {confirming ? "저장 중…" : "당첨 확정"}
-                </button>
-              </div>
-            )}
-            <div className="flex flex-wrap items-center gap-2 mt-3 [&>button]:!px-4 [&>button]:!py-2 [&>button]:!text-[14px]">
-              <button className={`${btn} bg-gray-100 text-gray-700 hover:bg-gray-200`} onClick={copyAnnounce} title="상품별로 당첨 아이디를 묶은 인스타 공지용 문구를 복사합니다">
-                {copied === "ann" ? "복사됨" : "공지용 복사"}
-              </button>
-              <button className={`${btn} bg-gray-100 text-gray-700 hover:bg-gray-200`} onClick={() => openProfiles(results.filter((r) => r.status === "ok" && r.role === "winner").map((r) => ({ user: r.comment.user })))}>당첨자 프로필 모두 열기 ↗</button>
-              <button className={`${btn} bg-gray-100 text-gray-700 hover:bg-gray-200`} onClick={exportWinners}>당첨자 CSV</button>
-              <button className={`${btn} bg-gray-100 text-gray-700 hover:bg-gray-200`} onClick={exportParticipants} title="불러온 댓글 전체를 담습니다. '추첨 대상' 열에 조건을 통과한 댓글(대상)과 제외된 댓글을 구분해 표시합니다.">응모자 CSV ({fmt(rows.length)})</button>
-              <span className="hidden md:block flex-1" />
-              <button className={`${btn} bg-[#303236] text-white hover:bg-black disabled:opacity-40`} onClick={() => record && makeVideo(record)} disabled={!record} title={record ? "확정된 당첨자로 인스타용 세로 영상(9:16)을 만듭니다" : "당첨을 확정하면 만들 수 있습니다"}>
-                🎬 당첨 발표 영상 만들기
-              </button>
-            </div>
-          </div>
-        )}
-          </>
-          )}
-        </section>
       )}
 
-      {/* 3-3. 배송 정보 수집 — 추첨 결과와 분리 */}
-      {record && !drawing && (
+      {view === "ship" && (
         <section className={card}>
-          {folded.ship ? (
-            foldTitle("ship", "📦 배송 정보 수집")
+          {record && !drawing ? (
+            <GiveawayClaimPanel key={record.id} record={record} bare title={<h2 className="text-lg font-bold text-gray-800">배송 정보 수집</h2>} commentIdByUser={commentIdByUser} onLoadCommentIds={loadCommentIds} onComplete={completeEvent} />
           ) : (
-            <GiveawayClaimPanel key={record.id} record={record} bare title={foldTitle("ship", "📦 배송 정보 수집")} commentIdByUser={commentIdByUser} onLoadCommentIds={loadCommentIds} onComplete={completeEvent} />
+            <p className="text-[14px] text-gray-500">당첨을 확정하면 여기에서 배송 정보를 수집합니다. 지난 이벤트는 &quot;이벤트 기록&quot; 탭에서 열 수 있습니다.</p>
           )}
         </section>
       )}
 
+      {view === "flags" && (
+        <>
       {/* 4. 참여자 표시 관리 (비팔로우 · 체리피커) */}
       <section className={card}>
         <div className="flex items-baseline gap-x-3 gap-y-1 flex-wrap mb-3">
-          {foldTitle("flags", "4. 참여자 표시 관리")}
+          {<h2 className="text-lg font-bold text-gray-800">참여자 표시 관리</h2>}
           <span className="text-[13px] text-gray-400">비팔로우·체리피커·악성(악플·비정상 행동) 계정을 표시해 두면 다음 추첨에서 자동 제외할 수 있습니다 (비활성 계정은 표기만, 제외 안 함) · 서버 저장(PC 공통)</span>
         </div>
-        {!folded.flags && (
-        <>
-        {stateMsg && <p className="mb-2 text-[14px] text-red-600">{stateMsg}</p>}
         <p className="mb-2 text-[13px] text-gray-500">팔로우 상태는 수동 확인 기록입니다. 확인 전에는 ‘미확인’이며 자동 제외하지 않습니다. 확인 기록은 다음 로딩에도 유지되며, 현재 팔로우 여부를 자동 조회한 결과는 아닙니다.</p>
 
         {/* 직접 추가 + 이번 게시물 검색 (한 줄) */}
@@ -2201,7 +2387,7 @@ export default function GiveawayTab() {
             체리피커 추가
           </button>
           <input className={`${cInput} !w-44`} value={flagReason} onChange={(e) => setFlagReason(e.target.value.slice(0, 60))} placeholder="악성 사유 메모(선택)" />
-          <button className="px-3 py-2 rounded-lg border border-gray-800 text-[13px] font-semibold text-gray-800 hover:bg-gray-100 disabled:opacity-40 whitespace-nowrap" disabled={!flagAdd} onClick={() => { if (!flags[flagAdd.toLowerCase()]?.bad) toggleFlag(flagAdd, "bad", undefined, flagReason); setFlagAdd(""); setFlagReason(""); }}>
+          <button className="px-3 py-2 rounded-lg border border-blue-600 text-[13px] font-semibold text-gray-800 hover:bg-gray-100 disabled:opacity-40 whitespace-nowrap" disabled={!flagAdd} onClick={() => { if (!flags[flagAdd.toLowerCase()]?.bad) toggleFlag(flagAdd, "bad", undefined, flagReason); setFlagAdd(""); setFlagReason(""); }}>
             악성 계정 추가
           </button>
           <button className="px-3 py-2 rounded-lg border border-amber-300 text-[13px] font-semibold text-amber-800 hover:bg-amber-50 disabled:opacity-40 whitespace-nowrap" disabled={!flagAdd} onClick={() => { if (!flags[flagAdd.toLowerCase()]?.inactive) toggleFlag(flagAdd, "inactive"); setFlagAdd(""); }}>
@@ -2236,36 +2422,33 @@ export default function GiveawayTab() {
               })}
           </ul>
         )}
-        </>
-        )}
       </section>
 
+        </>
+      )}
+
+      {view === "hist" && (
+        <>
       {/* 5. 이벤트 기록 (서버 DB 저장) — 기본은 한 줄 요약, 눌러서 펼치면 상세 */}
-      {(history.length > 0 || results.length > 0) && (
+      {results.length > 0 && (
         <section className={card}>
-          <div className="flex items-center justify-between gap-3 flex-wrap">
-            {foldTitle("hist", <>5. 이벤트 기록 <span className="text-[14px] font-normal text-gray-400">({pastHistory.length}건 · 서버 DB 저장)</span></>)}
-            <button className="min-h-[40px] px-4 rounded-lg bg-[#303236] text-white text-[14px] font-semibold hover:bg-black disabled:opacity-40" onClick={() => setShowHistory(true)} disabled={history.length === 0}>
-              이벤트 기록 리포트 보기
-            </button>
-          </div>
           {/* 지금 진행 중인 이벤트 — 기록(리포트) 팝업에는 들어가지 않고 여기 따로 보인다. 작업 완료 후 기록으로 이동 */}
-          {!folded.hist && results.length > 0 && (() => {
+          {(() => {
             const winnersLive = results.filter((r) => r.status === "ok" && r.role === "winner");
             return (
-              <div className="mt-3">
+              <div>
                 <p className="text-[13px] font-semibold text-gray-500 mb-1">진행 중</p>
                 <div className="flex items-center gap-2 rounded-lg border border-[#E5541B]/40 bg-orange-50 pr-3">
                 <button
                   className="flex-1 min-w-0 flex items-center gap-3 py-2.5 px-3 text-left rounded-lg hover:bg-orange-100/60"
-                  onClick={() => document.getElementById("gw-draw-section")?.scrollIntoView({ behavior: "smooth", block: "start" })}
+                  onClick={() => setView("draw")}
                   title="추첨 화면으로 이동"
                 >
                   <span className="px-2 py-0.5 rounded-full text-[12px] font-bold bg-[#E5541B] text-white whitespace-nowrap">{record ? "확정됨 · 진행 중" : "확정 전"}</span>
                   <span className="font-bold text-gray-900 truncate min-w-0 flex-1">{eventName.trim() || record?.eventName || "(이름 없는 이벤트)"}</span>
                   <span className="text-gray-500 text-[13px] whitespace-nowrap">참여 {fmt(an.users.size)}</span>
                   <span className="text-gray-700 text-[13px] whitespace-nowrap">당첨 {winnersLive.length}</span>
-                  <span className="text-gray-400 text-[12px] whitespace-nowrap hidden sm:inline">↑ 추첨 화면</span>
+                  <span className="text-gray-400 text-[12px] whitespace-nowrap hidden sm:inline">추첨 화면</span>
                 </button>
                 {!record && (
                   <button className="shrink-0 px-3 py-1.5 rounded-lg border border-red-200 bg-white text-[13px] font-semibold text-red-600 hover:bg-red-50 whitespace-nowrap" onClick={discardDraw} disabled={drawing} title="확정하지 않은 이번 추첨 결과(당첨자·예비 명단)를 삭제합니다. 불러온 댓글과 조건은 그대로 남습니다.">
@@ -2273,79 +2456,43 @@ export default function GiveawayTab() {
                   </button>
                 )}
                 </div>
-                <p className="mt-1 text-[12px] text-gray-400">모든 당첨자 발송 후 &quot;이벤트 완료 처리&quot;를 하거나 다음 이벤트를 시작하면 위 &quot;이벤트 기록 리포트&quot; 목록에 들어갑니다.</p>
+                <p className="mt-1 text-[12px] text-gray-400">모든 당첨자 발송 후 &quot;이벤트 완료 처리&quot;를 하거나 다음 이벤트를 시작하면 아래 기록 목록에 들어갑니다.</p>
               </div>
             );
           })()}
         </section>
       )}
 
-      {/* 당첨자 프로필 열기 창 */}
-      {profileUsers && (
-        <div className="fixed inset-0 z-[55] flex items-center justify-center bg-black/50 p-4" onClick={() => setProfileUsers(null)} role="dialog" aria-modal="true" aria-label="당첨자 프로필 열기">
-          <div className="w-full max-w-md max-h-[85vh] flex flex-col rounded-2xl bg-white shadow-2xl" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
-              <div>
-                <h3 className="text-lg font-bold text-gray-800">당첨자 프로필 열기</h3>
-                <p className="text-[12px] text-gray-500">{profileOpened.length} / {profileUsers.length}명 열었습니다</p>
-              </div>
-              <button className="px-3 py-1.5 rounded-lg border border-gray-300 text-[14px] font-semibold text-gray-700 hover:bg-gray-50" onClick={() => setProfileUsers(null)}>닫기 ✕</button>
-            </div>
-            <div className="px-5 py-3 space-y-2 border-b border-gray-100">
-              <button
-                className="w-full min-h-[44px] rounded-lg bg-[#303236] text-white text-[15px] font-bold hover:bg-black disabled:opacity-40"
-                onClick={openProfileNext}
-                disabled={profileOpened.length >= profileUsers.length}
-              >
-                {profileOpened.length >= profileUsers.length ? "모두 열었습니다" : `▶ 다음 프로필 열기 (@${profileUsers.find((u) => !profileOpened.includes(u))})`}
-              </button>
-              <p className="text-[12px] text-gray-400">브라우저는 버튼 한 번에 새 탭 여러 개를 막아서, 한 번 누를 때마다 한 명씩 열립니다. 아래 아이디를 눌러 직접 열어도 됩니다.</p>
-            </div>
-            <ul className="flex-1 overflow-y-auto divide-y divide-gray-100 px-5">
-              {profileUsers.map((u) => (
-                <li key={u} className="py-2 flex items-center gap-2 text-[14px]">
-                  <span className={profileOpened.includes(u) ? "text-emerald-600" : "text-gray-300"}>{profileOpened.includes(u) ? "✓" : "○"}</span>
-                  <a className="font-semibold text-gray-800 hover:underline" href={igUrl(u)} target="_blank" rel="noopener noreferrer" onClick={() => setProfileOpened((o) => (o.includes(u) ? o : [...o, u]))}>
-                    @{u} ↗
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </div>
-      )}
-
-      {/* 추첨 녹화 무대 (9:16 영상) */}
-      {stage.modal}
-
-      {/* 이벤트 기록 팝업 — 저장된 이벤트 리포트 목록 */}
-      {history.length > 0 && showHistory && (
-        <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/50 p-4 overflow-y-auto" onClick={() => setShowHistory(false)} role="dialog" aria-modal="true" aria-label="이벤트 기록">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-4xl my-6 p-6" onClick={(e) => e.stopPropagation()}>
-          <div className="flex items-center justify-between gap-3 flex-wrap mb-2">
-            <h2 className="text-xl font-bold text-gray-800">이벤트 기록 <span className="text-[14px] font-normal text-gray-400">({pastHistory.length}건)</span></h2>
-            <div className="flex items-center gap-3">
-              <input className={`${cInput} !w-48`} value={histQuery} onChange={(e) => setHistQuery(e.target.value)} placeholder="이벤트 이름 검색" />
-              <button className="text-[13px] text-gray-400 hover:text-red-600 whitespace-nowrap" onClick={async () => { if (confirm("이벤트 기록을 모두 삭제할까요? 참여자 명단도 함께 삭제되며 되돌릴 수 없습니다.")) { const all = history; saveHistory([]); await Promise.all(all.map((x) => fetch(`/api/admin/giveaway/event/${x.id}`, { method: "DELETE" }).catch(() => null))); setOpenId(null); setExpandId(null); setShowHistory(false); } }}>
+      {/* 이벤트 기록 목록 */}
+        <section className={card}>
+          <h2 className="sr-only">이벤트 기록 {pastHistory.length}건</h2>
+          <div className="mb-3 flex items-center justify-between gap-3 flex-wrap">
+              <input className={`${cInput} !w-56`} value={histQuery} onChange={(e) => setHistQuery(e.target.value)} placeholder="이벤트 이름 검색" />
+              <div className="ml-auto flex items-center gap-3">
+              <button type="button" aria-pressed={mergeMode} disabled={!mergeMode && pastHistory.filter((h) => !h.groupId).length < 2} className={`min-h-9 rounded-lg border px-3 text-[13px] font-semibold whitespace-nowrap disabled:opacity-40 ${mergeMode ? "border-sky-600 bg-sky-50 text-sky-800" : "border-gray-300 bg-white text-gray-700 hover:bg-gray-50"}`} onClick={() => { setMergeSel([]); setMergeMode((v) => !v); }} title="같은 이벤트를 상품별로 나눠 만든 기록을 한 줄로 묶습니다">이벤트 병합</button>
+              <button disabled={!history.length} className="text-[13px] text-gray-400 hover:text-red-600 whitespace-nowrap disabled:opacity-40" onClick={async () => { if (confirm("이벤트 기록을 모두 삭제할까요? 참여자 명단도 함께 삭제되며 되돌릴 수 없습니다.")) { const all = history; saveHistory([]); await Promise.all(all.map((x) => fetch(`/api/admin/giveaway/event/${x.id}`, { method: "DELETE" }).catch(() => null))); setOpenId(null); setExpandId(null); } }}>
                 전체 삭제
               </button>
-              <button className="px-3 py-1.5 rounded-lg border border-gray-300 text-[14px] font-semibold text-gray-700 hover:bg-gray-50" onClick={() => setShowHistory(false)}>
-                닫기 ✕
-              </button>
             </div>
           </div>
-          {mergeSel.length >= 2 && (
-            <div className="mb-2 flex items-center gap-3 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-[13px] text-sky-900">
-              <span>{mergeSel.length}건 선택됨</span>
-              <button className="px-3 py-1 rounded-md bg-sky-600 text-white font-semibold hover:bg-sky-700" onClick={mergeSelected}>선택한 기록 병합</button>
-              <button className="ml-auto text-gray-500 hover:underline" onClick={() => setMergeSel([])}>선택 해제</button>
+          {mergeMode && (
+            <div className="mb-2 flex flex-wrap items-center gap-3 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-[13px] text-sky-900">
+              <span>{mergeSel.length >= 2 ? `${mergeSel.length}건 선택됨` : "병합할 기록을 2개 이상 선택해 주세요."}</span>
+              <button className="min-h-9 px-3 rounded-md bg-sky-600 text-white font-semibold hover:bg-sky-700 disabled:opacity-40" disabled={mergeSel.length < 2} onClick={mergeSelected}>선택한 기록 병합</button>
+              <button className="ml-auto min-h-9 text-gray-500 hover:underline" onClick={() => { setMergeSel([]); setMergeMode(false); }}>취소</button>
             </div>
           )}
-          {mergeSel.length < 2 && pastHistory.filter((h) => !h.groupId).length >= 2 && (
-            <p className="mb-1 text-[12px] text-gray-400">☑ 같은 이벤트를 상품별로 나눠 만든 기록은 앞의 체크박스를 2개 이상 선택해 병합할 수 있어요.</p>
-          )}
           {pastHistory.length === 0 && <p className="py-6 text-center text-[14px] text-gray-400">아직 지난 이벤트 기록이 없습니다. 현재 이벤트는 다음 이벤트를 시작하면 여기에 들어갑니다.</p>}
-          <ul className="divide-y divide-gray-100">
+          {pastHistory.length > 0 && (
+            <div className="hidden sm:flex items-center gap-2 border-y border-gray-200 bg-gray-50 px-2 text-[12px] font-bold text-gray-500" aria-hidden="true">
+              {mergeMode && <span className="w-4 shrink-0" />}
+              <div className={`${HIST_ROW} flex-1 py-2`}>
+                <span /><span>운영기간</span><span>이벤트명</span><span className="text-right">참여</span><span className="text-right">당첨</span><span className="text-right">팔로우</span><span className="text-center">상태</span>
+              </div>
+              <span className="w-16 shrink-0" />
+            </div>
+          )}
+          <ul className="divide-y divide-gray-100 border-b border-gray-200">
             {historyView.ordered
               .map((h) => {
                 const gid = h.groupId;
@@ -2358,22 +2505,29 @@ export default function GiveawayTab() {
                 const groupHeader =
                   firstOfGroup && members ? (
                     <li key={`g-${gid}`} className="text-[14px]">
-                      <div className="flex items-center gap-3 py-2.5 bg-sky-50/60 px-1 rounded">
-                        <button className="flex-1 min-w-0 flex items-center gap-3 text-left" onClick={() => setOpenGroups((g) => (g.includes(gid!) ? g.filter((x) => x !== gid) : [...g, gid!]))} aria-expanded={groupOpen}>
-                          <span className="text-gray-400 text-[12px] w-3 shrink-0">{groupOpen ? "▼" : "▶"}</span>
-                          <span className="font-bold text-gray-900 truncate min-w-0 flex-1">{h.groupName || "병합된 이벤트"}</span>
-                          <span className="px-2 py-0.5 rounded-full bg-sky-100 text-sky-800 text-[11px] font-bold whitespace-nowrap">병합 {members.length}건</span>
-                          <span className="text-gray-500 text-[13px] whitespace-nowrap">참여 {fmt(Math.max(...members.map((m) => m.participants)))}</span>
-                          <span className="text-gray-700 text-[13px] whitespace-nowrap">
-                            당첨 {members.reduce((n, m) => n + m.winners.filter((w) => w.status === "확정" && (!w.label.startsWith("예비") || (w.note || "").includes("승급"))).length, 0)}
+                      <div className="flex items-center gap-2 bg-sky-50/60 px-2">
+                        {mergeMode && <span className="w-4 shrink-0" />}
+                        <button className={`${HIST_ROW} flex-1 py-2.5 text-left`} onClick={() => setOpenGroups((g) => (g.includes(gid!) ? g.filter((x) => x !== gid) : [...g, gid!]))} aria-expanded={groupOpen}>
+                          <span className="text-gray-400 text-[12px]">{groupOpen ? "▼" : "▶"}</span>
+                          <span className="text-[13px] whitespace-nowrap font-semibold text-gray-800">{periodText(members)}</span>
+                          <span className="flex min-w-0 basis-full items-center gap-2 sm:basis-auto">
+                            <span className="truncate font-bold text-gray-900">{h.groupName || "병합된 이벤트"}</span>
+                            <span className="px-2 py-0.5 rounded-full bg-sky-100 text-sky-800 text-[11px] font-bold whitespace-nowrap">병합 {members.length}건</span>
                           </span>
-                          {members.every((m) => m.completedAt) ? (
-                            <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[11px] font-bold whitespace-nowrap">✅ 완료</span>
-                          ) : (
-                            <span className="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 text-[11px] font-bold whitespace-nowrap">진행 중 {members.filter((m) => m.completedAt).length}/{members.length}</span>
-                          )}
+                          <span className="text-gray-500 text-[13px] whitespace-nowrap sm:text-right"><span className="sm:hidden">참여 </span>{fmt(Math.max(...members.map((m) => m.participants)))}</span>
+                          <span className="text-gray-700 text-[13px] whitespace-nowrap sm:text-right">
+                            <span className="sm:hidden">당첨 </span>{members.reduce((n, m) => n + m.winners.filter((w) => w.status === "확정" && (!w.label.startsWith("예비") || (w.note || "").includes("승급"))).length, 0)}
+                          </span>
+                          <span className="hidden sm:block text-right text-[12px] text-gray-400">—</span>
+                          <span className="sm:justify-self-center">
+                            {members.every((m) => m.completedAt) ? (
+                              <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[11px] font-bold whitespace-nowrap">완료</span>
+                            ) : (
+                              <span className="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 text-[11px] font-bold whitespace-nowrap">진행 중 {members.filter((m) => m.completedAt).length}/{members.length}</span>
+                            )}
+                          </span>
                         </button>
-                        <button className="text-[12px] text-gray-400 hover:text-red-600 whitespace-nowrap" onClick={() => ungroup(gid!)}>병합 해제</button>
+                        <button className="w-16 shrink-0 text-right text-[12px] text-gray-400 hover:text-red-600 whitespace-nowrap" onClick={() => ungroup(gid!)}>병합 해제</button>
                       </div>
                     </li>
                   ) : null;
@@ -2383,23 +2537,27 @@ export default function GiveawayTab() {
                   {groupOpen && (
                   <li className={`text-[14px] ${gid ? "pl-5 border-l-2 border-sky-200 ml-2" : ""}`}>
                     {/* 요약 한 줄 */}
-                    <div className="flex items-center gap-2">
-                      {!gid && (
+                    <div className="flex items-center gap-2 px-2">
+                      {mergeMode && gid && <span className="w-4 shrink-0" />}
+                      {mergeMode && !gid && (
                         <input type="checkbox" className="w-4 h-4 shrink-0 accent-sky-600" checked={mergeSel.includes(h.id)} onChange={() => setMergeSel((m) => (m.includes(h.id) ? m.filter((x) => x !== h.id) : [...m, h.id]))} aria-label="병합할 기록 선택" title="같은 이벤트를 나눠 만든 기록을 2개 이상 체크하면 위에서 병합할 수 있어요" />
                       )}
-                    <button className="flex-1 min-w-0 flex items-center gap-3 py-2.5 text-left hover:bg-gray-50" onClick={() => setExpandId(open ? null : h.id)} aria-expanded={open}>
-                      <span className="text-gray-400 text-[12px] w-3 shrink-0">{open ? "▼" : "▶"}</span>
-                      <span className="font-bold text-gray-900 truncate min-w-0 flex-1">{h.eventName || "(이름 없는 이벤트)"}</span>
-                      <span className="text-gray-400 text-[13px] whitespace-nowrap hidden sm:inline">{shortAt(h.at).split(" ")[0]}</span>
-                      <span className="text-gray-500 text-[13px] whitespace-nowrap">참여 {fmt(h.participants)}</span>
-                      <span className="text-gray-700 text-[13px] whitespace-nowrap">당첨 {confirmed.length}</span>
-                      <span className={`text-[12px] whitespace-nowrap ${confirmed.length && checked === confirmed.length ? "text-emerald-600" : "text-amber-600"}`}>팔로우 {checked}/{confirmed.length}</span>
-                      {h.completedAt ? (
-                        <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[11px] font-bold whitespace-nowrap">✅ 완료</span>
-                      ) : (
-                        <span className="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 text-[11px] font-bold whitespace-nowrap">진행 중</span>
-                      )}
+                    <button className={`${HIST_ROW} flex-1 py-2.5 text-left hover:bg-gray-50`} onClick={() => setExpandId(open ? null : h.id)} aria-expanded={open}>
+                      <span className="text-gray-400 text-[12px]">{open ? "▼" : "▶"}</span>
+                      <span className={`text-[13px] whitespace-nowrap font-semibold ${h.period?.from || h.period?.to ? "text-gray-800" : "text-gray-400"}`}>{periodText([h])}</span>
+                      <span className="min-w-0 basis-full truncate font-bold text-gray-900 sm:basis-auto">{h.eventName || "(이름 없는 이벤트)"}</span>
+                      <span className="text-gray-500 text-[13px] whitespace-nowrap sm:text-right"><span className="sm:hidden">참여 </span>{fmt(h.participants)}</span>
+                      <span className="text-gray-700 text-[13px] whitespace-nowrap sm:text-right"><span className="sm:hidden">당첨 </span>{confirmed.length}</span>
+                      <span className={`text-[12px] whitespace-nowrap sm:text-right ${confirmed.length && checked === confirmed.length ? "text-emerald-600" : "text-amber-600"}`}><span className="sm:hidden">팔로우 </span>{checked}/{confirmed.length}</span>
+                      <span className="sm:justify-self-center">
+                        {h.completedAt ? (
+                          <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[11px] font-bold whitespace-nowrap">완료</span>
+                        ) : (
+                          <span className="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 text-[11px] font-bold whitespace-nowrap">진행 중</span>
+                        )}
+                      </span>
                     </button>
+                    <span className="hidden sm:block w-16 shrink-0" />
                     </div>
 
                     {open && (
@@ -2408,6 +2566,17 @@ export default function GiveawayTab() {
                           {shortAt(h.at)} · <a className="hover:underline" href={h.postUrl} target="_blank" rel="noopener noreferrer">{h.postUrl || "(직접 입력)"}</a>
                         </p>
                         <p className="text-gray-500 text-[12px]">{h.conditions}</p>
+                        <div className="flex flex-wrap items-center gap-2 text-[13px]">
+                          <span className="font-semibold text-gray-700">운영기간</span>
+                          <input type="date" className="min-h-[36px] border border-gray-300 rounded-lg px-2" value={h.period?.from ?? ""} max={h.period?.to || undefined} onChange={(e) => setPeriod(h.id, { from: e.target.value, to: h.period?.to ?? "" })} aria-label="운영기간 시작일" />
+                          <span className="text-gray-400">~</span>
+                          <input type="date" className="min-h-[36px] border border-gray-300 rounded-lg px-2" value={h.period?.to ?? ""} min={h.period?.from || undefined} onChange={(e) => setPeriod(h.id, { from: h.period?.from ?? "", to: e.target.value })} aria-label="운영기간 종료일" />
+                          {h.hasDetail && (
+                            <button className="min-h-[36px] px-3 rounded-lg border border-gray-300 font-semibold text-gray-700 hover:bg-gray-50" onClick={() => fillPeriod(h)} title="추첨 당시 참여자 댓글의 처음~마지막 날짜를 넣습니다">
+                              댓글 날짜로 채우기
+                            </button>
+                          )}
+                        </div>
                         <div className="flex flex-wrap gap-2">
                           <button className="min-h-[36px] px-3 rounded-lg bg-gray-100 text-[13px] font-semibold text-gray-700 hover:bg-gray-200" onClick={() => recCopy(h, "ann")} title="상품별로 당첨 아이디를 묶은 인스타 공지용 문구를 복사합니다">
                             {copied === `ann-${h.id}` ? "복사됨" : "공지용 복사"}
@@ -2508,9 +2677,48 @@ export default function GiveawayTab() {
                 );
               })}
           </ul>
+        </section>
+        </>
+      )}
+
+      {/* 당첨자 프로필 열기 창 */}
+      {profileUsers && (
+        <div className="fixed inset-0 z-[55] flex items-center justify-center bg-black/50 p-4" onClick={() => setProfileUsers(null)} role="dialog" aria-modal="true" aria-label="당첨자 프로필 열기">
+          <div className="w-full max-w-md max-h-[85vh] flex flex-col rounded-2xl bg-white shadow-2xl" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
+              <div>
+                <h3 className="text-lg font-bold text-gray-800">당첨자 프로필 열기</h3>
+                <p className="text-[12px] text-gray-500">{profileOpened.length} / {profileUsers.length}명 열었습니다</p>
+              </div>
+              <button className="px-3 py-1.5 rounded-lg border border-gray-300 text-[14px] font-semibold text-gray-700 hover:bg-gray-50" onClick={() => setProfileUsers(null)}>닫기 ✕</button>
+            </div>
+            <div className="px-5 py-3 space-y-2 border-b border-gray-100">
+              <button
+                className="w-full min-h-[44px] rounded-lg bg-[#303236] text-white text-[15px] font-bold hover:bg-black disabled:opacity-40"
+                onClick={openProfileNext}
+                disabled={profileOpened.length >= profileUsers.length}
+              >
+                {profileOpened.length >= profileUsers.length ? "모두 열었습니다" : `▶ 다음 프로필 열기 (@${profileUsers.find((u) => !profileOpened.includes(u))})`}
+              </button>
+              <p className="text-[12px] text-gray-400">브라우저는 버튼 한 번에 새 탭 여러 개를 막아서, 한 번 누를 때마다 한 명씩 열립니다. 아래 아이디를 눌러 직접 열어도 됩니다.</p>
+            </div>
+            <ul className="flex-1 overflow-y-auto divide-y divide-gray-100 px-5">
+              {profileUsers.map((u) => (
+                <li key={u} className="py-2 flex items-center gap-2 text-[14px]">
+                  <span className={profileOpened.includes(u) ? "text-emerald-600" : "text-gray-300"}>{profileOpened.includes(u) ? "✓" : "○"}</span>
+                  <a className="font-semibold text-gray-800 hover:underline" href={igUrl(u)} target="_blank" rel="noopener noreferrer" onClick={() => setProfileOpened((o) => (o.includes(u) ? o : [...o, u]))}>
+                    @{u} ↗
+                  </a>
+                </li>
+              ))}
+            </ul>
           </div>
         </div>
       )}
+
+      {/* 추첨 녹화 무대 (9:16 영상) */}
+      {stage.modal}
+
     </div>
   );
 }

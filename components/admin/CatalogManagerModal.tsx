@@ -72,15 +72,15 @@ function CrudSection({ title, apiPath, addPlaceholder, withAlias }: {
             <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-4.35-4.35M17 10a7 7 0 11-14 0 7 7 0 0114 0z" />
           </svg>
           <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={`${title.replace("관리", "")} 검색...`}
-            className="w-full border border-gray-200 pl-8 pr-3 py-1.5 text-sm rounded focus:outline-none focus:border-[#303236]" />
+            className="w-full border border-gray-200 pl-8 pr-3 py-1.5 text-sm rounded focus:outline-none focus:border-blue-600" />
         </div>
         {error && <p className="text-xs text-red-500 mb-1.5">{error}</p>}
         <form onSubmit={handleAdd} className="flex flex-wrap gap-2">
           <input ref={inputRef} value={newName} onChange={(e) => setNewName(e.target.value)} placeholder={addPlaceholder}
-            className="flex-1 min-w-0 border border-gray-200 px-3 py-2 text-sm rounded focus:outline-none focus:border-[#303236]" />
+            className="flex-1 min-w-0 border border-gray-200 px-3 py-2 text-sm rounded focus:outline-none focus:border-blue-600" />
           {withAlias && (
             <input value={newNameKo} onChange={(e) => setNewNameKo(e.target.value)} placeholder="한글 검색명 (선택)"
-              className="flex-1 min-w-0 border border-gray-200 px-3 py-2 text-sm rounded focus:outline-none focus:border-[#303236]" />
+              className="flex-1 min-w-0 border border-gray-200 px-3 py-2 text-sm rounded focus:outline-none focus:border-blue-600" />
           )}
           <button type="submit" disabled={saving || !newName.trim()}
             className="flex-shrink-0 px-4 py-2 bg-[#303236] text-white text-sm font-semibold rounded hover:bg-[#243d5e] disabled:opacity-50 whitespace-nowrap">

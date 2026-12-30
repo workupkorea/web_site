@@ -18,7 +18,7 @@ export default async function IHBranchMarketingEditPage({ params }: { params: Pr
         </svg>
         지점 마케팅 상세
       </Link>
-      <h1 className="text-[19px] font-bold text-slate-900 tracking-tight mb-4">마케팅 정보 수정</h1>
+      <h1 className="text-xl font-bold text-slate-900 mb-4">마케팅 정보 수정</h1>
       <IHBranchMarketingForm mode="edit" detail={detail} />
     </div>
   );

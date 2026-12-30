@@ -130,11 +130,7 @@ export default function ArrivalStatsPage() {
     <div className="space-y-5 w-full">
       <div className="flex items-end justify-between gap-3 flex-wrap">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">시즌별 판매 통계</h1>
-          <p className="text-base text-gray-400 mt-1">
-            입고 스케쥴 동기화 때 누적된 데이터입니다. 시트에서 빠진 지난 시즌도 보존됩니다.
-            {lastUpdated && <> 최근 갱신 {new Date(lastUpdated).toLocaleString("ko-KR")}</>}
-          </p>
+          <h1 className="text-xl font-bold text-slate-900">시즌별 판매 통계</h1>
         </div>
         <div className="flex gap-2">
           <Link href={`/admin/arrival/stats/products${brand ? `?brand=${encodeURIComponent(brand)}` : ""}`} className="px-4 py-2.5 bg-[#303236] text-white text-[15px] font-semibold rounded hover:bg-[#243d5e]">
@@ -222,7 +218,7 @@ export default function ArrivalStatsPage() {
               <button
                 key={t.key}
                 onClick={() => setTab(t.key)}
-                className={`px-5 min-h-[44px] text-[15px] font-semibold border-b-2 -mb-px ${tab === t.key ? "border-[#303236] text-gray-900" : "border-transparent text-gray-400 hover:text-gray-700"}`}
+                className={`px-5 min-h-[44px] text-[15px] font-semibold border-b-2 -mb-px ${tab === t.key ? "border-blue-600 text-gray-900" : "border-transparent text-gray-400 hover:text-gray-700"}`}
               >
                 {t.label}
               </button>

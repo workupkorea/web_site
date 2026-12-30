@@ -116,7 +116,7 @@ export default function IHInfluencerDetailClient({
               type="button"
               onClick={() => setTab(t.key)}
               className={`px-3.5 py-2 text-[14px] font-semibold border-b-2 -mb-px transition-colors ${
-                tab === t.key ? "border-slate-900 text-slate-900" : "border-transparent text-slate-500 hover:text-slate-700"
+                tab === t.key ? "border-blue-600 text-slate-900" : "border-transparent text-slate-500 hover:text-slate-700"
               }`}
             >
               {t.label}

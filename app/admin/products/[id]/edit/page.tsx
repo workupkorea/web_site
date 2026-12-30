@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createAdminClient, mapFromDb } from "@/lib/supabase-server";
 import { products as staticProducts } from "@/data/products";
@@ -22,12 +21,7 @@ export default async function EditProductPage({ params }: Props) {
 
   return (
     <div>
-      <div className="flex items-center gap-2 mb-6 text-sm text-gray-500">
-        <Link href="/admin/products" className="hover:text-[#303236]">제품 관리</Link>
-        <span>/</span>
-        <span className="text-[#303236] font-semibold">수정</span>
-      </div>
-      <h1 className="text-3xl font-bold text-gray-900 mb-10">{product.name} 수정</h1>
+      <h1 className="text-xl font-bold text-slate-900 mb-4">{product.name} 수정</h1>
       <ProductForm initial={product} isEdit />
     </div>
   );

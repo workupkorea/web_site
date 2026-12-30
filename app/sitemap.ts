@@ -12,6 +12,7 @@ import { getHomeMagazine } from "@/lib/home-magazine-server";
 import { resolveHomeLayout } from "@/lib/home-layout";
 import { isMagazinePublishable } from "@/lib/home-magazine";
 import { getSiteSection } from "@/lib/site-settings";
+import { episodeSlug, publishedEpisodes, STREET_SECTION, type StreetConfig } from "@/data/people-street";
 
 // DB의 공개·삭제 상태를 요청 시점 기준으로 반영한다 (빌드 때 목록이 고정되지 않도록)
 export const dynamic = "force-dynamic";
@@ -26,7 +27,6 @@ const staticPaths = [
   "/group-order",
   "/people",
   "/story",
-  "/studio",
   "/pr",
   "/partnership",
   "/partnership/franchise",
@@ -104,6 +104,12 @@ async function getPrEntries(): Promise<Entry[]> {
   return posts.filter((p) => p.is_visible && !p.link).map((p) => entry(`/pr/${p.id}`, { changeFrequency: "monthly" }));
 }
 
+// 일하는 사람들 지난 편 — 최신 편은 /people 이 정본이라 제외
+async function getPeopleEntries(): Promise<Entry[]> {
+  const episodes = publishedEpisodes(await getSiteSection<StreetConfig>(STREET_SECTION));
+  return episodes.slice(0, -1).map((e) => entry(`/people/${episodeSlug(e.vol)}`, { changeFrequency: "monthly" }));
+}
+
 async function getPopupEntries(): Promise<Entry[]> {
   const config = await getSiteSection<{ pages?: { id: string; is_visible?: boolean }[] }>("popup_pages");
   return (config?.pages ?? []).filter((p) => p.is_visible !== false).map((p) => entry(`/p/${p.id}`));
@@ -134,6 +140,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     safely(getPrEntries),
     safely(getPopupEntries),
     safely(getMagazineEntries),
+    safely(getPeopleEntries),
   ]);
 
   return [...staticEntries, ...dynamicEntries.flat()];

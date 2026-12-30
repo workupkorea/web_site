@@ -32,7 +32,7 @@ export default function NoticeTimeFields({
     : null;
   if (compact) {
     const small =
-      "h-10 w-full min-w-0 border border-gray-200 rounded-lg px-2 text-[13px] font-medium text-gray-800 bg-white focus:outline-none focus:border-[#303236] disabled:opacity-50";
+      "h-10 w-full min-w-0 border border-gray-200 rounded-lg px-2 text-[13px] font-medium text-gray-800 bg-white focus:outline-none focus:border-blue-600 disabled:opacity-50";
     return (
       <div className="mt-3 text-[13px] font-semibold text-gray-600">
         <div className="flex items-center gap-2">
@@ -66,7 +66,7 @@ export default function NoticeTimeFields({
     );
   }
   const input =
-    "min-h-[44px] w-full min-w-0 flex-1 border border-gray-200 rounded-lg px-3 text-sm bg-white focus:outline-none focus:border-[#303236] disabled:opacity-50";
+    "min-h-[44px] w-full min-w-0 flex-1 border border-gray-200 rounded-lg px-3 text-sm bg-white focus:outline-none focus:border-blue-600 disabled:opacity-50";
   return (
     <div className="flex w-full flex-wrap items-center gap-2 text-sm font-semibold text-gray-600">
       <label className="flex flex-1 items-center gap-1.5 font-normal">

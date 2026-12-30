@@ -10,10 +10,8 @@ type MemberSession = { name: string; grade: string } | null;
 
 export default function BottomNav({
   navItems = DEFAULT_HEADER_NAV.items,
-  studioEnabled = true,
 }: {
   navItems?: NavMenuItem[];
-  studioEnabled?: boolean;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [brandsExpanded, setBrandsExpanded] = useState(false);
@@ -75,31 +73,6 @@ export default function BottomNav({
           </button>
         </div>
         <nav className="px-6 pb-4 pt-1">
-          {studioEnabled && (
-            <div
-              className="border-b border-gray-100 transition-[opacity,transform] duration-300 ease-out"
-              style={{
-                transitionDelay: menuOpen ? "90ms" : "0ms",
-                opacity: menuOpen ? 1 : 0,
-                transform: menuOpen ? "translateY(0)" : "translateY(10px)",
-              }}
-            >
-              <Link
-                href="/studio"
-                className="flex items-center justify-between py-4 text-[13px] font-bold text-[#E5541B] tracking-[0.15em] transition-transform active:scale-[0.97]"
-                onClick={() => setMenuOpen(false)}
-              >
-                <span className="flex items-center gap-2">
-                  STUDIO
-                  <span className="text-[9px] tracking-[0.15em] text-[#E5541B]">NEW</span>
-                  <span className="text-[11px] font-medium text-gray-400 tracking-normal">티셔츠 꾸미기</span>
-                </span>
-                <svg className="w-3.5 h-3.5 text-[#E5541B]/60" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M9 18l6-6-6-6" />
-                </svg>
-              </Link>
-            </div>
-          )}
           {navItems.map((item, i) => {
             const isBrands = item.label.toUpperCase() === "BRANDS";
             return (
@@ -107,7 +80,7 @@ export default function BottomNav({
                 key={item.id}
                 className="border-b border-gray-100 last:border-0 transition-[opacity,transform] duration-300 ease-out"
                 style={{
-                  transitionDelay: menuOpen ? `${i * 45 + 120}ms` : "0ms",
+                  transitionDelay: menuOpen ? `${i * 45 + 90}ms` : "0ms",
                   opacity: menuOpen ? 1 : 0,
                   transform: menuOpen ? "translateY(0)" : "translateY(10px)",
                 }}

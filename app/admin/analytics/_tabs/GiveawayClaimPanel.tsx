@@ -16,7 +16,7 @@ interface RecordLike {
 }
 
 const cInput =
-  "border border-gray-300 rounded-lg px-3 py-2 text-[14px] focus:outline-none focus:border-[#303236]";
+  "border border-gray-300 rounded-lg px-3 py-2 text-[14px] focus:outline-none focus:border-blue-600";
 /** 택배 송장 업로드용 고정값 (송장양식.xlsx 의 "엑셀파일 첫행-제목없음" 시트 F·G·H 열). 계약이 바뀌면 여기만 고치면 된다. */
 const INVOICE_DEFAULTS = { qty: 1, fee: 2600, code: "010" };
 
@@ -505,7 +505,7 @@ export default function GiveawayClaimPanel({ record, commentIdByUser = {}, onLoa
                         <button className={smallBtn} onClick={shipAll} title="아직 발송 처리하지 않은 당첨자를 한 번에 발송 완료로 처리합니다.">전체 발송완료</button>
                       )}
                       <button
-                        className={`${smallBtn} !bg-[#303236] !text-white !border-[#303236]`}
+                        className={`${smallBtn} !bg-[#2563eb] !text-white !border-[#2563eb]`}
                         disabled={!allShipped || stale}
                         onClick={() => confirm("이 이벤트를 완료 처리할까요? 모든 당첨자 발송이 끝난 것으로 기록됩니다.") && onComplete(record.id, true)}
                         title={allShipped ? "모든 당첨자에게 발송했으므로 이벤트를 완료 처리합니다." : `아직 발송하지 않은 당첨자가 ${(doc?.entries.length ?? 0) - shippedN}명 있어 완료 처리할 수 없습니다.`}
@@ -539,7 +539,7 @@ export default function GiveawayClaimPanel({ record, commentIdByUser = {}, onLoa
               <span className="whitespace-nowrap">사이즈 선택지</span>
               <input className={`${cInput} flex-1 min-w-0`} value={sizesText} onChange={(e) => setSizesText(e.target.value)} placeholder="S, M, L, XL (쉼표 구분, 비우면 사이즈 입력 없음)" />
             </label>
-            <button className={`${smallBtn} !bg-[#303236] !text-white !border-[#303236]`} onClick={() => save()} disabled={busy || !winners.length} title={doc ? "바뀐 마감·사이즈·당첨자를 기존 신청 링크에 반영합니다. 링크 주소는 그대로입니다." : "당첨자별 신청 링크를 만듭니다."}>
+            <button className={`${smallBtn} !bg-[#2563eb] !text-white !border-[#2563eb]`} onClick={() => save()} disabled={busy || !winners.length} title={doc ? "바뀐 마감·사이즈·당첨자를 기존 신청 링크에 반영합니다. 링크 주소는 그대로입니다." : "당첨자별 신청 링크를 만듭니다."}>
               {doc ? "마감·사이즈 저장" : "신청 링크 만들기"}
             </button>
           </div>

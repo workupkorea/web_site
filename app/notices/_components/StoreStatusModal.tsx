@@ -257,7 +257,7 @@ export default function StoreStatusModal({ onClose }: { onClose: () => void }) {
               type="button"
               onClick={() => setTab(t.key)}
               className={`px-3 py-1.5 text-[12px] font-semibold rounded-full border ${
-                tab === t.key ? "bg-[#303236] text-white border-[#303236]" : "text-gray-600 border-gray-200 hover:border-gray-400"
+                tab === t.key ? "bg-[#303236] text-white border-blue-600" : "text-gray-600 border-gray-200 hover:border-gray-400"
               }`}
             >
               {t.label} {t.count}
@@ -338,7 +338,7 @@ export default function StoreStatusModal({ onClose }: { onClose: () => void }) {
                             <input
                               value={draft?.[c.key] ?? ""}
                               onChange={(e) => setDraft((d) => (d ? { ...d, [c.key]: e.target.value } : d))}
-                              className="w-full min-w-[80px] border border-gray-200 rounded px-1.5 py-1 text-[12px] focus:outline-none focus:border-[#303236]"
+                              className="w-full min-w-[80px] border border-gray-200 rounded px-1.5 py-1 text-[12px] focus:outline-none focus:border-blue-600"
                             />
                           ) : (
                             <span className="text-gray-700">{r[c.key] || "-"}</span>

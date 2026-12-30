@@ -1,3 +1,4 @@
+import { BUKSEONGNO_EPISODE } from "@/data/people-street";
 import { notFound } from "next/navigation";
 import RegionStory from "@/components/people-preview/RegionStory";
 import DaeguStoreStory from "@/components/people-preview/DaeguStoreStory";
@@ -16,7 +17,7 @@ export default async function RegionEpisodePage({
   const { v } = await searchParams;
   if (slug === "daegu-stores" || (slug === BUKSEONGNO_REAL.slug && v === "real")) {
     const storeRecords = await getPublicStores("대구");
-    return <DaeguStoreStory storeRecords={storeRecords} />;
+    return <DaeguStoreStory episode={BUKSEONGNO_EPISODE} storeRecords={storeRecords} />;
   }
   const real = v === "local" && slug === BUKSEONGNO_REAL.slug;
   const episode = real ? BUKSEONGNO_REAL : REGION_EPISODES.find((e) => e.slug === slug);

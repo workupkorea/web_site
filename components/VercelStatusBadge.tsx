@@ -41,11 +41,11 @@ export default function VercelStatusBadge() {
   return (
     <Link
       href="/admin/system?tab=vercel"
-      className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/5 hover:bg-white/10 transition-colors"
+      className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 hover:bg-slate-200 transition-colors"
       title="Vercel 배포 상태"
     >
       <span className={`w-2 h-2 rounded-full flex-shrink-0 ${b.dot}`} />
-      <span className="text-[11px] text-slate-300 font-medium hidden sm:inline">{b.label}</span>
+      <span className="text-[11px] text-slate-600 font-medium hidden sm:inline">{b.label}</span>
     </Link>
   );
 }

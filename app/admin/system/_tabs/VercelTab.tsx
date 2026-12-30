@@ -380,12 +380,7 @@ export default function VercelTab() {
       {/* 헤더 */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-black text-[#1a1a1a]">Vercel 상태</h1>
-          {data && (
-            <p className="text-[12px] text-gray-400 mt-1">
-              마지막 조회 {new Date(data.fetchedAt).toLocaleTimeString("ko-KR", { hour12: false })}
-            </p>
-          )}
+          <h2 className="sr-only">Vercel 상태</h2>
         </div>
         <div className="flex items-center gap-2">
           {data && latest && (

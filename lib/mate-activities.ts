@@ -172,6 +172,10 @@ export type MateResponse = {
   color?: string | null;
   result_instagram_url?: string | null;
   result_submitted_at?: string | null;
+  /** 처음 응답한 시각(송장 접수순 기준) */
+  first_responded_at?: string | null;
+  invoice_printed_at?: string | null;
+  invoice_reprinted_at?: string | null;
   additional_selections?: MateProductSelection[];
   /** 불참을 선택한 메이트가 남긴 사유 */
   decline_reason?: string | null;

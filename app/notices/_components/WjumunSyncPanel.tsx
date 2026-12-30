@@ -172,7 +172,7 @@ export default function WjumunSyncPanel({ onClose, onApplied }: Props) {
                   onChange={(e) => setUserid(e.target.value)}
                   placeholder="아이디"
                   autoComplete="off"
-                  className="flex-1 border border-gray-200 rounded px-2.5 py-2 text-[13px] focus:outline-none focus:border-[#303236]"
+                  className="flex-1 border border-gray-200 rounded px-2.5 py-2 text-[13px] focus:outline-none focus:border-blue-600"
                 />
                 <input
                   type="password"
@@ -180,7 +180,7 @@ export default function WjumunSyncPanel({ onClose, onApplied }: Props) {
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder={cred?.hasPassword ? "비밀번호 (변경 시에만 입력)" : "비밀번호"}
                   autoComplete="new-password"
-                  className="flex-1 border border-gray-200 rounded px-2.5 py-2 text-[13px] focus:outline-none focus:border-[#303236]"
+                  className="flex-1 border border-gray-200 rounded px-2.5 py-2 text-[13px] focus:outline-none focus:border-blue-600"
                 />
                 <button
                   type="button"

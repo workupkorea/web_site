@@ -15,9 +15,9 @@ import * as localPreviewDb from "../preview-draw";
 import * as internalPreviewDb from "../internal-preview-db";
 import { findRound, formatPhone, normalizePhone } from "../draw";
 import * as draws from "../draw-server";
-import { adminEvent, currentEntryEvent, testEventFor } from "../events-server";
-import { eventPhase, isTestId, type PromotionEvent } from "@/app/admin/promotions/entries/events";
-import { renderClosedPage, renderTestPage } from "../closed";
+import { adminEvent, currentEntryEvent } from "../events-server";
+import { eventPhase, type PromotionEvent } from "@/app/admin/promotions/entries/events";
+import { renderClosedPage } from "../closed";
 import { kstDate } from "@/lib/kst";
 
 export const runtime = "nodejs";
@@ -129,7 +129,7 @@ function filterPreviewRows(rows: Row[], filters: Filters) {
   });
 }
 // 같은 사진(photo_hash)이 서로 다른 번호로 접수된 해시 → 번호 집합
-async function duplicateMap(hashes?: string[], previewRows?: Row[], eventId = "") {
+async function duplicateMap(hashes?: string[], previewRows?: Row[]) {
   const map = new Map<string, Map<string, string>>(); // hash → (phone → name)
   const add = (rows: { phone: string; name: string; photo_hash: string }[]) => {
     for (const r of rows) {
@@ -143,11 +143,8 @@ async function duplicateMap(hashes?: string[], previewRows?: Row[], eventId = ""
     return map;
   }
   const sb = createAdminClient();
-  // 실제 응모끼리는 이벤트가 달라도 비교하고, 테스트 응모는 같은 테스트 안에서만 비교한다.
-  const rows = () => {
-    const query = sb.from(TABLE).select("phone,name,photo_hash");
-    return isTestId(eventId) ? query.eq("event_id", eventId) : query.not("event_id", "like", "%:test");
-  };
+  // 이벤트가 달라도 비교한다. 예전 테스트 모드가 남긴 데이터(<id>:test)는 뺀다.
+  const rows = () => sb.from(TABLE).select("phone,name,photo_hash").not("event_id", "like", "%:test");
   if (!hashes) {
     add(await fetchAll<any>((a, b) => rows().range(a, b)));
     return map;
@@ -227,21 +224,14 @@ const duplicatePhoto = () => json(409, { error: PHOTO_MESSAGE, field: "receipt" 
 const duplicateDevice = () => json(409, { error: DEVICE_MESSAGE, field: "phone" });
 
 const closed = () => fail(403, "지금은 응모 기간이 아니에요.");
-const testExpired = () => fail(403, "테스트 링크가 만료됐어요. 관리자에게 새 링크를 받아 주세요.");
-/** 이 요청이 다루는 이벤트. 테스트 키가 있으면 테스트 영역이고, 키가 틀리면 null (실제 응모로 넘기지 않는다). */
-async function requestEvent(request: Request) {
-  const key = new URL(request.url).searchParams.get("test");
-  return key === null ? currentEntryEvent() : testEventFor(key);
-}
-/** 응모를 받는 중인 이벤트. 아니면 거절 응답. 테스트 영역은 기간과 관계없이 열린다. */
-async function openEvent(request: Request) {
-  const event = await requestEvent(request);
-  if (!event) return testExpired();
-  return event.test || eventPhase(event) === "active" ? event : closed();
+/** 응모를 받는 중인 이벤트. 아니면 거절 응답. */
+async function openEvent() {
+  const event = await currentEntryEvent();
+  return eventPhase(event) === "active" ? event : closed();
 }
 
 async function submit(request: Request) {
-  const event = await openEvent(request);
+  const event = await openEvent();
   if (event instanceof Response) return event;
   const device = deviceId(request);
   if (!device) return fail(400, NO_DEVICE_MESSAGE);
@@ -288,7 +278,7 @@ async function readPhone(request: Request) {
 }
 
 async function checkPhone(request: Request) {
-  const event = await openEvent(request);
+  const event = await openEvent();
   if (event instanceof Response) return event;
   const phone = await readPhone(request);
   if (!phone) return fail(400, "010으로 시작하는 휴대폰 번호를 확인해 주세요.");
@@ -304,8 +294,7 @@ async function checkPhone(request: Request) {
 async function lookup(request: Request) {
   const phone = await readPhone(request);
   if (!phone) return fail(400, "010으로 시작하는 휴대폰 번호를 확인해 주세요.");
-  const event = await requestEvent(request);
-  if (!event) return testExpired();
+  const event = await currentEntryEvent();
   const { data, error } = await createAdminClient().from(TABLE)
     .select("id,store,created_at").eq("event_id", event.id).eq("phone", phone).order("created_at", { ascending: false }).limit(50);
   if (error) throw error;
@@ -317,9 +306,8 @@ async function storeList() {
   return json(200, { stores: stores.map(({ name, address, phone, hours, lat, lng }) => ({ name, address, phone, hours, lat, lng })) });
 }
 
-async function entryActivity(request: Request) {
-  const event = await requestEvent(request);
-  if (!event) return testExpired();
+async function entryActivity() {
+  const event = await currentEntryEvent();
   const sb = createAdminClient();
   const now = new Date();
   const today = ENTRY_DAY_FORMAT.format(now);
@@ -377,7 +365,7 @@ async function listGroups(url: URL, previewRows?: Row[], eventId = "") {
     }
   }
   const shown = rows.filter((r) => pagePhones.includes(r.phone));
-  const dupes = await duplicateMap([...new Set(shown.map((r) => r.photo_hash))], previewRows, eventId);
+  const dupes = await duplicateMap([...new Set(shown.map((r) => r.photo_hash))], previewRows);
   const groups = pagePhones.map((phone) => ({
     phone, name: names.get(phone) ?? "", ...(counts.get(phone) ?? { total: 0, pending: 0, approved: 0, rejected: 0 }),
     records: shown.filter((r) => r.phone === phone).map((r) => {
@@ -409,7 +397,7 @@ async function summary(previewRows?: Row[], eventId = "") {
 async function exportExcel(url: URL, previewRows?: Row[], eventId = "") {
   const f = readFilters(url, eventId);
   const rows = await loadFilteredRows(f, previewRows);
-  const dupes = await duplicateMap(undefined, previewRows, eventId);
+  const dupes = await duplicateMap(undefined, previewRows);
   const sheet = XLSX.utils.json_to_sheet(rows.map((r) => ({
     접수번호: code(r.id),
     응모일시: new Date(r.created_at).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", hour12: false }),
@@ -589,14 +577,9 @@ async function route(request: Request) {
 
   // 고객 화면
   if (method === "GET" && path === "/") {
-    const event = await requestEvent(request);
-    let html: string;
-    if (!event) html = renderClosedPage(INDEX_HTML, null, "ended");
-    else if (event.test) html = renderTestPage(INDEX_HTML);
-    else {
-      const phase = eventPhase(event);
-      html = phase === "active" ? INDEX_HTML : renderClosedPage(INDEX_HTML, event, phase);
-    }
+    const event = await currentEntryEvent();
+    const phase = eventPhase(event);
+    const html = phase === "active" ? INDEX_HTML : renderClosedPage(INDEX_HTML, event, phase);
     return send(html, 200, "text/html; charset=utf-8", deviceId(request) ? {} : { "Set-Cookie": deviceCookie(request) });
   }
   if (method === "GET" && path === "/promo") {
@@ -623,7 +606,7 @@ async function route(request: Request) {
     }
   }
   if (method === "GET" && path === "/api/stores") return storeList();
-  if (method === "GET" && path === "/api/entries/activity") return entryActivity(request);
+  if (method === "GET" && path === "/api/entries/activity") return entryActivity();
   if (method === "POST" && path === "/api/entries") return submit(request);
   if (method === "POST" && path === "/api/entries/check-phone") return checkPhone(request);
   if (method === "POST" && path === "/api/entries/lookup") return lookup(request);

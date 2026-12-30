@@ -38,14 +38,6 @@
   & .bulk-bar button, & .bulk-bar select{min-height:44px;border:1px solid var(--admin-line);background:var(--admin-surface);color:var(--ink);padding:6px 10px;width:auto}
   & .select-all{display:flex;align-items:center;gap:8px;min-height:44px;font-size:14px}
   & .select-all input, & .pick{width:22px;height:22px;min-height:0;padding:0;accent-color:var(--ink)}
-  & .record{display:grid;grid-template-columns:auto 76px 1fr;gap:4px 12px;align-items:start}
-  & .record .record-info{min-width:0}& .record .record-actions{grid-column:1/-1;align-items:center}
-  & .record-actions select{width:auto;min-height:44px;padding:6px 8px;font-size:14px}
-  & .record-actions .cancel-entry{color:var(--admin-danger);border-color:var(--admin-danger)}
-  & .thumb{padding:0;width:76px;height:76px;min-height:0!important;border:1px solid var(--admin-line);overflow:hidden;background:var(--admin-subtle)}
-  & .thumb img{width:100%;height:100%;object-fit:cover;display:block}
-  & .reason-tag{display:inline-block;margin-left:6px;padding:1px 8px;background:var(--admin-danger-bg);color:var(--danger);font-size:12px;font-weight:700}
-  & .link-button{border:0!important;background:none!important;color:var(--admin-danger);text-decoration:underline;padding:4px 6px!important;min-height:44px}
   & #lightbox{max-width:min(96vw,900px);padding:12px;border:0;}
   & #lightbox img{display:block;max-width:100%;max-height:80vh;margin:10px auto 0}
   & #lightbox button{min-height:44px;padding:6px 14px}
@@ -53,27 +45,8 @@
   @container (max-width:520px){& .stat-row{grid-template-columns:repeat(3,1fr)}}
   & a{color:var(--admin-accent)}
   & .controls{display:grid;grid-template-columns:1fr minmax(90px,auto) auto;gap:8px;margin:14px 0}
-  & .group{border:1px solid var(--admin-line);margin:9px 0}
-  & .group summary{cursor:pointer;padding:13px;font-weight:800;overflow-wrap:anywhere}
-  & .group summary small{display:block;color:var(--admin-muted);font-weight:500}
-  & .record{padding:12px;border-top:1px solid var(--admin-line);overflow-wrap:anywhere}
-  & .record p{margin:0 0 8px}
-  & .record-actions{display:flex;gap:6px;flex-wrap:wrap}
-  & .record{position:relative}
-  & .record-status{position:absolute;top:12px;right:12px;display:flex;flex-direction:column;align-items:flex-end;gap:4px;max-width:150px;text-align:right}
-  & .record-status .reason-tag{margin-left:0}
-  & .record-who{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;padding-right:160px}
-  & .record-who span{font-variant-numeric:tabular-nums}
-  & .record p.record-meta{margin:0;font-size:13px;color:var(--admin-muted)}
-  & .record-foot{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
-  & .record-text{min-width:0}
-  & .record .record-text p{margin:0}
-  & .record-foot + p{margin-top:8px}
-  & .record-foot .record-actions{margin-left:auto;justify-content:flex-end}
-  & .record button, & .controls button, & .pager button, & .link-tool button{border:1px solid var(--admin-line);background:var(--admin-surface);padding:7px 10px;min-height:44px}
-  & .record button.status-current{background:var(--admin-pending-bg)}
-  & .duplicate{color:var(--admin-danger);font-weight:800}
-  & .receipt-img{display:block;margin-top:8px;max-width:100%;max-height:420px;object-fit:contain}
+  & .pager button, & .link-tool button{border:1px solid var(--admin-line);background:var(--admin-surface);padding:7px 10px;min-height:44px}
+  & .duplicate{color:var(--admin-danger);font-weight:700}
   & .pager{display:flex;gap:8px;align-items:center;justify-content:center}
   & .list-more{flex-direction:column;margin-top:12px;font-size:13px;color:var(--muted)}
   & .list-more button{width:min(100%,360px);min-height:44px;border:1px solid var(--admin-line);background:var(--admin-surface);color:var(--ink);font-weight:700}
@@ -85,14 +58,6 @@
 
 
 
-  /* 관리자: PC 화면 전용 배치 */
-  @container (min-width:900px){
-    & .record{grid-template-columns:auto 96px 1fr auto}
-    & .record .record-actions{grid-column:auto}
-    & .thumb{width:96px;height:96px}
-    & .bulk-bar{padding:8px 16px}
-  }
-
   /* 관리자: 영역 그룹핑 */
   & .panel{margin:18px 0 0;padding:18px 20px;border:1px solid var(--admin-line);background:var(--admin-surface)}
   & .panel>h2, & .panel-head h2{margin:0;font-size:17px;letter-spacing:-.03em}
@@ -103,14 +68,8 @@
   & .panel .select-all{min-height:40px}
   & .panel #admin-message{margin:0;font-size:13px;color:var(--admin-muted)}
   & .panel #admin-message:not(:empty){margin-bottom:8px}
-  & .group{background:var(--admin-surface)}
-  & .group>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
-  & .group-who{display:flex;align-items:baseline;gap:10px}
-  & .group-who span{font-weight:500;color:var(--admin-muted);font-size:14px}
-  & .group-chips{display:flex;gap:6px;flex-wrap:wrap}
-  & .chip{padding:2px 10px;font-size:12px;font-weight:700;background:var(--admin-subtle);color:var(--admin-muted)}
+  & .chip{display:inline-block;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap;background:var(--admin-subtle);color:var(--admin-muted)}
   & .chip.pending{background:var(--admin-pending-bg);color:var(--admin-pending)}& .chip.approved{background:var(--admin-success-bg);color:var(--admin-success)}& .chip.rejected{background:var(--admin-danger-bg);color:var(--danger)}
-  & .group>.record:nth-child(odd){background:var(--admin-subtle)}
   & .panel-head :is(#export,#coupon-export), & .filter-bar #export{min-height:44px;padding:6px 12px;border:1px solid var(--admin-accent);background:var(--admin-accent);color:var(--admin-surface);font-weight:700;white-space:nowrap}
   & :is(#export,#coupon-export):hover{background:var(--admin-accent-hover)}
   & .admin-title{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
@@ -122,6 +81,9 @@
   & .summary-table thead th{background:var(--admin-subtle);font-weight:800;color:var(--admin-ink)}
   & .summary-table td:first-child{text-align:left}
   & #store-stats .summary-table td:first-child{overflow-wrap:anywhere}
+  & #store-stats .rank{display:inline-block;min-width:2em;margin-right:8px;text-align:right;font-variant-numeric:tabular-nums;font-weight:700;color:var(--muted)}
+  & #store-stats tbody tr:nth-child(-n+3) .rank{color:var(--admin-accent)}
+  & #store-stats .store-stats-pane+.store-stats-pane tbody tr .rank{color:var(--muted)}
   & .summary-table tbody tr:nth-child(even) td{background:var(--admin-subtle)}
   & .summary-table tfoot td{background:var(--admin-subtle);font-weight:800;border-bottom:0}
   & .summary-table td:nth-child(3){color:var(--admin-pending)}& .summary-table td:nth-child(4){color:var(--admin-success);font-weight:700}& .summary-table td:nth-child(5){color:var(--danger)}
@@ -131,14 +93,6 @@
   & .coupon-winners-table{min-width:650px}
   & .coupon-winners-table td:nth-child(n){color:inherit;font-weight:400}
   & .coupon-winners .pager{margin-top:10px}
-  /* 응모자 카드를 한 줄에 여러 명 배치 */
-  & #groups{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(440px,100%),1fr));gap:12px;align-items:start}
-  & #groups .group{margin:0}
-  & #groups.masonry{grid-auto-rows:1px;row-gap:0;align-items:start}
-  & #groups .record{grid-template-columns:auto 80px 1fr}
-  & #groups .record .record-actions{grid-column:1/-1}
-  & #groups .thumb{width:80px;height:80px}
-  & #groups .group>summary{flex-direction:column;align-items:flex-start;gap:8px}
   @container (max-width:460px){& .filters{grid-template-columns:1fr}& .panel{padding:14px}& .summary-table th, & .summary-table td{padding:7px 4px}& .panel-head{flex-wrap:wrap}}
 }
 
@@ -150,14 +104,20 @@
   & .draw-dialog::backdrop{background:rgba(0,0,0,.55)}
   & .draw-dialog-head{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 16px;border-bottom:1px solid var(--line);background:var(--admin-surface)}
   & .draw-dialog-head h2{margin:0;font-size:18px;font-weight:700}
-  & .draw-view-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
-  & .draw-view-head h2{margin:0;font-size:18px;font-weight:700}
-  & .draw-view-head>div{display:flex;flex-wrap:wrap;gap:6px}
+  & .draw-view-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px;margin-bottom:12px}
+  & .draw-view-head h2{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  & .draw-view-head>div{display:flex;flex-wrap:wrap;gap:8px}
+  & .draw-view .draw-view-head>div>button{font-size:13px;font-weight:600}
   &.draw-open>:not(goldenbell-draw), & .draw-open>:not(goldenbell-draw){display:none!important}
   & .draw-view:focus{outline:0}
-  & .draw-view .draw-winners{max-height:min(46dvh,380px)}
-  & .draw-winners .summary-table :is(th,td){padding:3px 10px;font-size:13px;line-height:1.35}
+  & .panel.draw-view{padding:0;border:0;background:none}
+  & .draw-view :is(button,input){border-radius:8px}
+  & .draw-winners .summary-table :is(th,td){padding:6px 12px;font-size:13px;line-height:1.35;text-align:left;border-right:0}
+  & .draw-winners .summary-table tbody tr:nth-child(even) td{background:none}
   & goldenbell-draw .draw-winners button{min-height:30px;padding:2px 10px;font-size:12px}
+  & goldenbell-draw .draw-winners .review-state.pending{color:var(--admin-accent);border-color:var(--admin-accent)}
+  & goldenbell-draw .draw-winners .review-state.approved{border-radius:999px;color:var(--admin-success);background:var(--admin-success-bg);border-color:transparent}
+  & goldenbell-draw .draw-winners .review-state.rejected{border-radius:999px;color:var(--danger);background:var(--admin-danger-bg);border-color:transparent}
   @media (pointer:coarse){& goldenbell-draw .draw-winners button{min-height:44px}}
   & .draw-winners thead th{position:sticky;top:0;z-index:1}
   & .draw-winners :is(td,th){white-space:nowrap}
@@ -170,24 +130,39 @@
   & .draw-upload .hint{margin:0}
   & .draw-machines{display:grid;grid-template-columns:minmax(0,1fr)}
   & .draw-view .draw-card-head h3{display:none}
-  & .draw-tabs{display:flex;flex-wrap:wrap;margin-bottom:12px;border-bottom:2px solid var(--admin-accent)}
-  & goldenbell-draw .draw-tabs button{flex:1 1 200px;border-bottom:0}
-  & goldenbell-draw .draw-tabs button[aria-pressed=true]{border-color:var(--admin-accent);background:var(--admin-accent);color:var(--admin-surface)}
-  & .draw-card{display:flex;flex-direction:column;gap:12px;min-width:0;padding:16px;border:1px solid var(--line)}
-  & .draw-card-head h3{margin:0;font-size:16px;font-weight:700}
-  & .draw-card-head p{margin:2px 0 0;font-size:12px;color:var(--muted)}
-  & .draw-round{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:10px;font-size:13px;font-weight:700;white-space:nowrap}
-  & .draw-round select{min-height:44px;font-size:14px}
+  & .draw-tabs{display:flex;flex-wrap:wrap;gap:20px;margin-bottom:12px;border-bottom:1px solid var(--line)}
+  & goldenbell-draw .draw-tabs button{min-height:44px;padding:0 2px;border:0;border-bottom:2px solid transparent;border-radius:0;background:none;color:var(--muted)}
+  & goldenbell-draw .draw-tabs button[aria-pressed=true]{border-bottom-color:var(--admin-accent);color:var(--admin-accent)}
+  & .draw-card{display:grid;grid-template-columns:minmax(220px,280px) minmax(0,1fr);gap:12px;align-items:start;min-width:0}
+  & .draw-card.single{grid-template-columns:minmax(0,1fr)}
+  & .draw-rail{display:flex;flex-direction:column;overflow:hidden;border:1px solid var(--line);border-radius:12px;background:var(--admin-surface)}
+  & goldenbell-draw .draw-rail button{display:flex;align-items:center;gap:8px;min-height:52px;padding:6px 14px;border:0;border-bottom:1px solid var(--line);border-radius:0;text-align:left}
+  & goldenbell-draw .draw-rail button:last-child{border-bottom:0}
+  & goldenbell-draw .draw-rail button[aria-pressed=true]{background:var(--admin-info-bg);color:var(--admin-info);box-shadow:inset 3px 0 0 var(--admin-accent)}
+  & .draw-rail .chip.open{background:var(--admin-info-bg);color:var(--admin-info)}
+  & .draw-rail em{margin-left:auto;font-style:normal;font-weight:600;font-variant-numeric:tabular-nums;color:var(--muted)}
+  & .draw-main{display:flex;flex-direction:column;gap:12px;min-width:0;padding:16px;border:1px solid var(--line);border-radius:12px;background:var(--admin-surface)}
+  & .draw-card-head h3, & .draw-card-head h4{margin:0;font-size:17px;font-weight:700}
+  & .draw-card-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px}
+  & .draw-rail .rail-title{margin:0;padding:12px 14px;border-bottom:1px solid var(--line);background:var(--admin-subtle);font-size:13px;font-weight:700;color:var(--muted)}
+  & .draw-card-head p{margin:0;font-size:12px;color:var(--muted)}
+  & .draw-controls{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
   & .draw-quota{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:13px;font-weight:700}
   & .draw-quota label{display:flex;align-items:center;gap:10px;white-space:nowrap}
   & .draw-quota input{width:110px;min-height:44px;font-size:15px;text-align:right}
-  & .draw-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;margin:0;border:1px solid var(--line);background:var(--line)}
-  & .draw-stats>div{padding:10px 6px;text-align:center;background:var(--admin-subtle)}
-  & .draw-stats dt{font-size:12px;color:var(--muted)}
-  & .draw-stats dd{margin:2px 0 0;font-size:17px;font-weight:700;font-variant-numeric:tabular-nums}
+  & .draw-stats{display:flex;flex-wrap:wrap;gap:8px;margin:0}
+  & .draw-stats>div{display:flex;align-items:baseline;gap:8px;padding:6px 14px;border:1px solid var(--line);border-radius:8px;background:var(--admin-subtle)}
+  & .draw-stats dt{font-size:13px;color:var(--muted)}
+  & .draw-stats dd{margin:0;font-size:16px;font-weight:700;font-variant-numeric:tabular-nums}
   & .draw-notice{margin:0;font-size:13px;color:var(--admin-pending)}
-  & .draw-actions{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+  & .draw-actions{display:flex;flex-wrap:wrap;gap:8px}
+  @container (max-width:700px){& .draw-card{grid-template-columns:minmax(0,1fr)}}
   & .draw-winners{max-height:320px;overflow:auto}
+  & .draw-view .draw-winners{max-height:min(55dvh,480px);margin:0 -16px -16px;border-top:1px solid var(--line)}
+  & .draw-view .draw-winners .summary-table{border:0}
+  & .draw-view .draw-winners .summary-table :is(th,td){padding:10px 16px}
+  & .draw-view .draw-winners>.hint{margin:16px}
+  & goldenbell-draw .draw-actions .draw-run{min-height:48px;padding:0 28px}
   & .draw-winners>.hint{margin:0;padding:20px 12px;text-align:center;border:1px dashed var(--line)}
   & .draw-dialog-body>.draw-winners{margin-top:12px}
   & .draw-results h3{margin:14px 0 6px;font-size:15px;font-weight:700}
@@ -197,23 +172,24 @@
   & .draw-winners .flagged td{background:var(--admin-danger-bg)}
   & .draw-exclude{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) auto;gap:8px;align-items:start}
   & .draw-exclude textarea{width:100%;min-height:48px;padding:10px 12px;font:inherit;border:1.5px solid var(--line);resize:vertical}
-  @container (max-width:850px){& .draw-machines, & .draw-exclude{grid-template-columns:minmax(0,1fr)}}
+  @container (max-width:850px){& .draw-exclude{grid-template-columns:minmax(0,1fr)}}
   & .panel{margin-top:8px;padding:8px 10px}
   & .panel:first-child{margin-top:0}
   & .filter-bar + .panel{margin-top:0;border-top:0}
   & .panel-head{margin-bottom:6px}
   & .filter-bar, & .status-bar{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px 12px}
-  & .filter-bar>h2{margin:0;font-size:14px;white-space:nowrap}
-  & .filter-bar #export{grid-column:3;grid-row:1;font-size:14px}
-  & .filter-bar .filters{grid-column:2;grid-row:1;min-width:0}
+  & .filter-bar{grid-template-columns:minmax(0,1fr) auto}
+  & .filter-bar #export{grid-column:2;grid-row:1;font-size:14px}
+  & .filter-bar .filters{grid-column:1;grid-row:1;min-width:0}
   & .filter-bar .date-range{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}
   & .filter-bar :is(input,select){min-height:44px;font-size:14px}
   & .review-toggle{display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:4px;font-size:14px;font-weight:700;white-space:nowrap}
   & .review-toggle::before{content:"";width:7px;height:7px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(-45deg)}
   & .review-toggle[aria-expanded=true]::before{transform:rotate(45deg)}
   & .status-bar h2{margin:0;font-size:16px}
-  & .status-bar .stat-row{gap:4px;margin:0}
-  & .status-bar .stat{display:flex;align-items:baseline;justify-content:center;gap:6px;padding:3px 5px;background:var(--admin-subtle)}
+  & .status-bar .stat-row{margin:0}
+  & .status-bar .stat-row{display:flex;flex-wrap:wrap;gap:8px}
+  & .status-bar .stat{display:flex;align-items:baseline;gap:6px;padding:4px 12px;border-radius:8px;background:var(--admin-subtle)}
   & .status-bar .stat.warn{background:var(--admin-danger-bg)}
   & .status-bar .stat small{white-space:nowrap}
   & .status-bar .stat strong{font-size:17px}
@@ -223,62 +199,130 @@
   & .store-stats-pane .summary-table{overflow:visible}
   & .store-stats-pane .summary-table th{position:sticky;top:0}
   & .store-stats-pane .summary-table :is(th,td):not(:first-child){white-space:nowrap}
-  & .list-actions{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px}
-  & #toggle-groups{min-height:44px;padding:4px 10px;border:1px solid var(--line);background:var(--admin-surface);font-size:13px;font-weight:700}
-  & .group-list-head, & #groups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:10px;row-gap:0}
-  & #groups{row-gap:6px}
-  & #groups.masonry{row-gap:0}
-  & .group-list-head:not([hidden]){margin-bottom:6px}
-  & :is(.group-list-head>div,#groups .group>summary){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr) minmax(0,1.15fr);align-items:stretch;gap:0;padding:0}
-  & :is(.group-list-head>div,#groups .group>summary)>span{display:flex;align-items:center;align-content:center;min-width:0;padding:6px 8px}
-  & :is(.group-list-head>div,#groups .group>summary)>span:not(:last-child){border-inline-end:1px solid var(--line)}
-  & .group-list-head>div>span{justify-content:center;text-align:center}
-  & .group-list-head>div{border:1px solid var(--line);background:var(--admin-subtle);font-size:13px;font-weight:700;color:var(--muted)}
-  & #groups .group{min-width:0;border:1px solid var(--line)}
-  /* 모두 접혀 있으면 같은 줄의 두 카드 높이를 맞춘다. */
-  & #groups:not(:has(.group[open])) .group{align-self:stretch}
-  & #groups:not(:has(.group[open])) .group>summary{height:100%}
-  & #groups+.pager{margin-top:8px}
-  & #groups .group>summary{list-style:none;min-height:44px}
-  & #groups .group>summary::-webkit-details-marker{display:none}
-  & #groups .group>summary:hover, & #groups .group[open]>summary{background:var(--admin-subtle)}
-  & .group-who{align-items:center;gap:4px 8px;flex-wrap:wrap}
-  & .group-who::before{content:"";width:6px;height:6px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(-45deg)}
-  & .group[open] .group-who::before{transform:rotate(45deg)}
-  & .group-who>span{white-space:nowrap}
-  & .group-stores{display:flex;flex-wrap:wrap;gap:4px;font-size:13px}
-  & .chip.store-chip{background:var(--admin-info-bg);color:var(--admin-info);overflow-wrap:anywhere}
-  /* 응모 건은 낮게: 지점·접수번호를 붙이고 검수 버튼 높이를 줄인다. */
-  & .record{padding-block:8px}
-  & .record p.record-who{margin-bottom:2px}
-  & .record-foot{align-items:flex-end}
-  & .record .record-actions :is(button,select){min-height:30px;padding:2px 10px;font-size:13px}
-  @media (pointer:coarse){& .record .record-actions :is(button,select){min-height:44px}}
 
+  /* 응모 목록(한 줄에 한 건) + 옆 상세 패널 */
+  & .panel, & .draw-card{border-radius:12px}
+  & :is(.filters input,.filters select,.bulk-bar button,.bulk-bar select,#export,.review-toggle,.detail button,.detail select,.pager button){border-radius:8px}
+  & .bulk-bar{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0;padding:8px 12px;border-radius:8px;background:var(--admin-info-bg);color:var(--admin-info)}
+  & .bulk-bar :is(button,select){width:auto;min-height:36px;padding:4px 12px;font-size:14px;font-weight:700;border:1px solid var(--admin-line);background:var(--admin-surface);color:var(--ink)}
+  & .bulk-bar #bulk-approve{border-color:var(--admin-accent);background:var(--admin-accent);color:var(--admin-surface)}
+  & .bulk-bar #bulk-reject{color:var(--danger)}
+  & .review-split{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-items:start}
+  & .review-list{min-width:0}
+  & .entry-scroll{overflow-x:auto}
+  & .entry-table{width:100%;border-collapse:collapse;font-size:14px}
+  & .entry-table th{padding:8px 10px;text-align:left;font-size:13px;font-weight:700;white-space:nowrap;color:var(--muted);background:var(--admin-subtle);border-bottom:1px solid var(--line)}
+  & .entry-table td{height:48px;padding:4px 10px;border-bottom:1px solid var(--line)}
+  & .entry-table :is(th,td):first-child{width:44px;text-align:center}
+  & .entry-table td.num{font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--muted)}
+  & .entry-table tbody tr{cursor:pointer}
+  & .entry-table tbody tr:hover{background:var(--admin-subtle)}
+  & .entry-table tbody tr.active{background:var(--admin-info-bg);box-shadow:inset 3px 0 0 var(--admin-accent)}
+  & .row-name{min-height:36px;margin-right:6px;padding:0;border:0;background:none;color:var(--ink);font-weight:700;white-space:nowrap}
+  & .detail{display:flex;flex-direction:column;gap:12px;min-width:0;padding:16px;border:1px solid var(--line);border-radius:12px;background:var(--admin-surface)}
+  & .detail p{margin:0}
+  & .detail-head{display:flex;align-items:center;gap:8px}
+  & .detail-head strong{font-size:18px;overflow-wrap:anywhere}
+  & .detail-head .detail-close{margin-left:auto}
+  & .detail button{min-height:44px;padding:6px 12px;border:1px solid var(--line);background:var(--admin-surface);color:var(--ink);font-size:14px;font-weight:700}
+  & .detail .thumb{position:relative;width:100%;height:min(28dvh,280px);padding:0;overflow:hidden;background:var(--admin-subtle)}
+  & .detail .thumb img{width:100%;height:100%;object-fit:contain;display:block}
+  & .detail .thumb span{position:absolute;right:8px;bottom:8px;padding:2px 8px;border-radius:6px;background:rgba(0,0,0,.65);color:#fff;font-size:12px}
+  & .detail dl{margin:0;font-size:14px}
+  & .detail dl>div{display:flex;justify-content:space-between;gap:12px;padding:3px 0}
+  & .detail dt{color:var(--muted);white-space:nowrap}
+  & .detail dd{margin:0;text-align:right;font-weight:600;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+  & .detail .duplicate{padding:8px 12px;border-radius:8px;background:var(--admin-pending-bg);color:var(--admin-pending);font-size:13px}
+  & .detail .link-button{color:var(--admin-pending)}
+  & .detail select{width:100%;min-height:44px;font-size:14px}
+  & .detail-actions{display:flex;flex-wrap:wrap;gap:8px}
+  & .detail-actions button{flex:1 1 90px}
+  & .detail .detail-actions .approve{border-color:var(--admin-accent);background:var(--admin-accent);color:var(--admin-surface)}
+  & .detail .detail-actions .reject{color:var(--danger);border-color:var(--danger)}
+  & .detail .detail-actions .cancel-entry{flex:0 1 auto;border-color:transparent;color:var(--muted)}
+  & .detail-move{display:flex;justify-content:space-between;padding-top:12px;border-top:1px solid var(--line)}
+  /* 휴대폰: 표를 두 줄짜리 목록으로. 윗줄 이름·번호·상태, 아랫줄 지점·일시 */
+  @container (max-width:600px){
+    & .entry-table, & .entry-table tbody{display:block}
+    & .entry-table thead{display:none}
+    & .entry-table tbody tr{display:grid;grid-template-columns:44px auto minmax(0,1fr) auto;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+    & .entry-table tbody td{height:auto;padding:2px 4px;border:0}
+    & .entry-table td:first-child{grid-row:1/3}
+    & .entry-table td:nth-child(4){grid-column:2/4;grid-row:2;color:var(--muted);font-size:13px}
+    & .entry-table td:nth-child(5){grid-column:4;grid-row:2;justify-self:end;font-size:12px}
+    & .entry-table td:nth-child(6){grid-column:4;grid-row:1;justify-self:end}
+  }
+  @container (min-width:900px){
+    & .review-split.has-detail{grid-template-columns:minmax(0,1fr) minmax(300px,360px)}
+    & .detail{position:sticky;top:8px;max-height:calc(100dvh - 16px);overflow-y:auto}
+  }
+  /* 좁은 화면: 상세는 아래에서 올라오는 패널 */
+  @container (max-width:899px){
+    & .detail{position:fixed;inset:auto 0 0 0;z-index:60;max-height:85dvh;overflow-y:auto;border-radius:16px 16px 0 0;box-shadow:0 -8px 24px rgba(15,23,42,.2)}
+  }
+  & .list-actions{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px}
   @container (min-width:951px){
-    & .filter-bar :is(input,select,#export), & .review-toggle, & #toggle-groups, & .panel .select-all, & .pager button{min-height:36px}
+    & .filter-bar :is(input,select,#export), & .review-toggle, & .panel .select-all, & .pager button{min-height:36px}
     & .filter-bar :is(input,select){padding-block:4px}
   }
   @container (max-width:950px){
     & .filter-bar .filters{grid-column:1/-1;grid-row:2}
-    & .group-list-head, & #groups{grid-template-columns:1fr}
-    & .group-list-head>div:nth-child(2){display:none}
   }
   @container (max-width:700px){
     & .status-bar, & .filter-bar{grid-template-columns:minmax(0,1fr) auto}
     & .filter-bar #export, & .status-bar .review-toggle{grid-column:2;grid-row:1}
-    & .status-bar .stat-row{grid-column:1/-1;grid-row:2;grid-template-columns:repeat(auto-fit,minmax(min(100%,94px),1fr))}
+    & .status-bar .stat-row{grid-column:1/-1;grid-row:2}
     & .store-stats-grid{grid-template-columns:1fr}
-    & .group-list-head{display:none}
-    & #groups .group>summary{grid-template-columns:minmax(0,1fr);padding-block:4px}
-    & #groups .group>summary>span{padding-block:3px}
-    & #groups .group>summary>span:not(:last-child){border-inline-end:0}
   }
   @container (max-width:460px){
-    /* 좁은 화면: 상태 뱃지를 윗줄로 올려 이름이 세로로 꺾이지 않게 한다. */
-    & .record .record-status{position:static;order:-1;grid-column:1/-1;flex-direction:row;justify-content:flex-end;max-width:none}
-    & .record p.record-who{padding-right:0}
     & .filter-bar .filters{grid-template-columns:minmax(0,1fr)}
     & .filter-bar input[type=date]{padding-inline:6px}
   }
+  /* 스티치 시안: 검색 카드, 현황 칩 카드, 목록과 상세를 한 카드에 담는다. */
+  & .panel{margin-top:12px}
+  & .filter-bar + .panel{margin-top:12px;border-top:1px solid var(--line)}
+  & .panel.filter-bar, & .panel.status-bar{padding:12px 16px;border:1px solid var(--line);border-radius:12px}
+  & .filter-bar #export{border:1px solid var(--line);background:var(--admin-surface);color:var(--ink)}
+  & .status-bar h2{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  & .status-bar{grid-template-columns:minmax(0,1fr) auto}
+  & .status-bar .stat-row{grid-column:1;grid-row:1}
+  & .status-bar .review-toggle{grid-column:2;grid-row:1;padding:4px 14px;border:1px solid var(--line);background:var(--admin-surface)}
+  & .status-bar > :not(h2):not(.stat-row):not(.review-toggle){grid-column:1/-1}
+  & .status-bar .stat{border:1px solid var(--line)}
+  & .status-bar .stat :is(small,strong){color:inherit;font-size:13px;font-weight:700}
+  & .status-bar .stat.pending{color:var(--admin-pending);background:var(--admin-pending-bg);border-color:transparent}
+  & .status-bar .stat.approved{color:var(--admin-success);background:var(--admin-success-bg);border-color:transparent}
+  & .status-bar .stat:nth-child(4){color:var(--danger);background:var(--admin-danger-bg);border-color:transparent}
+  & .panel.list-panel{padding:0;border:1px solid var(--line)}
+  & .list-panel .panel-head{margin:0;padding:12px 16px;border-bottom:1px solid var(--line)}
+  & .list-panel .bulk-bar{margin:0;border-radius:0;border-bottom:1px solid var(--line);padding:10px 16px}
+  & .list-panel #admin-message:not(:empty){margin:0;padding:8px 16px}
+  & .list-panel .review-split{gap:0;align-items:stretch}
+  & .list-panel .entry-table td{height:52px}
+  & .list-panel .entry-table :is(th,td):last-child{text-align:right;padding-right:16px}
+  & .list-panel .list-more{padding:12px 16px}
+  & .detail .detail-head{padding-bottom:12px;border-bottom:1px solid var(--line)}
+  & .detail .detail-head .detail-close{min-width:44px;padding:0;border:0;background:none;color:var(--muted);font-size:22px;font-weight:400}
+  @container (min-width:900px){
+    & .list-panel .review-split.has-detail .review-list{border-right:1px solid var(--line)}
+    & .list-panel .detail{align-self:start;margin:16px}
+  }
+  @container (max-width:700px){
+    & .status-bar .stat-row{grid-column:1/-1;grid-row:2}
+  }
+  & .draw-card[data-prize=gold] .draw-card-head p{display:none}
+  & .draw-rail dl{display:grid;gap:10px;margin:0;padding:14px}
+  & .draw-rail dl>div{display:flex;justify-content:space-between;gap:12px;font-size:13px}
+  & .draw-rail dt{color:var(--muted);white-space:nowrap}
+  & .draw-rail dd{margin:0;text-align:right;font-weight:700}
+  & .draw-view .draw-notice{padding:12px 16px;border:1px solid var(--admin-pending);border-radius:8px;background:var(--admin-pending-bg)}
+  & .draw-view .draw-winners>.summary-table+.hint{margin:0;padding:40px 16px;border:0}
+}
+
+/* 관리자 프로모션: 추첨 화면이 열리면 상단은 이벤트 정보 한 줄만 남기고, 추첨 버튼을 그 줄 오른쪽에 올린다. */
+.promo-page:has(.draw-view:not([hidden])) .promo-header{border-color:transparent;background:none}
+.promo-page:has(.draw-view:not([hidden])) .promo-title{min-height:44px;padding:0;border:0}
+.promo-page:has(.draw-view:not([hidden])) :is(.promo-actions,.promo-add){display:none}
+@media (min-width:1024px){
+  .promo-page .goldenbell-review .draw-view-head{width:fit-content;margin:-52px 0 12px auto}
 }

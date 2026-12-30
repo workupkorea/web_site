@@ -31,7 +31,7 @@ export default function StatsCalendar({
   }
 
   return (
-    <div className="bg-white border border-gray-200 rounded-xl shadow-sm p-3 w-full lg:w-64">
+    <div className="bg-white border border-gray-200 rounded-xl p-3 w-full lg:w-64">
       <div className="flex items-center justify-between mb-2">
         <button
           type="button"
@@ -71,14 +71,14 @@ export default function StatsCalendar({
               title={count > 0 ? `${count}건 오픈` : undefined}
               className={`relative aspect-square rounded text-[11px] max-lg:text-sm flex flex-col items-center justify-center gap-0.5 transition-colors ${
                 isSelected
-                  ? "bg-[#303236] text-white font-bold"
+                  ? "bg-blue-600 text-white font-bold"
                   : count > 0
                   ? "text-gray-900 hover:bg-gray-100 font-semibold cursor-pointer"
                   : "text-gray-300 cursor-default"
-              } ${isToday && !isSelected ? "ring-1 ring-inset ring-[#E5541B]" : ""}`}
+              } ${isToday && !isSelected ? "ring-1 ring-inset ring-blue-600" : ""}`}
             >
               <span>{Number(date.slice(-2))}</span>
-              {count > 0 && <span className={`w-1 h-1 rounded-full ${isSelected ? "bg-white" : "bg-[#E5541B]"}`} />}
+              {count > 0 && <span className={`w-1 h-1 rounded-full ${isSelected ? "bg-white" : "bg-blue-600"}`} />}
             </button>
           );
         })}

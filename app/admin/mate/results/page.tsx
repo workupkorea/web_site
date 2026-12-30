@@ -76,10 +76,10 @@ export default async function MateResultsPage({ searchParams }: {
 
   return (
     <main className="min-h-[calc(100vh-3rem)] w-full min-w-0 bg-[#f5f4ef] text-[#24332d]">
-      <header className="border-b-4 border-[#bda06e] bg-[#1b2b26] text-[#fcfaf4]">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5 py-7 sm:px-8 sm:py-9">
-          <h1 className="text-2xl font-black tracking-tight sm:text-4xl">워크업 메이트{selected ? ` ${selected.round}기` : ""} 콘텐츠 취합</h1>
-          <Link href={backHref} className="inline-flex min-h-11 items-center rounded-md border border-[#637369] px-3 text-sm font-semibold hover:bg-white/10">메이트 관리</Link>
+      <header>
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-5 pt-4 sm:px-8">
+          <h1 className="text-xl font-bold text-slate-900">워크업 메이트{selected ? ` ${selected.round}기` : ""} 콘텐츠 취합</h1>
+          <Link href={backHref} className="inline-flex min-h-11 items-center rounded-md border border-slate-300 bg-white px-3 text-sm font-semibold hover:bg-slate-50">메이트 관리</Link>
         </div>
       </header>
 

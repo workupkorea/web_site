@@ -64,7 +64,7 @@ const MATRIX_DAYS_PRESETS = [
   { label: "30일", days: 30 },
   { label: "60일", days: 60 },
 ];
-const RANK_BADGE = ["bg-[#E5541B] text-white", "bg-amber-400 text-white", "bg-amber-300 text-amber-900"];
+const RANK_BADGE = ["bg-blue-600 text-white", "bg-blue-200 text-blue-800", "bg-blue-100 text-blue-700"];
 const NOTICE_STATUS_STYLE: Record<string, string> = {
   "대기": "bg-gray-100 text-gray-500",
   "진행중": "bg-blue-50 text-blue-600",
@@ -93,7 +93,7 @@ function VisitAnalyticsTab() {
   const [prevTotals, setPrevTotals] = useState<Totals | null>(null);
   const [prevStores, setPrevStores] = useState<StoreStat[]>([]);
   const [loading, setLoading] = useState(true);
-  const [sortKey, setSortKey] = useState<SortKey | null>(null);
+  const [sortKey, setSortKey] = useState<SortKey>("conversions");
   const [sortDir, setSortDir] = useState<SortDir>("desc");
 
   const rangeLabel = useMemo(
@@ -116,11 +116,11 @@ function VisitAnalyticsTab() {
   }, [range]);
 
   const summary = [
-    { label: "지점 조회", value: totals?.view ?? 0, prev: prevTotals?.view, color: "text-gray-900" },
-    { label: "길찾기", value: totals?.directions ?? 0, prev: prevTotals?.directions, color: "text-[#303236]" },
-    { label: "전화 문의", value: totals?.call ?? 0, prev: prevTotals?.call, color: "text-emerald-600" },
-    { label: "카카오톡 상담", value: totals?.kakao_chat ?? 0, prev: prevTotals?.kakao_chat, color: "text-yellow-600" },
-    { label: "전환 합계", value: totals?.conversions ?? 0, prev: prevTotals?.conversions, color: "text-[#E5541B]" },
+    { label: "지점 조회", value: totals?.view ?? 0, prev: prevTotals?.view },
+    { label: "길찾기", value: totals?.directions ?? 0, prev: prevTotals?.directions },
+    { label: "전화 문의", value: totals?.call ?? 0, prev: prevTotals?.call },
+    { label: "카카오톡 상담", value: totals?.kakao_chat ?? 0, prev: prevTotals?.kakao_chat },
+    { label: "전환 합계", value: totals?.conversions ?? 0, prev: prevTotals?.conversions },
   ];
 
   // 이전 기간 매장 Map
@@ -132,7 +132,6 @@ function VisitAnalyticsTab() {
 
   // 정렬된 rows
   const sortedStores = useMemo(() => {
-    if (!sortKey) return stores;
     return [...stores].sort((a, b) => {
       const pa = prevStoreMap.get(String(a.store_id ?? `name:${a.store_name}`));
       const pb = prevStoreMap.get(String(b.store_id ?? `name:${b.store_name}`));
@@ -156,21 +155,22 @@ function VisitAnalyticsTab() {
     else { setSortKey(key); setSortDir("desc"); }
   };
 
-  const SortTh = ({ k, label, left }: { k: SortKey; label: string; left?: boolean }) => {
-    const active = sortKey === k;
-    return (
-      <th
-        onClick={() => handleSort(k)}
-        className={`px-4 py-3 text-xs font-semibold text-gray-500 uppercase whitespace-nowrap cursor-pointer select-none hover:text-gray-900 hover:bg-gray-100 transition-colors ${left ? "text-left" : "text-right"}`}
-      >
-        <span className="inline-flex items-center gap-1 justify-end w-full">
-          {!left && <span className={`text-[10px] ${active ? "text-[#303236]" : "text-gray-300"}`}>{active && sortDir === "asc" ? "▲" : "▼"}</span>}
-          <span className={active ? "text-[#303236]" : ""}>{label}</span>
-          {left && <span className={`text-[10px] ${active ? "text-[#303236]" : "text-gray-300"}`}>{active && sortDir === "asc" ? "▲" : "▼"}</span>}
-        </span>
-      </th>
-    );
-  };
+  // 길찾기·전화·카톡 묶음 양옆의 세로선
+  const edgeCls = (k: SortKey) => (k === "directions_kakao" ? "border-l border-l-slate-200" : k === "kakao_chat" ? "border-r border-r-slate-200" : "");
+
+  const SortTh = ({ k, label }: { k: SortKey; label: string }) => (
+    <th aria-sort={sortKey === k ? (sortDir === "asc" ? "ascending" : "descending") : undefined}
+      className={`whitespace-nowrap px-2 py-2.5 text-center text-[12px] font-bold text-slate-500 ${edgeCls(k)}`}>
+      <button type="button" onClick={() => handleSort(k)} className="inline-flex min-h-6 items-center gap-1 font-bold hover:text-blue-600">
+        {label}
+        {sortKey === k && (
+          <svg width="8" height="5" viewBox="0 0 8 5" fill="currentColor" aria-hidden="true" className="shrink-0 text-blue-600">
+            <path d={sortDir === "asc" ? "M4 0 8 5H0z" : "M4 5 0 0h8z"} />
+          </svg>
+        )}
+      </button>
+    </th>
+  );
 
   const downloadExcel = () => {
     if (stores.length === 0) return;
@@ -189,91 +189,89 @@ function VisitAnalyticsTab() {
     XLSX.writeFile(wb, `workup_방문분析_${range.type === "preset" ? rangeLabel.replace(/\s/g, "") : `${range.from}_${range.to}`}.xlsx`);
   };
 
+  const dateCls = "min-h-11 rounded-lg border border-gray-200 bg-white px-2.5 text-[13px] focus:border-blue-600 focus:outline-none sm:min-h-[34px]";
+  const td = "px-2 py-2 text-center tabular-nums";
+
   return (
     <>
-      {/* 요약 카드 */}
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-3 mb-3">
-        {summary.map((s) => (
-          <div key={s.label} className="bg-white border border-gray-200 rounded-xl px-5 py-4">
-            <p className="text-xs text-gray-500 mb-1">{s.label}</p>
-            <p className={`text-2xl font-bold ${s.color}`}>{s.value.toLocaleString()}</p>
-            <div className="mt-1.5 flex items-center gap-1.5">
-              <ChangeBadge curr={s.value} prev={s.prev} />
-              {s.prev !== undefined && (
-                <span className="text-[11px] text-gray-300">이전 {s.prev.toLocaleString()}</span>
-              )}
-            </div>
-          </div>
-        ))}
-      </div>
-
       {/* 기간 선택 + 엑셀 다운로드 */}
-      <div className="bg-white border border-gray-200 rounded-t-xl border-b-0 px-5 py-3 flex flex-wrap items-center gap-4">
-        <div className="flex gap-1 border border-gray-200 rounded-lg overflow-hidden">
-          {VISIT_PRESETS.map((p) => (
-            <button key={p.days} onClick={() => setRange({ type: "preset", days: p.days })}
-              className={`px-3.5 py-2 text-sm font-medium transition-colors ${range.type === "preset" && range.days === p.days ? "bg-[#303236] text-white" : "text-gray-500 hover:text-gray-900"}`}>
-              {p.label}
-            </button>
-          ))}
+      <div className="mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-gray-200 bg-white p-1.5">
+        <div className="flex flex-wrap gap-1">
+          {VISIT_PRESETS.map((p) => {
+            const active = range.type === "preset" && range.days === p.days;
+            return (
+              <button key={p.days} type="button" aria-pressed={active} onClick={() => setRange({ type: "preset", days: p.days })}
+                className={`min-h-11 rounded-lg px-3 text-[13px] font-semibold transition-colors sm:min-h-[34px] ${active ? "bg-blue-50 text-blue-600" : "text-slate-600 hover:bg-gray-50"}`}>
+                {p.label}
+              </button>
+            );
+          })}
         </div>
-        <div className="flex items-center gap-2">
-          <span className="text-sm text-gray-400">직접 설정</span>
-          <input type="date" value={from} max={to} onChange={(e) => setFrom(e.target.value)}
-            className="px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:border-[#303236]" />
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          <input type="date" aria-label="시작일" value={from} max={to} onChange={(e) => setFrom(e.target.value)} className={dateCls} />
           <span className="text-gray-400">~</span>
-          <input type="date" value={to} min={from} onChange={(e) => setTo(e.target.value)}
-            className="px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:border-[#303236]" />
-          <button onClick={() => from && to && setRange({ type: "custom", from, to })}
-            className={`px-4 py-2 text-sm font-semibold rounded-lg transition-colors ${range.type === "custom" ? "bg-[#303236] text-white" : "bg-gray-100 text-gray-700 hover:bg-gray-200"}`}>
+          <input type="date" aria-label="종료일" value={to} min={from} onChange={(e) => setTo(e.target.value)} className={dateCls} />
+          <button type="button" onClick={() => from && to && setRange({ type: "custom", from, to })}
+            className={`min-h-11 rounded-lg border px-3 text-[13px] font-semibold transition-colors sm:min-h-[34px] ${range.type === "custom" ? "border-blue-600 bg-blue-600 text-white" : "border-gray-300 bg-white text-gray-700 hover:bg-gray-50"}`}>
             조회
           </button>
-        </div>
-        <div className="flex items-center gap-3 ml-auto">
-          <p className="text-sm text-gray-400">기간: {rangeLabel}</p>
-          <button onClick={downloadExcel} disabled={stores.length === 0}
-            className="flex items-center gap-1.5 px-3.5 py-2 border border-gray-200 text-sm font-semibold text-gray-700 hover:border-gray-400 transition-colors rounded-lg disabled:opacity-40 disabled:cursor-not-allowed">
-            <svg className="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-            </svg>
-            Excel
+          <button type="button" onClick={downloadExcel} disabled={stores.length === 0}
+            className="min-h-11 rounded-lg border border-gray-300 bg-white px-3 text-[13px] font-semibold text-gray-700 transition-colors hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40 sm:min-h-[34px]">
+            엑셀 다운로드
           </button>
         </div>
+      </div>
+
+      {/* 요약 카드 */}
+      <div className="mb-3 grid grid-cols-2 gap-3 md:grid-cols-5">
+        {summary.map((s) => {
+          const total = s.label === "전환 합계";
+          return (
+            <div key={s.label} className={`rounded-xl border px-4 py-3 text-center ${total ? "border-blue-200 bg-blue-50" : "border-gray-200 bg-white"}`}>
+              <p className={`text-[12px] font-semibold ${total ? "text-blue-700" : "text-slate-500"}`}>{s.label}</p>
+              <p className={`text-2xl font-bold tabular-nums ${total ? "text-blue-700" : "text-gray-900"}`}>{s.value.toLocaleString()}</p>
+              <div className="flex min-h-[18px] items-center justify-center gap-1.5">
+                <ChangeBadge curr={s.value} prev={s.prev} />
+                {s.prev !== undefined && <span className="text-[11px] text-gray-400">이전 {s.prev.toLocaleString()}</span>}
+              </div>
+            </div>
+          );
+        })}
       </div>
 
       {/* 지점별 순위 */}
-      <div className="bg-white border border-gray-200 rounded-b-xl overflow-hidden shadow-sm">
-        <div className="px-6 py-4 border-b border-gray-200 flex items-center justify-between">
-          <h2 className="text-lg font-bold text-gray-900">지점별 순위 <span className="text-sm font-normal text-gray-400 ml-1">전환 많은 순</span></h2>
-          <p className="text-sm text-gray-400">{stores.length}개 지점</p>
+      <div className="overflow-hidden rounded-xl border border-gray-200 bg-white">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-200 px-4 py-2.5">
+          <h2 className="text-[14px] font-bold text-gray-900">지점별 순위 <span className="ml-1 text-[12px] font-normal text-gray-400">전환 많은 순</span></h2>
+          <p className="text-[12px] text-gray-400">{rangeLabel} · {stores.length}개 지점</p>
         </div>
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead className="bg-gray-50 border-b border-gray-200">
+          <table className="w-full text-[13px]">
+            <thead className="border-b border-gray-200 bg-slate-50">
               <tr>
-                <th className="px-4 py-3 text-xs font-semibold text-gray-500 uppercase text-left whitespace-nowrap">순위</th>
-                <th className="px-4 py-3 text-xs font-semibold text-gray-500 uppercase text-left whitespace-nowrap">지점</th>
+                <th className="whitespace-nowrap px-2 py-2.5 text-center text-[12px] font-bold text-slate-500">순위</th>
+                <th className="whitespace-nowrap px-2 py-2.5 !text-left text-[12px] font-bold text-slate-500">지점</th>
                 <SortTh k="view" label="조회" />
                 <SortTh k="conv_rate" label="전환율" />
-                <SortTh k="directions_kakao" label="길찾기(카)" />
-                <SortTh k="directions_naver" label="길찾기(네)" />
+                <SortTh k="directions_kakao" label="길찾기(카카오)" />
+                <SortTh k="directions_naver" label="길찾기(네이버)" />
                 <SortTh k="call" label="전화" />
                 <SortTh k="kakao_chat" label="카톡" />
                 <SortTh k="conversions" label="전환합계" />
-                <SortTh k="vs_prev" label="vs 이전" />
+                <SortTh k="vs_prev" label="이전 대비" />
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
               {loading ? (
                 <tr><td colSpan={10} className="px-5 py-16 text-center text-gray-400">
                   <div className="flex items-center justify-center gap-2">
-                    <div className="w-5 h-5 border-2 border-gray-300 border-t-[#303236] rounded-full animate-spin" />
+                    <div className="h-5 w-5 animate-spin rounded-full border-2 border-gray-300 border-t-blue-600" />
                     불러오는 중...
                   </div>
                 </td></tr>
               ) : stores.length === 0 ? (
                 <tr><td colSpan={10} className="px-5 py-16 text-center text-gray-400">
-                  <p className="text-base font-medium mb-1">이 기간에 수집된 데이터가 없습니다.</p>
+                  <p className="mb-1 text-base font-medium">이 기간에 수집된 데이터가 없습니다.</p>
                   <p className="text-sm">고객이 매장 페이지를 조회하거나 길찾기·전화를 누르면 여기에 집계됩니다.</p>
                 </td></tr>
               ) : sortedStores.map((s, i) => {
@@ -281,27 +279,21 @@ function VisitAnalyticsTab() {
                 const prevS = prevStoreMap.get(String(s.store_id ?? `name:${s.store_name}`));
                 const originalRank = stores.indexOf(s);
                 return (
-                  <tr key={`${s.store_id ?? s.store_name}-${i}`} className="hover:bg-gray-50 transition-colors">
-                    <td className="px-4 py-3.5">
-                      <span className={`inline-flex items-center justify-center w-7 h-7 text-xs font-bold rounded-full ${RANK_BADGE[originalRank] ?? "bg-gray-100 text-gray-500"}`}>{originalRank + 1}</span>
+                  <tr key={`${s.store_id ?? s.store_name}-${i}`} className="transition-colors hover:bg-gray-50">
+                    <td className={td}>
+                      <span className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-bold ${RANK_BADGE[originalRank] ?? "bg-gray-100 text-gray-500"}`}>{originalRank + 1}</span>
                     </td>
-                    <td className="px-4 py-3.5 font-medium text-gray-900">
-                      {s.store_id ? <Link href={`/store/${s.store_id}`} target="_blank" className="hover:text-[#E5541B] hover:underline">{s.store_name}</Link> : s.store_name}
+                    <td data-align-start className="px-2 py-2 font-semibold text-gray-900">
+                      {s.store_id ? <Link href={`/store/${s.store_id}`} target="_blank" className="hover:text-blue-600 hover:underline">{s.store_name}</Link> : s.store_name}
                     </td>
-                    <td className="px-4 py-3.5 text-right text-gray-600">{s.view.toLocaleString()}</td>
-                    <td className="px-4 py-3.5 text-right">
-                      <span className={`font-semibold ${parseFloat(convRate) >= 10 ? "text-emerald-600" : parseFloat(convRate) >= 5 ? "text-blue-500" : "text-gray-400"}`}>
-                        {convRate}%
-                      </span>
-                    </td>
-                    <td className="px-4 py-3.5 text-right text-gray-600">{s.directions_kakao.toLocaleString()}</td>
-                    <td className="px-4 py-3.5 text-right text-gray-600">{s.directions_naver.toLocaleString()}</td>
-                    <td className="px-4 py-3.5 text-right text-emerald-600">{s.call.toLocaleString()}</td>
-                    <td className="px-4 py-3.5 text-right text-yellow-600">{s.kakao_chat.toLocaleString()}</td>
-                    <td className="px-4 py-3.5 text-right font-bold text-[#E5541B]">{s.conversions.toLocaleString()}</td>
-                    <td className="px-4 py-3.5 text-right">
-                      <ChangeBadge curr={s.conversions} prev={prevS?.conversions} />
-                    </td>
+                    <td className={`${td} text-gray-600`}>{s.view.toLocaleString()}</td>
+                    <td className={`${td} text-gray-600`}>{convRate}%</td>
+                    <td className={`${td} text-gray-600 ${edgeCls("directions_kakao")}`}>{s.directions_kakao.toLocaleString()}</td>
+                    <td className={`${td} text-gray-600`}>{s.directions_naver.toLocaleString()}</td>
+                    <td className={`${td} text-gray-600`}>{s.call.toLocaleString()}</td>
+                    <td className={`${td} text-gray-600 ${edgeCls("kakao_chat")}`}>{s.kakao_chat.toLocaleString()}</td>
+                    <td className={`${td} font-bold text-gray-900`}>{s.conversions.toLocaleString()}</td>
+                    <td className={td}><ChangeBadge curr={s.conversions} prev={prevS?.conversions} /></td>
                   </tr>
                 );
               })}
@@ -309,8 +301,8 @@ function VisitAnalyticsTab() {
           </table>
         </div>
       </div>
-      <p className="mt-4 text-xs text-gray-400">
-        · 전환율 = 전환합계 ÷ 조회수 · 전환합계 = 길찾기 + 전화 + 카카오톡 · vs 이전 = 동일 기간 길이의 직전 기간 대비
+      <p className="mt-3 text-xs text-gray-400">
+        · 전환율 = 전환합계 ÷ 조회수 · 전환합계 = 길찾기 + 전화 + 카카오톡 · 이전 대비 = 같은 길이의 직전 기간과 비교
       </p>
     </>
   );
@@ -346,7 +338,7 @@ function StoreFilterDropdown({
   return (
     <div ref={ref} className="relative">
       <button onClick={() => setOpen((v) => !v)}
-        className={`flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium border rounded-lg transition-colors ${open || selected.size > 0 ? "border-[#303236] text-[#303236] bg-gray-50" : "border-gray-200 text-gray-600 hover:border-gray-400"}`}>
+        className={`flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium border rounded-lg transition-colors ${open || selected.size > 0 ? "border-blue-600 text-[#303236] bg-gray-50" : "border-gray-200 text-gray-600 hover:border-gray-400"}`}>
         <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
         </svg>
@@ -367,7 +359,7 @@ function StoreFilterDropdown({
             {stores.map((s) => (
               <button key={s.id} onClick={() => toggle(s.id)}
                 className={`w-full text-left px-4 py-2 text-sm flex items-center gap-2.5 transition-colors ${selected.has(s.id) ? "text-[#303236] font-semibold bg-gray-50" : "text-gray-600 hover:bg-gray-50"}`}>
-                <span className={`flex-shrink-0 w-4 h-4 border rounded flex items-center justify-center ${selected.has(s.id) ? "bg-[#303236] border-[#303236]" : "border-gray-300"}`}>
+                <span className={`flex-shrink-0 w-4 h-4 border rounded flex items-center justify-center ${selected.has(s.id) ? "bg-[#303236] border-blue-600" : "border-gray-300"}`}>
                   {selected.has(s.id) && (
                     <svg className="w-3 h-3 text-white" fill="none" stroke="currentColor" strokeWidth={3} viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
@@ -484,17 +476,17 @@ function PassMatrixTab() {
           {mode === "month" && (
             <input type="month" value={selectedMonth} max={currentMonthKst()}
               onChange={(e) => setSelectedMonth(e.target.value)}
-              className="px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:border-[#303236]" />
+              className="px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:border-blue-600" />
           )}
           {mode === "range" && (
             <div className="flex items-center gap-2">
               <input type="date" value={rangeFrom} max={rangeTo}
                 onChange={(e) => setRangeFrom(e.target.value)}
-                className="px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:border-[#303236]" />
+                className="px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:border-blue-600" />
               <span className="text-gray-400 text-sm">~</span>
               <input type="date" value={rangeTo} min={rangeFrom} max={today}
                 onChange={(e) => setRangeTo(e.target.value)}
-                className="px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:border-[#303236]" />
+                className="px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:border-blue-600" />
             </div>
           )}
           {mode === "days" && (
@@ -522,7 +514,7 @@ function PassMatrixTab() {
             />
           )}
 
-          {/* Excel 다운로드 */}
+          {/* 엑셀 다운로드 */}
           <button onClick={downloadExcel} disabled={!matrix || matrix.dates.length === 0}
             className="ml-auto flex items-center gap-2 px-4 py-2 border-2 border-gray-200 text-sm font-semibold text-gray-700 hover:border-gray-400 transition-colors rounded disabled:opacity-40 disabled:cursor-not-allowed flex-shrink-0">
             <svg className="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
@@ -547,7 +539,7 @@ function PassMatrixTab() {
 
         {loading ? (
           <div className="flex items-center justify-center gap-2 py-20 text-gray-400">
-            <div className="w-5 h-5 border-2 border-gray-300 border-t-[#303236] rounded-full animate-spin" />
+            <div className="w-5 h-5 border-2 border-gray-300 border-t-blue-600 rounded-full animate-spin" />
             불러오는 중...
           </div>
         ) : !matrix || matrix.dates.length === 0 ? (
@@ -644,8 +636,7 @@ export default function AnalyticsTab() {
     <div>
       {/* 헤더 */}
       <div className="mb-3 flex flex-wrap items-baseline gap-x-4 gap-y-1">
-        <h1 className="text-xl font-bold text-gray-900">지점 분석</h1>
-        <p className="text-sm text-gray-400">방문 전환 현황을 확인합니다.</p>
+        <h2 className="sr-only">방문 분석</h2>
       </div>
 
       <VisitAnalyticsTab />

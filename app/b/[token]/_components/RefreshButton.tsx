@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import Icon from "./Icon";
 
 // 홈 화면에 추가(PWA standalone)해서 접속하면 브라우저 주소창·새로고침 UI가 없어
 // 화면 안에 새로고침 버튼이 필요하다.
@@ -27,9 +28,10 @@ export default function RefreshButton() {
         type="button"
         onClick={() => startTransition(() => router.refresh())}
         disabled={pending}
-        className="px-4 py-2 rounded-lg text-[13.5px] font-bold whitespace-nowrap border-2 border-[#303236] text-[#303236] hover:bg-[#303236] hover:text-white disabled:opacity-50 transition-colors"
+        className="flex min-h-[44px] items-center gap-1 whitespace-nowrap rounded-full border border-[#F2ECE4] bg-white shadow-[0_8px_24px_-6px_rgba(45,42,38,0.06),0_2px_8px_-2px_rgba(45,42,38,0.03)] px-3 text-[13px] font-[600] text-[#2D2A26] disabled:opacity-50 transition-colors"
       >
-        {pending ? "새로고침 중..." : "새로고침"}
+        <Icon name="refresh" className={`text-[#FF6B4A] ${pending ? "animate-spin" : ""}`} />
+        새로고침
       </button>
       {showToast && (
         <div className="absolute top-full right-0 mt-1.5 px-2.5 py-1.5 bg-[#303236] text-white text-[11.5px] font-semibold rounded-lg whitespace-nowrap shadow-lg z-20">

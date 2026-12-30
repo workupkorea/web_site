@@ -87,7 +87,7 @@ function mountDraw(root) {
     const {statuses} = result;
     const prizes = {coffee: '중복제외 주간', gold: '전체 대상'};
     part('results').replaceChildren(
-      heading(`${result.name}${result.test ? ' (테스트 데이터)' : ''} · ${result.start} ~ ${result.end}`),
+      heading(`${result.name} · ${result.start} ~ ${result.end}`),
       heading('응모 현황'),
       table(['전체 응모', '참여 인원', '승인', '검수 대기', '반려'], [{cells: [result.total, result.people, statuses.approved || 0, statuses.pending || 0, statuses.rejected || 0].map(count)}], ''),
       heading('지점별'), table(['지점', '응모'], rows(result.stores), '응모 내역이 없어요.'),
@@ -119,8 +119,44 @@ function mountDraw(root) {
     search.dispatchEvent(new Event('input', {bubbles: true}));
     search.focus();
   }
+  // 전체 대상 당첨기는 회차가 없어, 회차 목록 자리에 추첨 조건을 보여준다.
+  function renderTerms(rail, round) {
+    const openDay = new Date(round.to + 'T00:00:00Z');
+    openDay.setUTCDate(openDay.getUTCDate() + 1);
+    const list = document.createElement('dl');
+    for (const [term, value] of [['대상', '전체 응모(반려 제외)'], ['번호당', '1표'], ['당첨', '번호당 1회'],
+      ['추첨 가능일', openDay.toISOString().slice(0, 10).replaceAll('-', '.') + '부터']]) list.append(stat(term, value));
+    rail.setAttribute('aria-label', '추첨 조건');
+    rail.replaceChildren(Object.assign(document.createElement('p'), {className: 'rail-title', textContent: '추첨 조건'}), list);
+  }
+  // 왼쪽 회차 목록. 회차가 하나뿐인 당첨기는 목록 없이 넓게 보여준다.
+  function renderRail(card) {
+    const rail = part('rail', card);
+    const rounds = data.rounds.filter(item => item.prize === card.dataset.prize);
+    const terms = card.dataset.prize === 'gold' && rounds.length === 1;
+    rail.hidden = !terms && rounds.length < 2;
+    card.classList.toggle('single', rail.hidden);
+    if (terms) return renderTerms(rail, rounds[0]);
+    const current = part('round', card).value;
+    const focused = rail.contains(document.activeElement) && document.activeElement.value;
+    rail.replaceChildren(Object.assign(document.createElement('p'), {className: 'rail-title', textContent: '주차별 추첨 현황'}), ...rounds.map(item => {
+      const state = !item.remaining ? '추첨 완료' : item.open ? '추첨 가능' : '대기';
+      const entry = button('', () => { part('round', card).value = item.round; renderCard(card); });
+      entry.value = item.round;
+      entry.setAttribute('aria-pressed', String(String(item.round) === current));
+      entry.append(
+        Object.assign(document.createElement('strong'), {textContent: item.label}),
+        Object.assign(document.createElement('span'), {textContent: state, className: 'chip' + (state === '추첨 가능' ? ' open' : '')}),
+        Object.assign(document.createElement('em'), {textContent: `${count(item.drawn)}/${count(item.quota)}명`}),
+      );
+      return entry;
+    }));
+    if (focused) rail.querySelector(`button[value="${focused}"]`)?.focus();
+  }
   function renderCard(card) {
+    renderRail(card);
     const round = selectedRound(card);
+    part('heading', card).textContent = round ? `${card.dataset.prize === 'gold' ? '전체 대상' : round.label} 당첨자 관리` : '';
     if (!round) {
       part('info', card).replaceChildren();
       notice(card, '이벤트의 시작일과 종료일을 설정해 주세요.');
@@ -139,22 +175,28 @@ function mountDraw(root) {
     if (document.activeElement !== quota) quota.value = round.quota;
     const run = part('run', card);
     run.disabled = busy || !round.open || !round.remaining || !round.candidates;
-    run.textContent = !round.remaining ? '추첨 완료' : round.drawn ? `부족한 ${count(round.remaining)}명 추가 추첨` : '추첨하기';
+    run.textContent = !round.remaining ? '추첨 완료' : round.drawn ? `부족한 ${count(round.remaining)}명 추가 추첨` : card.dataset.prize === 'gold' ? `${count(round.remaining)}명 추첨하기` : '추첨하기';
     part('export', card).disabled = !round.drawn;
     // 새로 뽑힌 사람(대체 당첨 포함)이 위에, 취소한 내역은 아래에 보인다.
     const winners = data.winners.filter(row => row.prize === round.prize && row.round === round.round)
       .reverse().sort((a, b) => Number(Boolean(a.canceled_at)) - Number(Boolean(b.canceled_at)));
-    part('winners', card).replaceChildren(table(['이름', '휴대폰 번호', '방문 매장', '검수', '관리'], winners.map(row => ({
+    const headers = ['이름', '휴대폰 번호', '방문 매장', '검수', '관리'];
+    const list = table(headers, winners.map(row => ({
       className: row.canceled_at ? 'canceled' : row.excluded ? 'flagged' : '',
       cells: [row.excluded ? row.name + ' (제외번호)' : row.name, phoneLabel(row.phone), row.store,
-        row.canceled_at ? '—' : button(reviewLabels[row.review], () => openReview(row.phone)),
+        row.canceled_at ? '—' : Object.assign(button(reviewLabels[row.review], () => openReview(row.phone)), {className: 'review-state ' + row.review}),
         row.canceled_at ? '취소됨' : button('취소', () => {
           if (!confirm(`${row.name} ${phoneLabel(row.phone)} 당첨을 취소할까요?\n바로 다른 당첨자 1명을 다시 뽑아요. 취소한 번호는 같은 당첨기에서 다시 뽑지 않아요.`)) return;
           act(() => request('/cancel', {id: row.id}), ({replacement}) => replacement
             ? `${row.name} 당첨을 취소하고 ${replacement.name} ${phoneLabel(replacement.phone)} 님을 새로 뽑았어요.`
             : '당첨을 취소했어요. 대신 뽑을 후보가 없어 자리가 비어 있어요.');
         })],
-    })), '아직 당첨자가 없어요.'));
+    })), '아직 당첨자가 없습니다. 추첨하면 여기에 표시됩니다.');
+    // 당첨 전에도 표 머리글은 보이고, 안내 문구는 표 아래에 둔다.
+    if (winners.length) return part('winners', card).replaceChildren(list);
+    const blank = table(headers, [{cells: headers.map(() => '')}]);
+    blank.tBodies[0].remove();
+    part('winners', card).replaceChildren(blank, list);
   }
   function render() {
     cards.forEach(renderCard);

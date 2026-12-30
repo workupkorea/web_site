@@ -11,5 +11,5 @@ const TABS = [
 ] as const;
 
 export default function AdminBrandsPage() {
-  return <AdminTabs basePath="/admin/catalog/brands" tabs={TABS} />;
+  return <AdminTabs title="운영 브랜드" basePath="/admin/catalog/brands" tabs={TABS} />;
 }

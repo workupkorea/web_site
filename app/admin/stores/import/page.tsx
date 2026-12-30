@@ -1,6 +1,5 @@
 "use client";
 import { useState, useRef } from "react";
-import Link from "next/link";
 import * as XLSX from "xlsx";
 import { hoursFromParts } from "@/lib/storeHours";
 
@@ -120,15 +119,9 @@ export default function StoreImportPage() {
 
   return (
     <div>
-      <div className="flex items-center gap-2 mb-6 text-sm text-gray-500">
-        <Link href="/admin/stores" className="hover:text-gray-900">스토어 관리</Link>
-        <span>/</span>
-        <span className="text-gray-900 font-semibold">Excel 대량 업로드</span>
-      </div>
       <div className="flex items-start justify-between mb-10">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900">매장 Excel 업로드</h1>
-          <p className="text-base text-gray-400 mt-1">엑셀 파일로 여러 매장을 한 번에 등록합니다.</p>
+          <h1 className="text-xl font-bold text-slate-900">매장 엑셀 업로드</h1>
         </div>
         <button
           onClick={downloadTemplate}
@@ -142,7 +135,7 @@ export default function StoreImportPage() {
       </div>
 
       <div
-        className="bg-white border-2 border-dashed border-gray-300 rounded-xl p-14 text-center cursor-pointer hover:border-[#303236] transition-colors mb-8"
+        className="bg-white border-2 border-dashed border-gray-300 rounded-xl p-14 text-center cursor-pointer hover:border-blue-600 transition-colors mb-8"
         onClick={() => fileRef.current?.click()}
       >
         <input ref={fileRef} type="file" accept=".xlsx,.xls,.csv" onChange={handleFile} className="hidden" />

@@ -1,10 +1,10 @@
 "use client";
-import { useEffect, useState } from "react";
-import CloseCountdown from "./CloseCountdown";
-import PassToggle from "./PassToggle";
+import { useEffect, useState, type ReactNode } from "react";
+import NoticeListRow from "./NoticeListRow";
 import PushSubscribeButton from "./PushSubscribeButton";
 import NoticeCard from "./NoticeCard";
-import { useIsPastClose } from "@/lib/hooks/useIsPastClose";
+import Icon from "./Icon";
+import { isPastCloseNow } from "@/lib/hooks/useIsPastClose";
 
 export type NoticeItem = {
   noticeId: string;
@@ -24,24 +24,34 @@ export type NoticeItem = {
 
 type ViewMode = "card" | "list";
 
-// 목록형 한 줄 — 마감 크론이 아직 안 돌았어도 브라우저 시계로 마감 시각(공지별 개별 시각 우선)이 지났으면 즉시 마감 취급.
-function NoticeListRow({ item, token, closeTime }: { item: NoticeItem; token: string; closeTime: string }) {
-  const effectiveClose = item.closeTime || closeTime;
-  const isPastClose = useIsPastClose(effectiveClose);
-  const effectiveStatus = item.status === "진행중" && isPastClose ? "마감" : item.status;
+// 상단에 붙는 요약 줄 — 남은 시간(가장 먼저 닫히는 공지 기준)과 출고·패스 건수
+function SummaryStrip({ closeTime, outbound, pass }: { closeTime: string | null; outbound: number; pass: number }) {
+  const [now, setNow] = useState<Date | null>(null);
+  useEffect(() => {
+    setNow(new Date());
+    const timer = setInterval(() => setNow(new Date()), 30_000);
+    return () => clearInterval(timer);
+  }, []);
+
+  let label = "마감";
+  if (closeTime && now) {
+    const [h, m] = closeTime.split(":").map(Number);
+    const remaining = h * 60 + m - (now.getHours() * 60 + now.getMinutes());
+    if (remaining > 0) label = `마감까지 ${Math.floor(remaining / 60)}시간 ${remaining % 60}분`;
+  }
+
   return (
-    <div className="px-4 py-3">
-      <div className="flex items-center justify-between gap-2 mb-1.5">
-        <p className="text-[13.5px] font-semibold text-gray-900 truncate">{item.productName}</p>
-        {effectiveStatus === "진행중" && <CloseCountdown closeTime={effectiveClose} compact />}
+    <div className="sticky top-0 z-30 -mx-5 mb-2 bg-[#FFFDF9]/90 px-5 py-2.5 tabular-nums backdrop-blur-sm">
+      <div className="flex items-center justify-between gap-2 rounded-full border border-[#F2ECE4] bg-white px-4 py-2.5 shadow-[0_8px_24px_-6px_rgba(45,42,38,0.06),0_2px_8px_-2px_rgba(45,42,38,0.03)]">
+      <span className="flex items-center gap-1.5">
+        <Icon name="clock" className="text-[#FF6B4A]" />
+        <span className="text-[14px] font-[600] text-[#2D2A26]">{now ? label : "\u00a0"}</span>
+      </span>
+      <span className="flex items-center gap-2 text-[12px]">
+        <span className="rounded-full bg-[#EBF7F1] px-2.5 py-0.5 font-[600] text-[#4CA982]">출고 <b>{outbound}</b></span>
+        <span className="rounded-full bg-[#FFF0EC] px-2.5 py-0.5 font-[600] text-[#FF6B4A]">패스 <b>{pass}</b></span>
+      </span>
       </div>
-      <PassToggle
-        token={token}
-        noticeId={item.noticeId}
-        noticeStatus={effectiveStatus}
-        initialStatus={item.passStatus}
-        initialUpdatedAt={item.updatedAt}
-      />
     </div>
   );
 }
@@ -52,7 +62,10 @@ export default function NoticeViewToggle({
   closeTime,
   emptyMessage = "오늘 등록된 공지가 없습니다.",
   isHistorical = false,
+  children,
 }: {
+  /** 요약 줄과 공지 목록 사이에 놓는 내용(본사 공지·달력) */
+  children?: ReactNode;
   items: NoticeItem[];
   token: string;
   closeTime: string;
@@ -71,21 +84,35 @@ export default function NoticeViewToggle({
     setView(next);
   };
 
+  // 패스/취소 결과를 여기에도 보관해 요약 건수에 바로 반영하고, 카드형·목록형을 바꿔도 유지한다
+  const [changes, setChanges] = useState<Record<string, { passStatus: "출고" | "패스"; updatedAt: string }>>({});
+  const current = items.map((item) => ({ ...item, ...changes[item.noticeId] }));
+  const changeStatus = (id: string) => (passStatus: "출고" | "패스", updatedAt: string) =>
+    setChanges((prev) => ({ ...prev, [id]: { passStatus, updatedAt } }));
+
+  const stripClose = current
+    .filter((item) => item.status === "진행중" && !isPastCloseNow(item.closeTime || closeTime))
+    .map((item) => item.closeTime || closeTime)
+    .sort()[0] ?? null;
+
   return (
     <div>
-      {items.length > 0 && (
-        <p className="mb-3 px-3 py-2 rounded-lg bg-amber-50 border border-amber-200 text-center text-[12.5px] font-semibold text-amber-800">
-          상품 사진을 누르면 크게 볼 수 있어요.
-        </p>
+      {!isHistorical && items.length > 0 && (
+        <SummaryStrip
+          closeTime={stripClose}
+          outbound={current.filter((item) => item.passStatus === "출고").length}
+          pass={current.filter((item) => item.passStatus === "패스").length}
+        />
       )}
-      <div className="flex items-center justify-between gap-2 mb-3">
+      {children}
+      <div className="flex items-center justify-between gap-2 mb-4">
         <PushSubscribeButton token={token} />
-        <div className="flex items-center gap-0.5 p-0.5 bg-gray-100 rounded-lg flex-shrink-0">
+        <div className="inline-flex rounded-full border border-[#F2ECE4] bg-white shadow-[0_8px_24px_-6px_rgba(45,42,38,0.06),0_2px_8px_-2px_rgba(45,42,38,0.03)] p-1 flex-shrink-0">
           <button
             type="button"
             onClick={() => changeView("card")}
-            className={`px-2.5 py-1.5 text-[12px] font-semibold rounded-md transition-colors ${
-              view === "card" ? "bg-white text-[#303236] shadow-sm" : "text-gray-400 hover:text-gray-600"
+            className={`min-h-[40px] px-4 text-[13px] rounded-full transition-colors ${
+              view === "card" ? "bg-[#FF6B4A] font-[700] text-white" : "text-[#7A736C]"
             }`}
           >
             카드형
@@ -93,8 +120,8 @@ export default function NoticeViewToggle({
           <button
             type="button"
             onClick={() => changeView("list")}
-            className={`px-2.5 py-1.5 text-[12px] font-semibold rounded-md transition-colors ${
-              view === "list" ? "bg-white text-[#303236] shadow-sm" : "text-gray-400 hover:text-gray-600"
+            className={`min-h-[40px] px-4 text-[13px] rounded-full transition-colors ${
+              view === "list" ? "bg-[#FF6B4A] font-[700] text-white" : "text-[#7A736C]"
             }`}
           >
             목록형
@@ -103,19 +130,33 @@ export default function NoticeViewToggle({
       </div>
 
       {items.length === 0 ? (
-        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 py-16 text-center text-sm text-gray-400">
+        <div className="rounded-[24px] border border-[#F2ECE4] bg-white shadow-[0_8px_24px_-6px_rgba(45,42,38,0.06),0_2px_8px_-2px_rgba(45,42,38,0.03)] p-6 py-16 text-center text-sm text-gray-400">
           {emptyMessage}
         </div>
       ) : view === "list" ? (
-        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 divide-y divide-gray-100">
-          {items.map((item) => (
-            <NoticeListRow key={item.noticeId} item={item} token={token} closeTime={closeTime} />
+        <div className="overflow-hidden rounded-[24px] border border-[#F2ECE4] bg-white shadow-[0_8px_24px_-6px_rgba(45,42,38,0.06),0_2px_8px_-2px_rgba(45,42,38,0.03)] divide-y divide-[#F2ECE4]">
+          {current.map((item) => (
+            <NoticeListRow
+              key={item.noticeId}
+              item={item}
+              token={token}
+              closeTime={item.closeTime || closeTime}
+              showCountdown={(item.closeTime || closeTime) !== stripClose}
+              onChange={changeStatus(item.noticeId)}
+            />
           ))}
         </div>
       ) : (
-        <div className="space-y-4">
-          {items.map((item) => (
-            <NoticeCard key={item.noticeId} item={item} token={token} closeTime={item.closeTime || closeTime} />
+        <div className="space-y-5">
+          {current.map((item) => (
+            <NoticeCard
+              key={item.noticeId}
+              item={item}
+              token={token}
+              closeTime={item.closeTime || closeTime}
+              showCountdown={(item.closeTime || closeTime) !== stripClose}
+              onChange={changeStatus(item.noticeId)}
+            />
           ))}
         </div>
       )}

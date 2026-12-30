@@ -18,9 +18,10 @@ type StoreRow = {
 type HistoryRow = { id: number; summary: string; actor_name: string; created_at: string };
 type ShipFilter = "blocked" | "available";
 
-const filterButton = "inline-flex h-11 shrink-0 items-center justify-center whitespace-nowrap border px-3 text-[13px] font-semibold transition-colors disabled:opacity-50 lg:h-9";
-const inactiveFilter = "border-[var(--admin-line)] bg-white text-slate-600 hover:border-[var(--admin-accent)]";
-const activeFilter = "border-[var(--admin-accent)] bg-[var(--admin-accent)] text-white";
+const filterButton = "inline-flex h-11 shrink-0 items-center justify-center whitespace-nowrap rounded-lg border px-3 text-[13px] font-semibold transition-colors disabled:opacity-50 lg:h-[34px]";
+const inactiveFilter = "border-gray-200 bg-white text-slate-600 hover:bg-gray-50";
+const activeFilter = "border-blue-50 bg-blue-50 text-blue-600";
+const headerButton = "inline-flex min-h-11 items-center justify-center whitespace-nowrap rounded-lg border px-3 text-[13px] font-semibold transition-colors lg:min-h-[34px]";
 
 function fmtHistTime(iso: string) {
   const d = new Date(iso);
@@ -182,45 +183,38 @@ export default function PassLinksPage() {
   return (
     <>
       <div className="space-y-3 lg:pr-[32vw]">
-        <div className="flex flex-col lg:flex-row items-start justify-between gap-3">
-          <div>
-            <h1 className="text-[18px] font-bold text-slate-900">지점 링크 관리</h1>
-            <p className="mt-0.5 text-[12px] text-slate-600">링크 유출이 의심되면 즉시 재발급하세요.</p>
-          </div>
-          <div className="flex flex-wrap items-center lg:justify-end gap-2">
-            {lastSync?.syncedAt && (
-              <span className="text-[12px] text-gray-500 text-right leading-tight whitespace-nowrap">
-                마지막 동기화{lastSync.syncedBy ? ` ${lastSync.syncedBy}` : ""}
-                <br />
-                {new Date(lastSync.syncedAt).toLocaleString("ko-KR", { year: "2-digit", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false })}
-              </span>
-            )}
-            <button
-              type="button"
-              onClick={() => setShowSync(true)}
-              className="bg-[var(--admin-accent)] px-3 py-1.5 text-[13px] font-semibold text-white hover:bg-[var(--admin-accent-hover)] max-lg:min-h-11"
-            >
-              wjumun 동기화
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowStatus(true)}
-              className="border border-[var(--admin-line)] bg-white px-3 py-1.5 text-[13px] font-semibold text-slate-600 hover:border-[var(--admin-accent)] max-lg:min-h-11"
-            >
-              지점 현황
-            </button>
-          </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <h1 className="mr-1 text-xl font-bold text-slate-900">지점 링크 관리</h1>
+          <button
+            type="button"
+            onClick={() => setShowStatus(true)}
+            className={`${headerButton} border-gray-300 bg-white text-gray-700 hover:bg-gray-50`}
+          >
+            지점 현황
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowSync(true)}
+            className={`${headerButton} border-blue-600 bg-blue-600 text-white hover:bg-blue-700`}
+          >
+            wjumun 동기화
+          </button>
+          {lastSync?.syncedAt && (
+            <span className="whitespace-nowrap text-[12px] text-gray-500">
+              마지막 동기화{lastSync.syncedBy ? ` ${lastSync.syncedBy}` : ""} · {new Date(lastSync.syncedAt).toLocaleString("ko-KR", { year: "2-digit", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false })}
+            </span>
+          )}
         </div>
 
         {msg && <div className="px-4 py-3 bg-green-50 border border-green-200 text-green-700 text-sm rounded-lg">{msg}</div>}
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-gray-200 bg-white p-1.5">
           <input
             value={search}
             aria-label="지점명 또는 지점코드 검색"
             onChange={(e) => setSearch(e.target.value)}
             placeholder="지점명 또는 지점코드 검색"
-            className="h-11 w-full min-w-36 border border-[var(--admin-line)] bg-white px-3 text-[13px] focus-visible:outline-2 focus-visible:outline-[var(--admin-accent)] lg:h-9 lg:flex-1"
+            className="h-11 w-full min-w-36 rounded-lg border border-gray-200 bg-white px-3 text-[13px] focus-visible:outline-2 focus-visible:outline-[var(--admin-accent)] lg:h-[34px] lg:flex-1"
           />
           <button
             type="button"
@@ -266,11 +260,15 @@ export default function PassLinksPage() {
               {filteredStores.map((s) => (
                 <div
                   key={s.id}
-                  className={`border rounded-xl p-3.5 space-y-3 ${!s.pass_link_token ? "bg-amber-50/60 border-amber-200" : "bg-white border-gray-200"}`}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => setPreviewStoreId(s.id)}
+                  onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); setPreviewStoreId(s.id); } }}
+                  className={`cursor-pointer border rounded-xl p-3.5 space-y-3 ${bulkIds?.has(s.id) ? "bg-rose-50 border-rose-200" : !s.pass_link_token ? "bg-amber-50/60 border-amber-200" : "bg-white border-gray-200"}`}
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="text-[12px] text-gray-400 font-mono">{s.store_code || "-"}</p>
+                      <p className="text-[13px] text-slate-900">{s.store_code || "-"}</p>
                       <p className="break-words text-[13px] font-semibold text-slate-900">{shownName(s)}</p>
                       <div className="mt-1 flex flex-wrap items-center gap-1.5">
                         {push?.available && (
@@ -293,7 +291,7 @@ export default function PassLinksPage() {
                       )}
                     </div>
                   </div>
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid gap-2" onClick={(e) => e.stopPropagation()}>
                     {s.pass_link_token ? (
                       <button
                         onClick={() => copyLink(s.id, s.pass_link_token)}
@@ -310,50 +308,47 @@ export default function PassLinksPage() {
                         {regenId === s.id ? "처리 중..." : "링크 발급"}
                       </button>
                     )}
-                    <button
-                      onClick={() => setPreviewStoreId(s.id)}
-                      className="min-h-[44px] text-[13px] font-semibold border border-gray-300 text-gray-600 rounded-lg active:bg-gray-50"
-                    >
-                      화면 확인
-                    </button>
                   </div>
                 </div>
               ))}
             </div>
 
-          <div className="hidden lg:block bg-white border border-gray-200 rounded-xl shadow-sm overflow-auto" style={{ maxHeight: "80vh" }}>
+          <div className="hidden lg:block bg-white border border-gray-200 rounded-xl overflow-auto" style={{ maxHeight: "80vh" }}>
             <table className="w-full">
-              <thead className="bg-gray-50 border-b border-gray-200 sticky top-0 z-10">
-                <tr className="whitespace-nowrap text-[12px] font-bold text-slate-600 [&>th]:px-3 [&>th]:py-2">
+              <thead className="bg-slate-50 border-b border-gray-200 sticky top-0 z-10">
+                <tr className="whitespace-nowrap text-[12px] font-bold text-slate-500 [&>th]:px-3 [&>th]:py-2.5 [&>th]:!text-center">
                   <th scope="col">지점코드</th>
-                  <th scope="col"><ShipNameToggleButton showShip={showShip} onToggle={toggleShip} /></th>
+                  <th scope="col" className="!text-left"><ShipNameToggleButton showShip={showShip} onToggle={toggleShip} /></th>
                   <th scope="col" className="w-28">일괄출고금지</th>
                   <th scope="col">링크</th>
                   <th scope="col">알림</th>
-                  <th scope="col"><span className="sr-only">화면 확인</span></th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
                 {filteredStores.length === 0 && (
-                  <tr><td colSpan={6} className="py-10 text-center text-[13px] text-slate-500">조건에 맞는 지점이 없습니다.</td></tr>
+                  <tr><td colSpan={5} className="py-10 text-center text-[13px] text-slate-500">조건에 맞는 지점이 없습니다.</td></tr>
                 )}
                 {filteredStores.map((s) => (
                   <tr
                     key={s.id}
-                    className={`[&>td]:px-3 [&>td]:py-1.5 ${previewStore?.id === s.id ? "bg-gray-50" : !s.pass_link_token ? "bg-amber-50/60" : ""}`}
+                    tabIndex={0}
+                    aria-selected={previewStore?.id === s.id}
+                    onClick={() => setPreviewStoreId(s.id)}
+                    onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); setPreviewStoreId(s.id); } }}
+                    className={`cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-600 [&>td]:px-3 [&>td]:py-1.5 [&>td]:text-center ${previewStore?.id === s.id ? "bg-blue-100" : bulkIds?.has(s.id) ? "bg-rose-50 hover:bg-rose-100" : !s.pass_link_token ? "bg-amber-50/60 hover:bg-amber-50" : "hover:bg-slate-50"}`}
                   >
-                    <td className="font-mono text-[12px] text-slate-500">{s.store_code || "-"}</td>
-                    <td className="text-[13px] font-semibold text-slate-900">{shownName(s)}</td>
+                    <td className="text-[13px] font-normal text-slate-900">{s.store_code || "-"}</td>
+                    <td data-align-start className="!text-left text-[13px] font-semibold text-slate-900">{shownName(s)}</td>
                     <td>
                       {bulkIds?.has(s.id) && (
-                        <span className="whitespace-nowrap bg-[var(--admin-danger-bg)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--admin-danger)]">일괄출고금지</span>
+                        <span className="whitespace-nowrap rounded-full bg-[var(--admin-danger-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--admin-danger)]">일괄출고금지</span>
                       )}
                     </td>
                     <td>
                       {s.pass_link_token ? (
                         <button
-                          onClick={() => copyLink(s.id, s.pass_link_token)}
-                          className="h-7 whitespace-nowrap border border-[var(--admin-line)] px-2 text-[12px] font-semibold text-[var(--admin-accent)] hover:bg-blue-50"
+                          onClick={(e) => { e.stopPropagation(); copyLink(s.id, s.pass_link_token); }}
+                          className="h-7 whitespace-nowrap rounded-lg border border-gray-200 bg-white px-2.5 text-[12px] font-semibold text-blue-600 hover:bg-blue-50"
                         >
                           링크 복사
                         </button>
@@ -375,18 +370,6 @@ export default function PassLinksPage() {
                         <span className="px-2.5 py-0.5 text-[12px] font-semibold rounded-full bg-gray-100 text-gray-500">미설정</span>
                       )}
                     </td>
-                    <td className="whitespace-nowrap">
-                      <button
-                        onClick={() => setPreviewStoreId(s.id)}
-                        className={`h-7 px-2 text-[12px] font-semibold ${
-                          previewStore?.id === s.id
-                            ? "bg-[#303236] text-white"
-                            : "border border-gray-300 text-gray-600 hover:border-[#303236] hover:text-[#303236]"
-                        }`}
-                      >
-                        화면 확인
-                      </button>
-                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -400,7 +383,7 @@ export default function PassLinksPage() {
       <div className={`${previewStore ? "flex" : "hidden lg:flex"} fixed top-0 right-0 h-dvh w-full lg:w-[32vw] bg-white border-l border-gray-200 shadow-2xl z-40 flex-col`}>
         <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100 flex-shrink-0 gap-3">
           <span className="text-sm font-semibold text-gray-900 truncate">
-            {previewStore ? `${previewStore.name} 화면 확인` : "화면 확인"}
+            {previewStore ? `${previewStore.name.replace(/^워크업\s*/, "")} 화면 확인` : "화면 확인"}
           </span>
           {previewStore && (
             <div className="flex items-center gap-2 flex-shrink-0">
@@ -447,7 +430,7 @@ export default function PassLinksPage() {
             </div>
           ) : (
             <div className="w-full h-full flex items-center justify-center text-sm text-gray-400 text-center px-6">
-              지점 목록에서 &quot;화면 확인&quot;을 누르면 여기에 표시됩니다.
+              지점 목록에서 지점 줄을 누르면 여기에 표시됩니다.
             </div>
           )}
         </div>

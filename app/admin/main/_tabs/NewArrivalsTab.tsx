@@ -1,7 +1,8 @@
 "use client";
 import { useState, useEffect, useCallback } from "react";
 import { mainCategories as staticMainCategories, subCategoriesByMain as staticSubByMain, type Product } from "@/data/products";
-import { DEFAULT_NEW_ARRIVALS as DEFAULT, type NewArrivalsConfig } from "@/lib/new-arrivals";
+import { DEFAULT_NEW_ARRIVALS as DEFAULT, selectNewArrivalsPool, type NewArrivalsConfig } from "@/lib/new-arrivals";
+import TabActions from "@/components/admin/TabActions";
 
 // 카테고리 분류 (관리자 DB 설정과 동일한 형태)
 type CatItem = { name: string; subs: string[] };
@@ -101,6 +102,8 @@ export default function AdminNewArrivalsPage() {
   };
 
   const manualProducts = cfg.manual_ids.map((id) => allProducts.find((p) => p.id === id)).filter(Boolean);
+  // 메인(HomeNewArrivals)과 같은 선정 규칙 — 저장 전 설정도 바로 반영
+  const previewPool = selectNewArrivalsPool(allProducts, cfg).slice(0, cfg.mode === "auto" ? cfg.count : undefined);
 
   if (loading) {
     return (
@@ -112,27 +115,31 @@ export default function AdminNewArrivalsPage() {
   }
 
   return (
-    <div className="space-y-8">
-      {/* 헤더 */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-3xl font-bold text-gray-900">신상품 영역</h1>
-          <p className="text-base text-gray-400 mt-1">메인 신상품 캐러셀 섹션 설정</p>
-        </div>
-        <div className="flex items-center gap-3">
-          {/* 섹션 노출 토글 */}
-          <label className="flex items-center gap-2 cursor-pointer">
-            <div
-              onClick={() => set("is_visible", !cfg.is_visible)}
-              className={`relative w-10 h-5 rounded-full transition-colors cursor-pointer ${cfg.is_visible ? "bg-[#303236]" : "bg-gray-300"}`}
-            >
-              <div className={`absolute top-0.5 w-4 h-4 rounded-full bg-white transition-transform ${cfg.is_visible ? "translate-x-5" : "translate-x-0.5"}`} />
-            </div>
-            <span className="text-sm text-gray-600">{cfg.is_visible ? "노출 중" : "숨김"}</span>
-          </label>
-        </div>
-      </div>
+    <div className="flex flex-col gap-6 pt-1 lg:flex-row lg:items-start">
+      <h2 className="sr-only">신상품 영역</h2>
+      <TabActions>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={cfg.is_visible}
+          onClick={() => set("is_visible", !cfg.is_visible)}
+          className="flex min-h-9 items-center gap-2"
+        >
+          <span className={`relative h-5 w-10 rounded-full transition-colors ${cfg.is_visible ? "bg-blue-600" : "bg-gray-300"}`}>
+            <span className={`absolute left-0 top-0.5 h-4 w-4 rounded-full bg-white transition-transform ${cfg.is_visible ? "translate-x-5" : "translate-x-0.5"}`} />
+          </span>
+          <span className="text-sm text-gray-600">{cfg.is_visible ? "노출 중" : "숨김"}</span>
+        </button>
+        <button
+          onClick={handleSave}
+          disabled={saving}
+          className="min-h-9 rounded-lg bg-blue-600 px-5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+        >
+          {saving ? "저장 중..." : "저장"}
+        </button>
+      </TabActions>
 
+      <div className="w-full min-w-0 space-y-8 rounded-xl border border-slate-200 bg-white p-5 lg:w-[440px] lg:flex-shrink-0">
       {/* DB 미설정 안내 */}
       {dbMissing && (
         <div className="p-5 bg-amber-50 border border-amber-200">
@@ -162,19 +169,19 @@ CREATE POLICY "public_read" ON site_settings FOR SELECT USING (true);`}</pre>
           type="text"
           value={cfg.title}
           onChange={(e) => set("title", e.target.value)}
-          className="w-full border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:border-[#303236]"
+          className="w-full border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:border-blue-600"
           placeholder="신상품이 입고 되었어요"
         />
       </Section>
 
       {/* ── 노출 모드 ── */}
       <Section title="노출 모드">
-        <div className="flex gap-3">
+        <div className="flex gap-1 rounded-xl bg-slate-100 p-1">
           {(["auto", "manual"] as Mode[]).map((m) => (
             <button
               key={m}
               onClick={() => set("mode", m)}
-              className={`flex-1 py-2.5 text-sm border transition-colors ${cfg.mode === m ? "bg-[#303236] text-white border-[#303236]" : "border-gray-200 text-gray-600 hover:border-[#303236]"}`}
+              className={`flex-1 rounded-lg py-2.5 text-sm font-semibold transition-colors ${cfg.mode === m ? "bg-white text-blue-600 shadow-sm" : "text-slate-500 hover:text-slate-800"}`}
             >
               {m === "auto" ? "자동 (정렬기준)" : "수동 (직접선택)"}
             </button>
@@ -191,7 +198,7 @@ CREATE POLICY "public_read" ON site_settings FOR SELECT USING (true);`}</pre>
                 <button
                   key={s}
                   onClick={() => set("sort_by", s)}
-                  className={`px-4 py-2 text-sm border transition-colors ${cfg.sort_by === s ? "bg-[#303236] text-white border-[#303236]" : "border-gray-200 text-gray-600 hover:border-[#303236]"}`}
+                  className={`rounded-full px-4 py-2 text-sm border transition-colors ${cfg.sort_by === s ? "border-blue-200 bg-blue-50 font-semibold text-blue-700" : "border-slate-200 text-slate-600 hover:border-blue-300"}`}
                 >
                   {s === "latest" ? "최신 등록순" : s === "sales" ? "판매순" : "추천순"}
                 </button>
@@ -207,9 +214,9 @@ CREATE POLICY "public_read" ON site_settings FOR SELECT USING (true);`}</pre>
                 max={20}
                 value={cfg.count}
                 onChange={(e) => set("count", Number(e.target.value))}
-                className="flex-1 accent-[#303236]"
+                className="flex-1 accent-blue-600"
               />
-              <span className="text-sm font-bold text-[#303236] w-12 text-right">{cfg.count}개</span>
+              <span className="rounded-md bg-blue-50 px-2 py-0.5 text-sm font-bold text-blue-700">{cfg.count}개</span>
             </div>
           </Section>
 
@@ -219,7 +226,7 @@ CREATE POLICY "public_read" ON site_settings FOR SELECT USING (true);`}</pre>
                 <button
                   key={cat}
                   onClick={() => set("category_filter", cat)}
-                  className={`px-3 py-1.5 text-xs border transition-colors ${cfg.category_filter === cat ? "bg-[#303236] text-white border-[#303236]" : "border-gray-200 text-gray-600 hover:border-[#303236]"}`}
+                  className={`rounded-full px-3 py-1.5 text-xs border transition-colors ${cfg.category_filter === cat ? "border-blue-200 bg-blue-50 font-semibold text-blue-700" : "border-slate-200 text-slate-600 hover:border-blue-300"}`}
                 >
                   {cat}
                 </button>
@@ -235,7 +242,7 @@ CREATE POLICY "public_read" ON site_settings FOR SELECT USING (true);`}</pre>
                 max={365}
                 value={cfg.new_product_days}
                 onChange={(e) => set("new_product_days", Number(e.target.value))}
-                className="w-24 border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:border-[#303236]"
+                className="w-24 border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:border-blue-600"
               />
               <span className="text-sm text-gray-500">일 이내</span>
             </div>
@@ -253,7 +260,7 @@ CREATE POLICY "public_read" ON site_settings FOR SELECT USING (true);`}</pre>
               value={searchQ}
               onChange={(e) => setSearchQ(e.target.value)}
               placeholder="상품명 또는 ID로 검색..."
-              className="w-full border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:border-[#303236]"
+              className="w-full border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:border-blue-600"
             />
             {searchResults.length > 0 && (
               <div className="absolute z-10 top-full left-0 right-0 bg-white border border-gray-200 border-t-0 max-h-52 overflow-y-auto">
@@ -326,21 +333,39 @@ CREATE POLICY "public_read" ON site_settings FOR SELECT USING (true);`}</pre>
           type="text"
           value={cfg.view_all_link}
           onChange={(e) => set("view_all_link", e.target.value)}
-          className="w-full border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:border-[#303236]"
+          className="w-full border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:border-blue-600"
           placeholder="/products?new=true"
         />
       </Section>
 
-      {/* 저장 */}
-      <div className="pt-2 border-t border-gray-100">
-        <button
-          onClick={handleSave}
-          disabled={saving}
-          className="px-8 py-2.5 bg-[#303236] text-white text-sm font-semibold hover:bg-[#243d5e] transition-colors disabled:opacity-50"
-        >
-          {saving ? "저장 중..." : "저장"}
-        </button>
       </div>
+
+      {/* 노출 상품 미리보기 — 사진·이름만 (가격·장바구니 없음) */}
+      <aside className="w-full min-w-0 rounded-xl border border-slate-200 bg-white p-5 lg:flex-1">
+        <div className="mb-4 flex items-baseline justify-between gap-2 border-b border-slate-100 pb-3">
+          <p className="text-sm font-semibold text-slate-700">미리보기</p>
+          <p className="flex-shrink-0 text-xs text-slate-400">{cfg.is_visible ? `노출 상품 ${previewPool.length}개` : "숨김 상태"}</p>
+        </div>
+        <p className="mb-4 text-lg font-bold text-slate-900">{cfg.title || "(제목 없음)"}</p>
+        {previewPool.length === 0 ? (
+          <p className="py-10 text-center text-sm text-slate-400">조건에 맞는 상품이 없습니다.</p>
+        ) : (
+          <ul className={`grid grid-cols-2 gap-3 sm:grid-cols-3 ${cfg.is_visible ? "" : "opacity-40"}`}>
+            {previewPool.map((p) => (
+              <li key={p.id} className="min-w-0">
+                <div className={`aspect-square overflow-hidden rounded-lg ${p.imageUrl ? "bg-slate-100" : p.bg}`}>
+                  {p.imageUrl && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={p.imageUrl} alt="" loading="lazy" className="h-full w-full object-cover" />
+                  )}
+                </div>
+                <p className="mt-1 truncate text-xs text-slate-600">{p.name}</p>
+              </li>
+            ))}
+          </ul>
+        )}
+        <p className="mt-3 text-xs text-slate-400">저장 전 설정도 바로 반영됩니다.</p>
+      </aside>
     </div>
   );
 }
@@ -368,7 +393,7 @@ function Toggle({ label, sub, checked, onChange }: { label: string; sub?: string
       </div>
       <div
         onClick={() => onChange(!checked)}
-        className={`relative w-10 h-5 rounded-full transition-colors ${checked ? "bg-[#303236]" : "bg-gray-300"}`}
+        className={`relative w-10 h-5 rounded-full transition-colors ${checked ? "bg-blue-600" : "bg-gray-300"}`}
       >
         <div className={`absolute top-0.5 w-4 h-4 rounded-full bg-white transition-transform ${checked ? "translate-x-5" : "translate-x-0.5"}`} />
       </div>

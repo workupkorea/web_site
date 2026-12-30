@@ -24,7 +24,7 @@ export default async function IHShell({ children }: { children: React.ReactNode 
       <div className="flex-1 min-w-0 flex overflow-hidden">
         <IHSidebar />
         <main className="flex-1 min-w-0 overflow-y-auto bg-[#f1f5f9]">
-          <div className="px-4 sm:px-6 lg:px-8 pt-6 pb-10">{children}</div>
+          <div className="px-3 sm:px-5 lg:px-6 pt-2 pb-10">{children}</div>
         </main>
         <IHMobilePreview
           defaultItems={defaultList.items}

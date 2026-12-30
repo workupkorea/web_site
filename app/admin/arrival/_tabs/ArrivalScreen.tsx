@@ -50,20 +50,18 @@ export default function ArrivalScreen() {
   const picker = (
     <div className="flex items-center gap-2">
       <select aria-label="시즌 선택" value={season} onChange={e => setSeason(e.target.value)}
-        className="min-h-11 rounded-lg border border-gray-300 bg-white px-3 text-[13px] font-bold text-gray-700 md:min-h-0 md:py-2">
+        className="h-11 md:h-[34px] rounded-lg border border-gray-300 bg-white px-3 text-[13px] font-bold text-gray-700">
         {meta.seasons.map(s => <option key={s} value={s}>{s}</option>)}
       </select>
-      {season === meta.defaultSeason ? (
-        <span className="text-[12px] text-gray-400 whitespace-nowrap">기본 시즌</span>
-      ) : (
+      {season !== meta.defaultSeason && (
         <button type="button" onClick={saveDefault} disabled={saving}
-          className="min-h-11 rounded-lg border border-gray-300 bg-white px-3 text-[12px] font-bold text-gray-700 hover:bg-gray-50 disabled:opacity-50 whitespace-nowrap md:min-h-0 md:py-2">
+          className="h-11 md:h-[34px] rounded-lg border border-gray-300 bg-white px-3 text-[12px] font-bold text-gray-700 hover:bg-gray-50 disabled:opacity-50 whitespace-nowrap">
           기본값으로 저장
         </button>
       )}
       {meta.canAddSeason && (
         <button type="button" onClick={() => setAdding(true)}
-          className="min-h-11 rounded-lg border border-gray-300 bg-white px-3 text-[12px] font-bold text-gray-700 hover:bg-gray-50 whitespace-nowrap md:min-h-0 md:py-2">
+          className="h-11 md:h-[34px] rounded-lg border border-gray-300 bg-white px-3 text-[12px] font-bold text-gray-700 hover:bg-gray-50 whitespace-nowrap">
           시즌 추가
         </button>
       )}

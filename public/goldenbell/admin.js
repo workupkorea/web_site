@@ -7,8 +7,9 @@ function mountReview(root) {
   const storeFilter = $('#store-filter');
   const fromDate = $('#from');
   const toDate = $('#to');
-  const groups = $('#groups');
-  const toggleGroups = $('#toggle-groups');
+  const rows = $('#rows');
+  const split = $('#review-split');
+  const detail = $('#detail');
   const adminMessage = $('#admin-message');
   const loadMore = $('#load-more');
   const bulkBar = $('#bulk-bar');
@@ -29,6 +30,12 @@ function mountReview(root) {
   let timer;
   let reasons = [];
   const selected = new Set();
+  let records = [];      // 화면에 펼친 응모 (같은 번호끼리 붙어 있다)
+  let activeId = null;   // 옆 패널에 보고 있는 응모
+  let closed = false;    // 패널을 닫으면 다시 고를 때까지 열지 않는다
+  const WIDE = 900;      // admin.css 의 옆 패널 기준 폭과 같다
+  const columns = {dateStyle:'short',timeStyle:'short',timeZone:'Asia/Seoul'};
+  const shortDate = new Intl.DateTimeFormat('ko-KR', columns);
 
   const storeToggle = $('[aria-controls="store-stats"]');
   storeToggle?.addEventListener('click', () => {
@@ -82,10 +89,17 @@ function mountReview(root) {
     for (let i = 1; i < headers.length; i++) foot.insertCell().textContent = rows.reduce((sum, row) => sum + Number(row[i]), 0);
     return table;
   }
-  function renderStoreStats(rows) {
+  // 지점명 앞에 전체 건수 순위를 붙인다. 건수가 같으면 같은 순위다.
+  function addRanks(table, list, all) {
+    list.forEach((row, index) => table.tBodies[0].rows[index].cells[0].prepend(
+      element('span', String(all.findIndex(other => other[1] === row[1]) + 1), 'rank')));
+    return table;
+  }
+  function renderStoreStats(source) {
+    const rows = [...source].sort((a, b) => b[1] - a[1]);
     const headings = ['지점', '전체', '대기', '승인', '반려'];
     if (!storeStats.classList.contains('store-stats-grid')) {
-      storeStats.replaceChildren(summaryTable(headings, rows));
+      storeStats.replaceChildren(addRanks(summaryTable(headings, rows), rows, rows));
       return;
     }
     if (!rows.length) {
@@ -99,7 +113,7 @@ function mountReview(root) {
       pane.tabIndex = 0;
       pane.setAttribute('role', 'region');
       pane.setAttribute('aria-label', lists.length === 1 ? '지점별 응모 현황 표' : `지점별 응모 현황 표 ${index + 1}`);
-      pane.append(summaryTable(headings, list, lists.length === 1 ? '합계' : '소계'));
+      pane.append(addRanks(summaryTable(headings, list, lists.length === 1 ? '합계' : '소계'), list, rows));
       return pane;
     }));
   }
@@ -122,23 +136,8 @@ function mountReview(root) {
   function updateBulkBar() {
     bulkBar.hidden = selected.size === 0;
     $('#bulk-count').textContent = selected.size + '건 선택';
-    const boxes = [...groups.querySelectorAll('.pick')];
+    const boxes = [...rows.querySelectorAll('.pick')];
     selectAll.checked = boxes.length > 0 && boxes.every(box => box.checked);
-  }
-  function updateGroupDisclosure() {
-    if (!toggleGroups) return;
-    const entries = [...groups.querySelectorAll('.group')];
-    toggleGroups.disabled = entries.length === 0;
-    toggleGroups.textContent = entries.length && entries.every((entry) => entry.open) ? '모두 접기' : '모두 펼치기';
-  }
-  if (toggleGroups) {
-    groups.addEventListener('toggle', updateGroupDisclosure, true);
-    toggleGroups.addEventListener('click', () => {
-      const entries = [...groups.querySelectorAll('.group')];
-      const open = entries.some((entry) => !entry.open);
-      for (const entry of entries) entry.open = open;
-      updateGroupDisclosure();
-    });
   }
   async function review(ids, status, reason) {
     try {
@@ -152,9 +151,9 @@ function mountReview(root) {
     if (!bulkReason.value) { say('일괄 반려는 사유를 먼저 선택해 주세요.'); bulkReason.focus(); return; }
     review([...selected], 'rejected', bulkReason.value);
   });
-  $('#bulk-clear').addEventListener('click', () => { selected.clear(); groups.querySelectorAll('.pick').forEach(box => box.checked = false); updateBulkBar(); });
+  $('#bulk-clear').addEventListener('click', () => { selected.clear(); rows.querySelectorAll('.pick').forEach(box => box.checked = false); updateBulkBar(); });
   selectAll.addEventListener('change', () => {
-    groups.querySelectorAll('.pick').forEach(box => { box.checked = selectAll.checked; selected[selectAll.checked ? 'add' : 'delete'](box.value); });
+    rows.querySelectorAll('.pick').forEach(box => { box.checked = selectAll.checked; selected[selectAll.checked ? 'add' : 'delete'](box.value); });
     updateBulkBar();
   });
 
@@ -170,120 +169,112 @@ function mountReview(root) {
   }
 
   /* ---------- 목록 ---------- */
-  function renderRecord(record, phone) {
-    const article = element('article', null, 'record');
+  function chip(text, kind) { return element('span', text, 'chip ' + kind); }
+  function button(text, onClick, className) {
+    const result = element('button', text, className);
+    result.type = 'button';
+    result.addEventListener('click', onClick);
+    return result;
+  }
+  function renderRow(record) {
+    const row = element('tr');
+    row.dataset.id = record.id;
     const pick = element('input', null, 'pick');
     pick.type = 'checkbox';
     pick.value = record.id;
     pick.checked = selected.has(record.id);
-    pick.setAttribute('aria-label', '선택');
+    pick.setAttribute('aria-label', record.name + ' 선택');
     pick.addEventListener('change', () => { selected[pick.checked ? 'add' : 'delete'](record.id); updateBulkBar(); });
+    row.insertCell().append(pick);
+    const name = row.insertCell();
+    name.append(button(record.name, () => {}, 'row-name')); // 키보드 선택용, 클릭은 행이 받는다
+    if (record.dupes.length) name.append(chip('사진 중복', 'rejected'));
+    row.append(element('td', phoneLabel(record.phone), 'num'), element('td', record.store),
+      element('td', shortDate.format(new Date(record.created_at)), 'num'));
+    row.insertCell().append(chip(labels[record.status], record.status));
+    row.addEventListener('click', event => { if (!event.target.closest('input')) show(record.id); });
+    return row;
+  }
+  function show(id) {
+    activeId = id;
+    closed = false;
+    renderDetail();
+  }
+  function closeDetail() {
+    const row = rows.querySelector(`tr[data-id="${activeId}"] .row-name`);
+    activeId = null;
+    closed = true;
+    renderDetail();
+    row?.focus();
+  }
+  function renderDetail() {
+    const index = records.findIndex(record => record.id === activeId);
+    const record = records[index];
+    for (const row of rows.children) row.classList.toggle('active', row.dataset.id === activeId);
+    detail.hidden = !record;
+    split.classList.toggle('has-detail', Boolean(record));
+    if (!record) { detail.replaceChildren(); return; }
 
-    const thumb = element('button', null, 'thumb');
-    thumb.type = 'button';
+    const head = element('div', null, 'detail-head');
+    head.append(element('strong', record.name), chip(labels[record.status], record.status), Object.assign(button('×', closeDetail, 'detail-close'), {ariaLabel: '닫기'}));
+
+    const thumb = button(null, () => { $('#lightbox-img').src = image.src; lightbox.showModal(); }, 'thumb');
     thumb.setAttribute('aria-label', '영수증 크게 보기');
     const image = element('img');
-    image.loading = 'lazy';
     image.alt = '영수증 사진';
     image.src = adminApi + '/receipts/' + record.id;
-    thumb.append(image);
-    thumb.addEventListener('click', () => { $('#lightbox-img').src = image.src; lightbox.showModal(); });
+    thumb.append(image, element('span', '눌러서 확대'));
 
-    const info = element('div', null, 'record-info');
-    const who = element('p', null, 'record-who');
-    who.append(element('strong', record.name), element('span', phoneLabel(phone)));
-    const foot = element('div', null, 'record-foot');
-    const text = element('div', null, 'record-text');
-    text.append(element('p', record.store), element('p', dateFormat.format(new Date(record.created_at)) + ' · 접수번호 ' + record.id.slice(0, 8).toUpperCase(), 'record-meta'));
-    foot.append(text);
-    info.append(who, foot);
-    const status = element('div', null, 'record-status');
-    status.append(chip(labels[record.status], record.status));
-    if (record.reject_reason) status.append(element('span', record.reject_reason, 'reason-tag'));
-    if (record.outcome) {
-      const result = record.outcome === 'won' ? '아메리카노 당첨' : '아메리카노 미당첨';
-      const eligible = record.outcome === 'won' && record.status === 'approved';
-      info.append(element('p', result + (eligible ? ' · 쿠폰 발송 대상' : '')));
+    const info = element('dl');
+    const outcome = record.outcome === 'won' ? (record.status === 'approved' ? '당첨 · 쿠폰 발송 대상' : '당첨') : '미당첨';
+    for (const [term, value] of [['휴대폰 번호', phoneLabel(record.phone)], ['응모 지점', record.store],
+      ['응모 일시', dateFormat.format(new Date(record.created_at))], ['접수번호', record.id.slice(0, 8).toUpperCase()],
+      ['같은 번호 응모', `${record.counts.total}건 · 대기 ${record.counts.pending} · 승인 ${record.counts.approved} · 반려 ${record.counts.rejected}`],
+      ...(record.outcome ? [['아메리카노', outcome]] : []),
+      ...(record.reject_reason ? [['반려 사유', record.reject_reason]] : [])]) {
+      const line = element('div');
+      line.append(element('dt', term), element('dd', value));
+      info.append(line);
     }
+    detail.replaceChildren(head, thumb, info);
+
     if (record.dupes.length) {
-      const warn = element('p', '다른 번호로 같은 사진이 접수됐어요. ', 'duplicate');
+      const warn = element('div', null, 'duplicate');
+      warn.append(element('p', '다른 번호로 같은 사진이 접수됐어요.'));
       for (const dupe of record.dupes) {
-        const link = element('button', dupe.name + ' ' + phoneLabel(dupe.phone), 'link-button');
-        link.type = 'button';
-        link.addEventListener('click', () => {
+        warn.append(button(dupe.name + ' ' + phoneLabel(dupe.phone), () => {
           search.value = dupe.phone;
           filter.value = storeFilter.value = fromDate.value = toDate.value = '';
+          activeId = null;
           reload();
           search.focus();
           search.scrollIntoView({block:'center'});
-        });
-        warn.append(link);
+        }, 'link-button'));
       }
-      info.append(warn);
+      detail.append(warn);
     }
 
-    const actions = element('div', null, 'record-actions');
     const reason = reasonSelect('반려 사유');
     reason.value = record.reject_reason || '';
-    for (const status of Object.keys(labels)) {
-      // 현재 상태는 우측 상단 뱃지로 보여주고, 바꿀 수 있는 상태만 버튼으로 둔다.
-      if (status !== record.status) {
-        const button = element('button', labels[status]);
-        button.type = 'button';
-        button.addEventListener('click', () => {
-          if (status === 'rejected' && !reason.value) { say('반려 사유를 먼저 선택해 주세요.'); reason.focus(); return; }
-          review([record.id], status, status === 'rejected' ? reason.value : undefined);
-        });
-        actions.append(button);
-      }
-      if (status === 'rejected') actions.append(reason);
-    }
     // 이미 반려한 건은 사유를 고르면 바로 바꾼다.
     if (record.status === 'rejected') reason.addEventListener('change', () => { if (reason.value) review([record.id], 'rejected', reason.value); });
-    if (!adminApi.includes('/v2/')) { // 2차 테스트 화면에는 삭제 기능이 없다
-      const cancel = element('button', '응모 취소', 'cancel-entry');
-      cancel.type = 'button';
-      cancel.addEventListener('click', () => removeEntry(record, phone));
-      actions.append(cancel);
-    }
-    foot.append(actions); // 검수 버튼은 지점·접수번호 옆에 둔다
-    article.append(pick, thumb, info, status);
-    return article;
-  }
-  // 펼친 카드가 있으면 카드마다 실제 높이만큼 줄을 차지하게 해서, 옆 카드가 길어도 빈칸 없이 위로 채운다.
-  const CARD_GAP = 6;
-  function layoutGroups() {
-    const masonry = Boolean(groups.querySelector('.group[open]'));
-    groups.classList.toggle('masonry', masonry);
-    for (const group of groups.children) {
-      group.style.gridRowEnd = masonry ? `span ${Math.ceil(group.getBoundingClientRect().height) + CARD_GAP}` : '';
-    }
-  }
-  // 펼침·접힘, 화면 폭 변경, 목록 다시 그리기로 카드 크기가 바뀌면 다시 배치한다.
-  const cardSizes = new ResizeObserver(() => requestAnimationFrame(layoutGroups));
-  groups.addEventListener('toggle', layoutGroups, true);
-  function chip(text, kind) { return element('span', text, 'chip ' + kind); }
-  function renderGroup(group, openPhones) {
-    const details = element('details', null, 'group');
-    details.dataset.phone = group.phone;
-    details.open = openPhones.has(group.phone);
-    const title = element('summary');
-    const who = element('span', null, 'group-who');
-    who.append(element('strong', group.name), element('span', phoneLabel(group.phone)));
-    const chips = element('span', null, 'group-chips');
-    chips.append(chip('구매 ' + group.total, 'total'), chip('대기 ' + group.pending, 'pending'), chip('승인 ' + group.approved, 'approved'), chip('반려 ' + group.rejected, 'rejected'));
-    title.append(who);
-    if ($('#group-list-head')) {
-      const stores = element('span', null, 'group-stores');
-      for (const store of new Set(group.records.map(({ store }) => store).filter(Boolean))) {
-        stores.append(chip(store, 'store-chip'));
-      }
-      if (!stores.childElementCount) stores.textContent = '—';
-      title.append(stores);
-    }
-    title.append(chips);
-    details.append(title, ...group.records.map(record => renderRecord(record, group.phone)));
-    return details;
+    const actions = element('div', null, 'detail-actions');
+    // 현재 상태는 머리글 뱃지로 보여주고, 바꿀 수 있는 상태만 버튼으로 둔다.
+    if (record.status !== 'approved') actions.append(button('승인', () => review([record.id], 'approved'), 'approve'));
+    if (record.status !== 'rejected') actions.append(button('반려', () => {
+      if (!reason.value) { say('반려 사유를 먼저 선택해 주세요.'); reason.focus(); return; }
+      review([record.id], 'rejected', reason.value);
+    }, 'reject'));
+    if (record.status !== 'pending') actions.append(button('검수 대기', () => review([record.id], 'pending'), ''));
+    if (!adminApi.includes('/v2/')) actions.append(button('응모 취소', () => removeEntry(record, record.phone), 'cancel-entry')); // 2차 테스트 화면에는 삭제 기능이 없다
+
+    const move = element('div', null, 'detail-move');
+    const previous = button('이전', () => show(records[index - 1].id));
+    const next = button('다음', () => show(records[index + 1].id));
+    previous.disabled = index === 0;
+    next.disabled = index === records.length - 1;
+    move.append(previous, next);
+    detail.append(reason, actions, move);
   }
   // page 는 지금까지 펼친 마지막 쪽. append 는 다음 쪽만 이어 붙이고, 아니면 펼친 만큼 다시 읽는다.
   async function loadGroups(append = false) {
@@ -304,24 +295,24 @@ function mountReview(root) {
         if (!data.more) break;
       }
       page = last;
-      const openPhones = new Set(Array.from(groups.querySelectorAll('details.group[open]'), item => item.dataset.phone));
       // 그사이 새 응모가 들어와 순서가 밀려도 같은 번호를 두 번 보여주지 않는다.
-      const shown = new Set(append ? Array.from(groups.children, item => item.dataset.phone) : []);
-      const items = loaded.filter(group => !shown.has(group.phone) && shown.add(group.phone)).map(group => renderGroup(group, openPhones));
-      if (append) groups.append(...items);
-      else {
-        cardSizes.disconnect();
-        groups.replaceChildren(...items);
+      const shown = new Set(append ? records.map(record => record.phone) : []);
+      const fresh = loaded.filter(group => !shown.has(group.phone) && shown.add(group.phone))
+        .flatMap(group => group.records.map(record => ({...record, name: group.name, phone: group.phone,
+          counts: {total: group.total, pending: group.pending, approved: group.approved, rejected: group.rejected}})));
+      // 검수해서 보던 건이 필터에서 빠지면 같은 자리의 다음 건을 보여준다.
+      const position = records.findIndex(record => record.id === activeId);
+      records = append ? records.concat(fresh) : fresh;
+      rows.replaceChildren(...records.map(renderRow));
+      if (!records.some(record => record.id === activeId)) {
+        const open = !closed && root.getBoundingClientRect().width >= WIDE;
+        activeId = open ? records[Math.min(Math.max(position, 0), records.length - 1)]?.id ?? null : null;
       }
-      items.forEach(item => cardSizes.observe(item));
-      layoutGroups();
-      const total = groups.childElementCount;
-      const listHead = $('#group-list-head');
-      if (listHead) listHead.hidden = total === 0;
-      updateGroupDisclosure();
-      say(total ? '' : '조건에 맞는 응모가 없어요.');
+      renderDetail();
+      $('#entry-table').hidden = records.length === 0;
+      say(records.length ? '' : '조건에 맞는 응모가 없어요.');
       loadMore.hidden = !data.more;
-      $('#page-label').textContent = total ? `${total.toLocaleString('ko-KR')}명 표시` : '';
+      $('#page-label').textContent = records.length ? `${new Set(records.map(record => record.phone)).size.toLocaleString('ko-KR')}명 · ${records.length.toLocaleString('ko-KR')}건 표시` : '';
       updateBulkBar();
     } catch {
       if (version === loadVersion) say('응모 내역을 불러오지 못했어요.');

@@ -9,9 +9,11 @@ import { kstDate } from "@/lib/kst";
 
 type AppRow = SupportApplication & { stores?: { name: string; store_code?: string | null; pass_link_token?: string | null } | null };
 
-const BTN = "rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50";
-const BTN_PRIMARY = "rounded-md bg-slate-900 px-3 py-1.5 text-sm font-semibold text-white hover:bg-slate-700 disabled:opacity-50";
-const INPUT = "w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-sm";
+const BTN = "inline-flex min-h-11 items-center justify-center whitespace-nowrap rounded-lg border border-gray-300 bg-white px-3 text-[13px] font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50 md:min-h-[34px]";
+const BTN_PRIMARY = "inline-flex min-h-11 items-center justify-center whitespace-nowrap rounded-lg border border-blue-600 bg-blue-600 px-3 text-[13px] font-semibold text-white hover:bg-blue-700 disabled:opacity-50 md:min-h-[34px]";
+const INPUT = "w-full rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-[13px]";
+const TAB = "min-h-11 whitespace-nowrap rounded-lg px-3 text-[13px] font-semibold md:min-h-7";
+const num = (n: number) => n.toLocaleString("ko-KR");
 const STATUS_COLOR: Record<SupportStatus, string> = {
   접수: "bg-blue-50 text-blue-700", 보완요청: "bg-amber-50 text-amber-700", 승인: "bg-emerald-50 text-emerald-700",
   지급완료: "bg-slate-100 text-slate-700", 반려: "bg-red-50 text-red-600",
@@ -58,6 +60,7 @@ export default function MarketingSupportAdmin() {
     return m;
   }, [list]);
   const shown = filter === "전체" ? list : list.filter((a) => a.status === filter);
+  const selected = shown.find((a) => a.id === openId) ?? shown[0] ?? null;
   const counts = useMemo(() => {
     const m: Record<string, number> = {};
     for (const a of list) m[a.status] = (m[a.status] ?? 0) + 1;
@@ -106,33 +109,34 @@ export default function MarketingSupportAdmin() {
   }
 
   return (
-    <div className="space-y-4">
-      {msg && <div role="status" className={`rounded-md px-3 py-2 text-sm font-semibold ${msg.err ? "bg-red-50 text-red-600" : "bg-emerald-50 text-emerald-700"}`}>{msg.text}</div>}
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <h1 className="mr-auto text-xl font-bold text-slate-900">지점 마케팅 지원</h1>
+        {previewToken && <a className={BTN} href={`/b/${previewToken}?preview=1`} target="_blank" rel="noreferrer">지점 신청 화면 보기</a>}
+        {campaign && (
+          <button className={BTN} onClick={() => setEditing({ ...EMPTY_CAMPAIGN, ...campaign, intro_text: campaign.intro_text ?? "", contact_text: campaign.contact_text ?? "" })}>설정 수정</button>
+        )}
+        <button className={BTN_PRIMARY} onClick={() => setEditing({ ...EMPTY_CAMPAIGN })}>새 회차 만들기</button>
+      </div>
+
+      {msg && <div role="status" className={`rounded-lg px-3 py-2 text-sm font-semibold ${msg.err ? "bg-red-50 text-red-600" : "bg-emerald-50 text-emerald-700"}`}>{msg.text}</div>}
 
       {/* 회차 선택·설정 */}
-      <section className="rounded-lg border border-slate-200 bg-white p-4">
-        <div className="flex flex-wrap items-center gap-2">
-          <select className="w-auto min-w-[22rem] max-w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-sm" value={campaignId ?? ""} onChange={(e) => load(Number(e.target.value))}>
+      <section className="rounded-xl border border-gray-200 bg-white px-3 py-2">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <select aria-label="회차 선택" className="min-h-11 w-full max-w-full rounded-lg border border-gray-200 bg-white px-2.5 text-[13px] font-semibold md:min-h-[34px] md:w-auto md:min-w-[18rem]" value={campaignId ?? ""} onChange={(e) => load(Number(e.target.value))}>
             {campaigns.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
           </select>
           {campaign && (
             <>
-              <span className="text-sm text-slate-500">{campaign.start_date} ~ {campaign.end_date} · 지점당 {fmtWon(campaign.support_amount)}</span>
+              <span className="text-[13px] text-slate-500">{campaign.start_date} ~ {campaign.end_date}</span>
+              <span className="text-[13px] text-slate-500">지점당 <b className="text-slate-800">{num(campaign.support_amount)}</b></span>
               <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${campaign.is_active && isWithinPeriod(campaign) ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500"}`}>
                 {!campaign.is_active ? "비노출" : isWithinPeriod(campaign) ? "지점 화면 노출 중" : "기간 외(비노출)"}
               </span>
+              <span className="text-[13px] text-slate-500 md:ml-auto">승인·지급 예정액 <b className="text-[15px] text-slate-900">{num(((counts["승인"] ?? 0) + (counts["지급완료"] ?? 0)) * campaign.support_amount)}</b></span>
             </>
           )}
-          {/* 버튼은 오른쪽 끝으로 붙여서 정렬 */}
-          <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
-            {campaign && (
-              <button className={BTN} onClick={() => setEditing({ ...EMPTY_CAMPAIGN, ...campaign, intro_text: campaign.intro_text ?? "", contact_text: campaign.contact_text ?? "" })}>설정 수정</button>
-            )}
-            <button className={BTN} onClick={() => setEditing({ ...EMPTY_CAMPAIGN })}>새 회차 만들기</button>
-            {previewToken && (
-              <a className={BTN} href={`/b/${previewToken}?preview=1`} target="_blank" rel="noreferrer">지점 신청 화면 보기</a>
-            )}
-          </div>
         </div>
 
         {editing && (
@@ -163,136 +167,149 @@ export default function MarketingSupportAdmin() {
         )}
       </section>
 
-      {/* 현황 요약 */}
+      {/* 상태 필터 + 내려받기 */}
       {campaign && (
         <section className="flex flex-wrap items-center gap-2">
-          <button className={`${BTN} ${filter === "전체" ? "!bg-slate-900 !text-white" : ""}`} onClick={() => setFilter("전체")}>전체 {list.length}</button>
-          {SUPPORT_STATUSES.map((s) => (
-            <button key={s} className={`${BTN} ${filter === s ? "!bg-slate-900 !text-white" : ""}`} onClick={() => setFilter(s)}>{s} {counts[s] ?? 0}</button>
-          ))}
-          <span className="ml-auto text-sm text-slate-500">승인·지급 예정액 {fmtWon(((counts["승인"] ?? 0) + (counts["지급완료"] ?? 0)) * campaign.support_amount)}</span>
-          <button className={`${BTN} ${sample ? "!border-amber-400 !bg-amber-50 !text-amber-800" : ""}`}
-            onClick={() => { setSample((v) => !v); setSampleApps(makeSamples(campaign.id, sampleStores)); setFilter("전체"); setOpenId(null); }}>
-            {sample ? "샘플 보기 끄기" : "샘플 데이터로 보기"}
-          </button>
-          <a className={`${BTN} ${sample || !apps.length ? "pointer-events-none opacity-50" : ""}`} href={`/api/admin/marketing-support/zip?campaignId=${campaignId}`}>증빙 전체 저장(ZIP)</a>
-          <button className={BTN} onClick={downloadExcel} disabled={!list.length}>엑셀로 저장</button>
+          <div className="flex flex-wrap gap-1 rounded-xl border border-gray-200 bg-white p-1">
+            {(["전체", ...SUPPORT_STATUSES] as const).map((s) => (
+              <button key={s} type="button" aria-pressed={filter === s} onClick={() => setFilter(s)}
+                className={`${TAB} ${filter === s ? "bg-blue-50 text-blue-600" : "text-slate-600 hover:bg-gray-50"}`}>
+                {s} {s === "전체" ? list.length : counts[s] ?? 0}
+              </button>
+            ))}
+          </div>
+          <div className="ml-auto flex flex-wrap gap-2">
+            <button className={`${BTN} ${sample ? "!border-amber-400 !bg-amber-50 !text-amber-800" : ""}`}
+              onClick={() => { setSample((v) => !v); setSampleApps(makeSamples(campaign.id, sampleStores)); setFilter("전체"); setOpenId(null); }}>
+              {sample ? "샘플 보기 끄기" : "샘플 데이터로 보기"}
+            </button>
+            <a className={`${BTN} ${sample || !apps.length ? "pointer-events-none opacity-50" : ""}`} href={`/api/admin/marketing-support/zip?campaignId=${campaignId}`}>증빙 전체 ZIP</a>
+            <button className={BTN} onClick={downloadExcel} disabled={!list.length}>엑셀 다운로드</button>
+          </div>
         </section>
       )}
 
-      {/* 신청 목록 */}
-      <section className="overflow-hidden rounded-lg border border-slate-200 bg-white">
-        {loading ? <p className="p-6 text-sm text-slate-500">불러오는 중...</p> : shown.length === 0 ? (
-          <p className="p-6 text-sm text-slate-500">신청 내역이 없습니다.</p>
-        ) : shown.map((a) => (
-          <AppItem key={a.id} no={orderNo.get(a.id) ?? 0} a={a} sample={sample} open={openId === a.id} onToggle={() => setOpenId(openId === a.id ? null : a.id)} onSave={saveApp} />
-        ))}
-      </section>
+      {/* 신청 목록 + 선택한 신청 상세 */}
+      <div className="flex flex-col gap-3 xl:flex-row xl:items-start">
+        <section className="min-w-0 flex-1 overflow-x-auto rounded-xl border border-gray-200 bg-white">
+          <table className="w-full whitespace-nowrap">
+            <thead className="border-b border-gray-200 bg-slate-50">
+              <tr className="text-[12px] font-bold text-slate-500 [&>th]:px-3 [&>th]:py-2.5 [&>th]:!text-center">
+                {["번호", "지점", "인스타 계정", "팔로워", "촬영비", "신청일", "지급월", "상태"].map((h) => <th key={h} scope="col">{h}</th>)}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-100">
+              {loading || shown.length === 0 ? (
+                <tr><td colSpan={8} className="py-10 !text-center text-[13px] text-slate-500">{loading ? "불러오는 중..." : "신청 내역이 없습니다."}</td></tr>
+              ) : shown.map((a) => (
+                <tr key={a.id} tabIndex={0} aria-selected={selected?.id === a.id} onClick={() => setOpenId(a.id)}
+                  onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); setOpenId(a.id); } }}
+                  className={`cursor-pointer text-[13px] text-slate-700 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-600 [&>td]:px-3 [&>td]:py-2.5 [&>td]:!text-center ${selected?.id === a.id ? "bg-blue-50" : "hover:bg-slate-50"}`}>
+                  <td className="text-slate-400">{orderNo.get(a.id) ?? 0}</td>
+                  <td><StoreLink a={a} sample={sample} /></td>
+                  <td>@{a.influencer_handle}</td>
+                  <td className="tabular-nums">{num(a.followers)}</td>
+                  <td className="tabular-nums">{num(a.cost)}</td>
+                  <td className="text-slate-500">{kstDate(a.created_at)}</td>
+                  <td className="text-slate-500">{a.pay_month || "-"}</td>
+                  <td><span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${STATUS_COLOR[a.status]}`}>{a.status}</span></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+        {selected && !loading && <AppDetail key={selected.id} a={selected} sample={sample} onSave={saveApp} />}
+      </div>
 
       {sample && <p className="text-xs font-semibold text-amber-700">샘플 데이터를 보는 중입니다. 실제 신청 내역이 아니며 변경해도 저장되지 않습니다.</p>}
     </div>
   );
 }
 
-function AppItem({ no, a, sample, open, onToggle, onSave }: {
-  no: number; a: AppRow; sample: boolean; open: boolean; onToggle: () => void;
+// 지점명을 누르면 그 지점의 출고패스 화면이 새 창으로 열린다(행 선택과 분리)
+function StoreLink({ a, sample }: { a: AppRow; sample: boolean }) {
+  const name = a.stores?.name ?? `지점 ${a.store_id}`;
+  const token = a.stores?.pass_link_token;
+  if (!token) return <span className="font-semibold text-slate-900">{name}</span>;
+  return (
+    <a href={sample ? `/b/${token}?preview=1&sample=${encodeURIComponent(a.status)}` : `/b/${token}`} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}
+      title={sample ? `이 지점의 출고패스를 '${a.status}' 상태로 시뮬레이션합니다(새 창)` : "이 지점의 출고패스 페이지를 새 창으로 엽니다"}
+      className="font-semibold text-blue-600 hover:underline">
+      {name}
+    </a>
+  );
+}
+
+function AppDetail({ a, sample, onSave }: {
+  a: AppRow; sample: boolean;
   onSave: (a: AppRow, patch: { status?: SupportStatus; admin_memo?: string; pay_month?: string }) => void;
 }) {
   const [status, setStatus] = useState<SupportStatus>(a.status);
   const [memo, setMemo] = useState(a.admin_memo ?? "");
   const [payMonth, setPayMonth] = useState(a.pay_month ?? "");
+  const files = a.files ?? [];
+  const smallBtn = "flex-shrink-0 rounded-lg border border-gray-200 bg-white px-2.5 py-1 text-xs font-semibold";
   return (
-    <div className="border-b border-slate-100 last:border-0">
-      <div
-        role="button" tabIndex={0} onClick={onToggle}
-        onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onToggle(); } }}
-        className="flex cursor-pointer flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 text-left hover:bg-slate-50"
-      >
-        <span className="w-8 flex-shrink-0 text-sm font-bold text-slate-400">{no}</span>
-        {/* 지점명을 누르면 그 지점의 출고패스 화면이 새 창으로 열린다(행 펼치기와 분리) */}
-        {a.stores?.pass_link_token ? (
-          <a href={sample ? `/b/${a.stores.pass_link_token}?preview=1&sample=${encodeURIComponent(a.status)}` : `/b/${a.stores.pass_link_token}`} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}
-            title={sample ? `이 지점의 출고패스를 '${a.status}' 상태로 시뮬레이션합니다(새 창)` : "이 지점의 출고패스 페이지를 새 창으로 엽니다"}
-            className="w-40 truncate text-sm font-bold text-blue-700 underline decoration-blue-300 underline-offset-2 hover:text-blue-900">
-            {a.stores?.name ?? `지점 ${a.store_id}`}
-          </a>
-        ) : (
-          <span className="w-40 truncate text-sm font-bold text-slate-900">{a.stores?.name ?? `지점 ${a.store_id}`}</span>
-        )}
-        <span className="text-sm text-slate-600">@{a.influencer_handle} · {a.followers.toLocaleString()}명</span>
-        <span className="text-sm text-slate-600">{fmtWon(a.cost)}</span>
-        <span className="text-xs text-slate-400">{kstDate(a.created_at)}</span>
-        <span className={`ml-auto rounded-full px-2.5 py-0.5 text-xs font-bold ${STATUS_COLOR[a.status]}`}>{a.status}</span>
+    <aside aria-label="신청 상세" className="w-full space-y-4 rounded-xl border border-gray-200 bg-white p-4 xl:w-[340px] xl:flex-shrink-0">
+      <div className="flex items-center justify-between gap-2 border-b border-gray-100 pb-3">
+        <h2 className="min-w-0 truncate text-[15px] font-bold text-slate-900">{a.stores?.name ?? `지점 ${a.store_id}`}</h2>
+        <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${STATUS_COLOR[a.status]}`}>{a.status}</span>
       </div>
-      {open && (
-        <div className="grid gap-4 bg-slate-50 px-4 py-4 md:grid-cols-2">
-          <div className="self-start overflow-hidden rounded-md border border-slate-200 bg-white text-sm text-slate-700">
-            <table className="w-full table-fixed border-collapse">
-              <tbody>
-                <tr className="border-b border-slate-100">
-                  <th scope="row" className="w-24 border-r border-slate-200 bg-slate-50 px-3 py-2 text-left text-xs font-bold text-slate-500">담당자</th>
-                  <td className="px-3 py-2 text-left">{a.contact_name || "-"} / {a.contact_phone || "-"}</td>
-                </tr>
-                <tr className="border-b border-slate-100">
-                  <th scope="row" className="border-r border-slate-200 bg-slate-50 px-3 py-2 text-left text-xs font-bold text-slate-500">릴스</th>
-                  <td className="break-all px-3 py-2 text-left">{a.reels_url ? <a className="text-blue-600 underline" href={a.reels_url} target="_blank" rel="noreferrer">{a.reels_url}</a> : "-"}</td>
-                </tr>
-                <tr className="border-b border-slate-100">
-                  <th scope="row" className="border-r border-slate-200 bg-slate-50 px-3 py-2 text-left text-xs font-bold text-slate-500">인스타</th>
-                  <td className="px-3 py-2 text-left"><a className="text-blue-600 underline" href={`https://www.instagram.com/${a.influencer_handle}`} target="_blank" rel="noreferrer">@{a.influencer_handle}</a></td>
-                </tr>
-                {SUPPORT_FILE_KINDS.map((k) => (
-                  <tr key={k.key} className="border-b border-slate-100 last:border-0">
-                    <th scope="row" className="border-r border-slate-200 bg-slate-50 px-3 py-2 text-left align-top text-xs font-bold text-slate-500">{k.short}</th>
-                    <td className="px-3 py-2 text-left">
-                      {(a.files ?? []).filter((f) => f.kind === k.key).map((f) => (
-                        sample
-                          ? (
-                            <div key={f.path} className="flex items-center gap-3">
-                              <span className="min-w-0 flex-1 truncate text-slate-500">{f.name} ({fmtSize(f.size)}) · 샘플</span>
-                              <span title="샘플 파일은 저장되지 않습니다" className="flex-shrink-0 cursor-not-allowed rounded border border-slate-200 px-2 py-0.5 text-xs font-semibold text-slate-300">저장</span>
-                            </div>
-                          )
-                          : (
-                            <div key={f.path} className="flex items-center gap-3">
-                              <a className="min-w-0 flex-1 truncate text-blue-600 underline" target="_blank" rel="noreferrer"
-                                href={`/api/admin/marketing-support/file?path=${encodeURIComponent(f.path)}`}>{f.name} ({fmtSize(f.size)})</a>
-                              <a className="flex-shrink-0 rounded border border-slate-300 px-2 py-0.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                                href={`/api/admin/marketing-support/file?path=${encodeURIComponent(f.path)}&download=1&name=${encodeURIComponent(`${a.stores?.name ?? "지점"}_${k.short}_${f.name}`)}`}>저장</a>
-                            </div>
-                          )
-                      ))}
-                      {!(a.files ?? []).some((f) => f.kind === k.key) && <span className="text-slate-400">-</span>}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            {(a.files ?? []).length > 0 && (
-              <div className="border-t border-slate-100 bg-slate-50 px-3 py-2 text-right">
-                {sample ? (
-                  <span title="샘플 파일은 저장되지 않습니다" className="inline-block cursor-not-allowed rounded border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-300">이 지점 증빙 전체 저장(ZIP)</span>
-                ) : (
-                  <a className="inline-block rounded border border-slate-300 bg-white px-3 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                    href={`/api/admin/marketing-support/zip?id=${a.id}`}>이 지점 증빙 전체 저장(ZIP)</a>
-                )}
-              </div>
-            )}
-          </div>
-          <div className="space-y-2">
-            <label className="block text-sm font-semibold">상태
-              <select className={INPUT} value={status} onChange={(e) => setStatus(e.target.value as SupportStatus)}>
-                {SUPPORT_STATUSES.map((s) => <option key={s}>{s}</option>)}
-              </select></label>
-            <label className="block text-sm font-semibold">지급 반영 월 (예: 2027-02)
-              <input className={INPUT} value={payMonth} onChange={(e) => setPayMonth(e.target.value)} placeholder="YYYY-MM" /></label>
-            <label className="block text-sm font-semibold">지점에 보이는 안내(보완·반려 사유)
-              <textarea rows={3} className={INPUT} value={memo} onChange={(e) => setMemo(e.target.value)} /></label>
-            <button className={BTN_PRIMARY} onClick={() => onSave(a, { status, admin_memo: memo, pay_month: payMonth })}>저장</button>
-          </div>
+
+      <dl className="grid grid-cols-[4rem_1fr] gap-y-1.5 text-[13px]">
+        <dt className="text-slate-500">담당자</dt><dd className="text-right text-slate-800">{a.contact_name || "-"}</dd>
+        <dt className="text-slate-500">연락처</dt><dd className="text-right text-slate-800">{a.contact_phone || "-"}</dd>
+        <dt className="text-slate-500">릴스</dt>
+        <dd className="min-w-0 break-all text-right">{a.reels_url ? <a className="text-blue-600 hover:underline" href={a.reels_url} target="_blank" rel="noreferrer">{a.reels_url}</a> : "-"}</dd>
+        <dt className="text-slate-500">인스타</dt>
+        <dd className="text-right"><a className="text-blue-600 hover:underline" href={`https://www.instagram.com/${a.influencer_handle}`} target="_blank" rel="noreferrer">@{a.influencer_handle}</a></dd>
+      </dl>
+
+      <div className="border-t border-gray-100 pt-3">
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <h3 className="text-[13px] font-bold text-slate-800">첨부 증빙 ({files.length})</h3>
+          {files.length > 0 && (sample
+            ? <span title="샘플 파일은 저장되지 않습니다" className="cursor-not-allowed text-xs font-semibold text-slate-300">증빙 ZIP 저장</span>
+            : <a className="text-xs font-semibold text-blue-600 hover:underline" href={`/api/admin/marketing-support/zip?id=${a.id}`}>증빙 ZIP 저장</a>)}
         </div>
-      )}
-    </div>
+        <ul className="space-y-1.5">
+          {SUPPORT_FILE_KINDS.map((k) => {
+            const kindFiles = files.filter((f) => f.kind === k.key);
+            return (
+              <li key={k.key} className="rounded-lg border border-gray-100 bg-slate-50 px-2.5 py-1.5">
+                <p className="text-[11px] font-bold text-slate-500">{k.short}</p>
+                {kindFiles.length === 0 && <p className="text-[12px] text-slate-400">-</p>}
+                {kindFiles.map((f) => sample ? (
+                  <div key={f.path} className="flex items-center gap-2 text-[12px]">
+                    <span className="min-w-0 flex-1 truncate text-slate-500">{f.name} ({fmtSize(f.size)}) · 샘플</span>
+                    <span title="샘플 파일은 저장되지 않습니다" className={`${smallBtn} cursor-not-allowed text-slate-300`}>저장</span>
+                  </div>
+                ) : (
+                  <div key={f.path} className="flex items-center gap-2 text-[12px]">
+                    <a className="min-w-0 flex-1 truncate text-slate-700 hover:underline" target="_blank" rel="noreferrer"
+                      href={`/api/admin/marketing-support/file?path=${encodeURIComponent(f.path)}`}>{f.name} ({fmtSize(f.size)})</a>
+                    <a className={`${smallBtn} text-slate-700 hover:bg-gray-50`}
+                      href={`/api/admin/marketing-support/file?path=${encodeURIComponent(f.path)}&download=1&name=${encodeURIComponent(`${a.stores?.name ?? "지점"}_${k.short}_${f.name}`)}`}>저장</a>
+                  </div>
+                ))}
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+
+      <div className="space-y-2 border-t border-gray-100 pt-3">
+        <label className="block text-[13px] font-semibold">상태
+          <select className={INPUT} value={status} onChange={(e) => setStatus(e.target.value as SupportStatus)}>
+            {SUPPORT_STATUSES.map((s) => <option key={s}>{s}</option>)}
+          </select></label>
+        <label className="block text-[13px] font-semibold">지급 반영 월 (예: 2027-02)
+          <input className={INPUT} value={payMonth} onChange={(e) => setPayMonth(e.target.value)} placeholder="YYYY-MM" /></label>
+        <label className="block text-[13px] font-semibold">지점에 보이는 안내(보완·반려 사유)
+          <textarea rows={3} className={INPUT} value={memo} onChange={(e) => setMemo(e.target.value)} /></label>
+        <button className={`${BTN_PRIMARY} w-full`} onClick={() => onSave(a, { status, admin_memo: memo, pay_month: payMonth })}>저장</button>
+      </div>
+    </aside>
   );
 }
 

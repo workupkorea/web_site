@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useState, useTransition, useRef, type ReactNode, type MouseEvent } from "react";
+import { createContext, useContext, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { addMateProductByAdmin, updateMateResponseByAdmin, updateMateResultByAdmin } from "@/app/admin/mate/activities/actions";
 import { MATE_RANDOM_COLOR, formatMateSize, mateRandomColor } from "@/lib/mate-activities";
@@ -11,70 +11,10 @@ type Selection = { size: string; color: string };
 const field = "min-h-8 w-full min-w-0 rounded-md border border-slate-300 bg-white px-2 text-sm font-normal";
 const button = "inline-flex min-h-9 items-center justify-center rounded-md border border-slate-300 bg-white px-3 text-sm font-bold text-slate-800 hover:bg-slate-50 disabled:opacity-50";
 
-const TableEdit = createContext<{ editing: boolean; setEditing: (value: boolean) => void; markDirty: () => void; close: () => void }>({ editing: false, setEditing: () => {}, markDirty: () => {}, close: () => {} });
+/** 상세 패널이 "바꾼 내용 있음"을 알 수 있도록 같은 컨텍스트를 공유한다. */
+export const TableEdit = createContext<{ editing: boolean; setEditing: (value: boolean) => void; markDirty: () => void; close: () => void }>({ editing: false, setEditing: () => {}, markDirty: () => {}, close: () => {} });
 
-export function useMateTableEditing() {
-  return useContext(TableEdit).editing;
-}
-
-export function MateResponseRow({ children }: { children: ReactNode }) {
-  const { editing, close } = useContext(TableEdit);
-  function closeOnBlank(event: MouseEvent<HTMLTableRowElement>) {
-    if (!editing) return;
-    const target = event.target as HTMLElement;
-    if (target.closest("[data-mate-selection], button, input, select, textarea, a, label, summary, [role='button']")) return;
-    if (target.matches("tr, td, th, div")) close();
-  }
-  return <tr onClick={closeOnBlank}>{children}</tr>;
-}
-
-export function MateResponseNameCell({ children, hasLinkRow }: { children: ReactNode; hasLinkRow: boolean }) {
-  const { editing } = useContext(TableEdit);
-  return <th scope="row" rowSpan={editing && hasLinkRow ? 2 : 1} className="whitespace-nowrap px-3 py-1 font-bold">{children}</th>;
-}
-
-/** 응답표를 "표에서 바로 수정" 모드로 바꾸는 상태를 표와 버튼이 함께 쓴다. */
-export function MateTableEditProvider({ children }: { children: ReactNode }) {
-  const [editing, setEditing] = useState(false);
-  const dirty = useRef(false);
-  function changeEditing(value: boolean) {
-    dirty.current = false;
-    setEditing(value);
-  }
-  function close() {
-    if (dirty.current && !window.confirm("저장하지 않은 변경사항이 있습니다. 저장하지 않고 닫을까요?")) return;
-    changeEditing(false);
-  }
-  return <TableEdit.Provider value={{ editing, setEditing: changeEditing, markDirty: () => { dirty.current = true; }, close }}>{children}</TableEdit.Provider>;
-}
-
-export function MateTableEditToggle() {
-  const { editing, setEditing } = useContext(TableEdit);
-  return <button type="button" aria-pressed={editing} onClick={() => setEditing(!editing)}
-    className={button + (editing ? " !border-blue-800 !bg-blue-800 !text-white hover:!bg-blue-900" : "")}>{editing ? "전체수정 끝내기" : "전체수정"}</button>;
-}
-
-/** 표 수정 모드이면 edit, 아니면 view를 보여 준다. */
-export function MateEditSwitch({ view, edit }: { view: ReactNode; edit: ReactNode }) {
-  return useContext(TableEdit).editing ? edit : view;
-}
-
-export function MateInlineEditSwitch({ view, edit }: { view: ReactNode; edit: ReactNode }) {
-  const { editing, setEditing, markDirty } = useContext(TableEdit);
-  return editing ? <div data-mate-selection className="relative" onChangeCapture={markDirty}>
-    {edit}
-  </div> : <div className="relative space-y-1 pr-10">
-    {view}
-    <button type="button" onClick={() => setEditing(true)} className="absolute right-0 top-0 rounded border border-slate-300 bg-white px-1.5 py-0.5 text-[11px] font-semibold text-blue-800 hover:bg-blue-50">수정</button>
-  </div>;
-}
-
-/** 개별수정 모드일 때만 children을 보여 준다. */
-export function MateEditOnly({ children }: { children: ReactNode }) {
-  return useContext(TableEdit).editing ? children : null;
-}
-
-/** 개별수정 모드에서 결과물 링크를 바로 고친다. 비우고 저장하면 제출이 취소된다. */
+/** 상세 패널에서 결과물 링크를 바로 고친다. 비우고 저장하면 제출이 취소된다. */
 export function MateResultEditor({ round, activity, applicationId, initial }: { round: number; activity: number; applicationId: string; initial: string }) {
   const router = useRouter();
   const { setEditing, markDirty } = useContext(TableEdit);

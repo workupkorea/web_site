@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { createAdminClient } from "./supabase-server";
 import { seoulDate, type MateApplication } from "./mate";
-import { MATE_IMAGE_MAX, mateActivityFor, mateDeadlinePassed, matePickCount, mateActivityProducts, mateResponseProducts, type MateActivity, type MateActivityProgress, type MateAssignment, type MatePortal,
+import { MATE_IMAGE_MAX, mateActivityFor, mateActivityNumber, mateDeadlinePassed, matePickCount, mateActivityProducts, mateResponseProducts, type MateActivity, type MateActivityProgress, type MateAssignment, type MatePortal,
   type MatePortalResponse, type MateProductSelection, type MateProductSelectionInput, type MateProfile, type MateResponse } from "./mate-activities";
 import { localMatePreview } from "./mate-server";
 import { readMatePreview, writeMatePreview } from "./mate-preview-store";
@@ -16,6 +16,7 @@ const PROFILE_COLUMNS = "id,round,name,sns_id,phone,address,gender,height_cm,fee
 type Participant = MateProfile & Pick<MateApplication, "id" | "round"> & { link_version: number };
 type MateShipment = Pick<MateResponse, "choice" | "size" | "color" | "additional_selections"> & {
   product_name: string;
+  application_id?: string;
   recipient: Pick<MateApplication, "name" | "sns_id" | "phone" | "address">;
 };
 
@@ -369,6 +370,64 @@ export async function listMateActivityResponses(round: number, activity: number,
   return { data: data as MateResponse[] | null, error };
 }
 
+export type MateInvoiceStates = {
+  /** false면 출력 기록을 남기기 전에 진행한 회차라 '데이터 없음'으로 보여 준다. */
+  tracked: boolean;
+  rows: Map<string, { printedAt: string | null; reprintedAt: string | null; respondedAt: string | null }>;
+};
+
+/** 송장 출력 상태. SQL을 적용하기 전이면 null */
+export async function listMateInvoiceStates(round: number, activity: number): Promise<MateInvoiceStates | null> {
+  if (localMatePreview) {
+    const preview = readMatePreview();
+    const item = preview.activities.find((entry) => entry.round === round && entry.activity_no === activity) as
+      (MateActivity & { round: number; invoice_tracked?: boolean }) | undefined;
+    if (!item) return null;
+    return {
+      tracked: item.invoice_tracked ?? mateActivityNumber(item) !== 1,
+      rows: new Map(preview.responses.filter((entry) => entry.round === round && entry.activity_no === activity)
+        .map((entry) => [entry.application_id, { printedAt: entry.invoice_printed_at ?? null, reprintedAt: entry.invoice_reprinted_at ?? null, respondedAt: entry.first_responded_at ?? entry.updated_at ?? null }])),
+    };
+  }
+  const db = createAdminClient();
+  const [item, responses] = await Promise.all([
+    db.from(ACTIVITIES).select("invoice_tracked").eq("round", round).eq("activity_no", activity).maybeSingle(),
+    db.from(RESPONSES).select("application_id,invoice_printed_at,invoice_reprinted_at,first_responded_at").eq("round", round).eq("activity_no", activity).limit(1000),
+  ]);
+  if (item.error || responses.error || !item.data) return null;
+  return {
+    tracked: Boolean(item.data.invoice_tracked),
+    rows: new Map((responses.data ?? []).map((row) => [row.application_id as string,
+      { printedAt: row.invoice_printed_at as string | null, reprintedAt: row.invoice_reprinted_at as string | null, respondedAt: row.first_responded_at as string | null }])),
+  };
+}
+
+/** 참여 응답의 송장 출력 상태를 바꾼다. 처음 출력일은 유지하고, 다시 받으면 재출력일을 남긴다.
+ *  again은 이미 출력했던 사람 수. 저장하지 못하면 null */
+export async function setMateInvoiceState(round: number, activity: number, ids: string[], printed: boolean): Promise<{ again: number } | null> {
+  const states = await listMateInvoiceStates(round, activity);
+  if (!states?.tracked) return null;
+  const again = ids.filter((id) => states.rows.get(id)?.printedAt).length;
+  const at = new Date().toISOString();
+  if (localMatePreview) {
+    const preview = readMatePreview();
+    for (const entry of preview.responses) {
+      if (entry.round !== round || entry.activity_no !== activity || entry.choice !== "yes" || !ids.includes(entry.application_id)) continue;
+      entry.invoice_reprinted_at = printed && entry.invoice_printed_at ? at : null;
+      entry.invoice_printed_at = printed ? entry.invoice_printed_at ?? at : null;
+    }
+    writeMatePreview(preview);
+    return { again };
+  }
+  const update = (values: Record<string, string | null>) => createAdminClient().from(RESPONSES).update(values)
+    .eq("round", round).eq("activity_no", activity).eq("choice", "yes").in("application_id", ids);
+  // 재출력 표시를 먼저 해야 이번에 처음 받은 사람이 재출력으로 잡히지 않는다.
+  const first = printed ? await update({ invoice_reprinted_at: at }).not("invoice_printed_at", "is", null) : await update({ invoice_printed_at: null, invoice_reprinted_at: null });
+  if (first.error) return null;
+  if (printed && (await update({ invoice_printed_at: at }).is("invoice_printed_at", null)).error) return null;
+  return { again };
+}
+
 export async function listMateShipments(round: number, activity: number): Promise<MateShipment[]> {
   const today = seoulDate();
   if (localMatePreview) {
@@ -382,7 +441,7 @@ export async function listMateShipments(round: number, activity: number): Promis
       if (!item || !recipient || response.round !== round || response.activity_no !== activity || response.choice !== "yes") return [];
       const own = mateActivityFor(item, preview.assignments?.find((entry) => entry.round === round && entry.activity_no === activity
         && entry.application_id === response.application_id)?.product_ids);
-      return own ? [{ choice: response.choice, size: response.size, color: response.color,
+      return own ? [{ application_id: response.application_id, choice: response.choice, size: response.size, color: response.color,
         additional_selections: response.additional_selections, product_name: own.product_name, recipient }] : [];
     });
   }
@@ -603,8 +662,8 @@ export async function saveMateResponse(participant: Participant, activity: numbe
     const response = { round: participant.round, application_id: participant.id, activity_no: activity,
       choice, size, color, additional_selections: normalized, decline_reason: choice === "no" ? reason : null, updated_at: new Date().toISOString() };
     const index = preview.responses.findIndex((item) => item.round === response.round && item.activity_no === activity && item.application_id === participant.id);
-    if (index < 0) preview.responses.push(response);
-    else preview.responses[index] = { ...preview.responses[index], ...response };
+    if (index < 0) preview.responses.push({ ...response, first_responded_at: response.updated_at });
+    else preview.responses[index] = { ...preview.responses[index], first_responded_at: preview.responses[index].first_responded_at ?? preview.responses[index].updated_at, ...response };
     writeMatePreview(preview);
     return { choice, size, color, additional_selections: normalized, decline_reason: response.decline_reason, updated_at: response.updated_at };
   }
@@ -689,6 +748,24 @@ export async function adminSetMateResult(round: number, activity: number, id: st
     await logAudit({ action: "update", resource: "mate_response", resourceLabel: "메이트 응답", target: link.name, targetId: id, summary });
   }
   return "saved";
+}
+
+/** 메이트를 회차에서 빼고, 사유를 수정 히스토리에 남긴다. 결과물을 낸 메이트는 빼지 않는다. */
+export async function excludeMateFromActivity(round: number, activity: number, id: string, reason: string): Promise<"removed" | "submitted" | "failed"> {
+  const link = await mateLinkVersion(round, id);
+  if (link === null) return "failed";
+  const result = await setMateAssignments(round, activity, [id], []);
+  if (!result) return "failed";
+  if (!result.changed) return result.skipped ? "submitted" : "failed";
+  const summary = `메이트 ${round}기 ${activity}회차 '${link.name}' 회차 제외 · 사유: ${reason}`;
+  if (localMatePreview) {
+    const preview = readMatePreview();
+    preview.responseEdits = [...(preview.responseEdits ?? []), { round, activity_no: activity, actor_name: "관리자", summary, created_at: new Date().toISOString(), target_id: id }];
+    writeMatePreview(preview);
+  } else {
+    await logAudit({ action: "update", resource: "mate_response", resourceLabel: "메이트 응답", target: link.name, targetId: id, summary });
+  }
+  return "removed";
 }
 
 /** 응답을 "참여 · 제품 사이즈 컬러" 한 줄로 요약한다. 로그용. */

@@ -96,8 +96,7 @@ export default function ArrivalProductStatsPage() {
     <div className="space-y-5 w-full">
       <div className="flex items-end justify-between gap-3 flex-wrap">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">제품별 상세 분석</h1>
-          <p className="text-base text-gray-400 mt-1">브랜드·카테고리·기간으로 좁혀 제품 단위로 입고·주문·판매·재고를 확인합니다.</p>
+          <h1 className="text-xl font-bold text-slate-900">제품별 상세 분석</h1>
         </div>
         <div className="flex gap-2">
           <Link href={`/admin/arrival/stats/timeline${brand ? `?brand=${encodeURIComponent(brand)}` : ""}`} className="px-4 py-2.5 bg-[#303236] text-white text-[15px] font-semibold rounded hover:bg-[#243d5e]">

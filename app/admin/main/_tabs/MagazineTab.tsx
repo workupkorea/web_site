@@ -1,5 +1,7 @@
 "use client";
 import { Fragment, createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import TabActions from "@/components/admin/TabActions";
+import MagazineVersions from "./MagazineVersions";
 import {
   DEFAULT_HOME_MAGAZINE,
   HOME_MAGAZINE_SECTION,
@@ -34,7 +36,7 @@ import {
   type MagazineWearingItem,
 } from "@/lib/home-magazine";
 
-// 사이트 관리 › 메인 관리 › 캠페인 매거진 — 배우 캠페인 매거진 편집기.
+// 사이트 관리 › 콘텐츠 › 캠페인 매거진 — 배우 캠페인 매거진 편집기.
 // 저장: site_settings(section="home_magazine") — 저장 즉시 메인 캐시 갱신(revalidateTag).
 // 계약 종료 시 원복: 상단 "공개" 끄기 + 메인 배치에서 숨겼던 기존 섹션 다시 켜기.
 
@@ -91,32 +93,131 @@ async function uploadImage(file: File, kind: SizeKind): Promise<string> {
 
 // ── 공용 UI ─────────────────────────────────────────────
 
-// 카드 접기/펼치기 — 접힌 카드 id 목록은 편집기 본체가 들고 있고, 모두 접기/펼치기 버튼도 거기서 처리한다.
-const CollapseCtx = createContext<{ closed: Set<string>; toggle: (id: string) => void } | null>(null);
+// 섹션 탭에서 고른 카드만 보인다. 감추기만 해서 업로드 중이던 상태 등은 유지된다.
+const SectionCtx = createContext<string>("");
 
 function Card({ id, title, desc, right, children }: { id?: string; title: string; desc?: string; right?: ReactNode; children: ReactNode }) {
-  const ctx = useContext(CollapseCtx);
-  const key = id ?? title;
-  const closed = ctx?.closed.has(key) ?? false;
+  const active = useContext(SectionCtx);
   return (
-    <section className="bg-white rounded-xl border border-gray-200 p-5">
-      <div className={`flex items-start justify-between gap-4 ${closed ? "" : "mb-4"}`}>
-        <button
-          type="button"
-          onClick={() => ctx?.toggle(key)}
-          aria-expanded={!closed}
-          className="flex items-start gap-2 text-left min-w-0 flex-1"
-        >
-          <span aria-hidden className="text-gray-400 text-sm mt-0.5 w-3">{closed ? "▸" : "▾"}</span>
-          <span className="min-w-0">
-            <span className="block text-[15px] font-bold text-gray-900">{title}</span>
-            {desc && !closed && <span className="block text-xs font-normal text-gray-500 mt-0.5">{desc}</span>}
-          </span>
-        </button>
+    <section className={`bg-white rounded-xl border border-gray-200 p-5 ${active === (id ?? title) ? "" : "hidden"}`}>
+      <div className="flex items-start justify-between gap-4 mb-4">
+        <div className="min-w-0 flex-1">
+          <h2 className="text-[15px] font-bold text-gray-900">{title}</h2>
+          {desc && <p className="text-xs text-gray-500 mt-0.5">{desc}</p>}
+        </div>
         {right}
       </div>
-      {!closed && <div className="space-y-4">{children}</div>}
+      <div className="space-y-4">{children}</div>
     </section>
+  );
+}
+
+// 커버 추가 사진 — 작은 정사각 격자. 끌어 놓거나 화살표로 순서를 바꾼다.
+function PhotoGrid({ label, hint, images, onChange, kind, spec }: { label: string; hint?: string; images: MagazineImage[]; onChange: (v: MagazineImage[]) => void; kind: SizeKind; spec: MagazineSlotSpec }) {
+  const [drag, setDrag] = useState<number | null>(null);
+  const place = (from: number, to: number) => {
+    if (from === to || to < 0 || to >= images.length) return;
+    const next = [...images];
+    next.splice(to, 0, ...next.splice(from, 1));
+    onChange(next);
+  };
+  const ctrl = "whitespace-nowrap rounded bg-white/95 px-1.5 py-1 text-[11px] leading-none text-gray-700 disabled:opacity-40";
+  return (
+    <div>
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <p className="text-xs font-semibold text-gray-700">{label} {images.length}장{hint && <span className="ml-1.5 font-normal text-gray-400">{hint}</span>}</p>
+        <SpecLine spec={spec} />
+      </div>
+      <ul className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-6 2xl:grid-cols-8">
+        {images.map((img, i) => (
+          <li
+            key={`${img.url}-${i}`}
+            draggable
+            onDragStart={() => setDrag(i)}
+            onDragOver={(e) => e.preventDefault()}
+            onDrop={(e) => { e.preventDefault(); if (drag !== null) place(drag, i); setDrag(null); }}
+            className="group relative aspect-square cursor-grab overflow-hidden rounded-lg border border-gray-200 bg-gray-100"
+          >
+            <img src={img.url} alt="" loading="lazy" className="h-full w-full object-cover" />
+            <span className="absolute inset-x-0 bottom-0 flex justify-center gap-1 bg-black/40 p-1 sm:inset-0 sm:items-center sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
+              <button type="button" className={ctrl} disabled={i === 0} onClick={() => place(i, i - 1)} aria-label="앞으로">←</button>
+              <button type="button" className={ctrl} disabled={i === images.length - 1} onClick={() => place(i, i + 1)} aria-label="뒤로">→</button>
+              <button type="button" className={`${ctrl} !text-red-600`} onClick={() => onChange(images.filter((_, k) => k !== i))}>삭제</button>
+            </span>
+          </li>
+        ))}
+        <li className="flex aspect-square items-center justify-center rounded-lg border border-dashed border-gray-300">
+          <UploadButton kind={kind} multiple label="+ 사진 추가" onUploaded={(urls) => onChange([...images, ...urls.map((url) => ({ url, alt: "" }))])} />
+        </li>
+      </ul>
+    </div>
+  );
+}
+
+// 커버 이미지 한 칸 (PC 또는 모바일) — 미리보기 + 교체·삭제 + 크롭 위치
+function CoverSlot({ title, url, ratio, spec, kind, position, onUrl, onPosition, onRemove }: { title: string; url?: string; ratio: string; spec: MagazineSlotSpec; kind: SizeKind; position?: string; onUrl: (u: string) => void; onPosition: (p: string | undefined) => void; onRemove: () => void }) {
+  const { dim, onLoad } = useNaturalSize(url);
+  return (
+    <div className="min-w-0">
+      <div className="mb-1.5 flex flex-wrap items-baseline justify-between gap-x-2">
+        <p className="text-xs font-semibold text-gray-700">{title}</p>
+        <SpecLine spec={spec} />
+      </div>
+      <div className="overflow-hidden rounded-lg bg-gray-100" style={{ aspectRatio: ratio }}>
+        {url ? (
+          <img src={url} alt="" onLoad={onLoad} className="h-full w-full object-cover" style={{ objectPosition: position }} />
+        ) : (
+          <div className="flex h-full items-center justify-center text-xs text-gray-400">없음</div>
+        )}
+      </div>
+      <SizeNote dim={dim} minW={spec.minW} />
+      <div className="mt-2 flex flex-wrap items-center gap-1.5">
+        <UploadButton kind={kind} label={url ? "교체" : "업로드"} onUploaded={([u]) => onUrl(u)} />
+        {url && <button type="button" className={`${SMALL_BTN} text-red-500`} onClick={onRemove}>삭제</button>}
+        <select className={`${POS_SELECT} ml-auto`} value={position ?? ""} onChange={(e) => onPosition(e.target.value || undefined)} aria-label={`${title} 크롭 위치`}>
+          {POSITIONS.map((p) => (
+            <option key={p.value} value={p.value}>{p.label}</option>
+          ))}
+        </select>
+      </div>
+    </div>
+  );
+}
+
+// 커버 섹션 옆 간단 미리보기 — 글자 배치만 대략 보여준다(실제 화면은 '실제 사이트 미리보기')
+function CoverPreview({ cfg }: { cfg: HomeMagazineConfig }) {
+  const [device, setDevice] = useState<"pc" | "mobile">("pc");
+  const pc = device === "pc";
+  const img = cfg.cover.image;
+  const url = pc ? img.url : img.mobileUrl || img.url;
+  const lines = cfg.cover.coverLines.length ? cfg.cover.coverLines : normalizeHomeMagazine(cfg).cover.coverLines;
+  return (
+    <div className="rounded-xl border border-gray-200 bg-white p-4">
+      <div className="mb-3 flex items-center justify-between">
+        <h2 className="text-[15px] font-bold text-gray-900">미리보기</h2>
+        <div className="flex rounded-lg bg-gray-100 p-0.5">
+          {(["pc", "mobile"] as const).map((d) => (
+            <button key={d} type="button" aria-pressed={device === d} onClick={() => setDevice(d)} className={`rounded-md px-3 py-1 text-xs font-semibold ${device === d ? "bg-white text-blue-700 shadow-sm" : "text-gray-500"}`}>
+              {d === "pc" ? "PC" : "모바일"}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className={`relative mx-auto overflow-hidden rounded-lg bg-gray-800 text-white ${pc ? "aspect-video w-full" : "aspect-[9/16] w-52"}`}>
+        {url && <img src={url} alt="" className="h-full w-full object-cover" style={{ objectPosition: pc ? img.position : img.mobilePosition }} />}
+        {pc && (
+          <ul className="absolute right-3 top-3 text-right text-[9px] leading-relaxed drop-shadow">
+            {lines.filter(Boolean).slice(0, 5).map((t, i) => <li key={i}>{t}</li>)}
+          </ul>
+        )}
+        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 to-transparent p-3 pt-8">
+          <p className="text-[9px] tracking-wider opacity-80">{[cfg.cover.eyebrow, cfg.issue.label, pc ? cfg.issue.season : ""].filter(Boolean).join(" · ")}</p>
+          <p className="text-xl font-bold leading-tight">{cfg.cover.actorName || "배우 이름"}</p>
+          {cfg.cover.quote && <p className="mt-0.5 line-clamp-2 text-[10px] opacity-90">{cfg.cover.quote}</p>}
+        </div>
+      </div>
+      <p className="mt-2 text-[11px] text-gray-500">{cfg.topBanner === "existing" ? "지금은 '기존 배너'가 상단이라 커버는 노출되지 않습니다." : "글자 배치를 대략 보여줍니다."}</p>
+    </div>
   );
 }
 
@@ -189,7 +290,7 @@ function UploadButton({ kind, onUploaded, label, multiple }: { kind: SizeKind; o
 
 // 단일 이미지 필드 — PC 이미지(필수) + 모바일 이미지(선택) + 크롭 위치
 // side: 안내·버튼을 미리보기 옆(오른쪽)에 배치 / hidePosition: 크롭 위치 선택 숨김(제품 등록 등)
-function ImageField({ label, image, onChange, kind = "medium", mobile = false, hint, spec, mobileSpec, multi = false, side = false, hidePosition = false, below, aside }: { label: string; image: MagazineImage; onChange: (v: MagazineImage) => void; kind?: SizeKind; mobile?: boolean; hint?: string; spec?: MagazineSlotSpec; mobileSpec?: MagazineSlotSpec; multi?: boolean; side?: boolean; hidePosition?: boolean; below?: ReactNode; aside?: ReactNode }) {
+function ImageField({ label, image, onChange, kind = "medium", mobile = false, hint, spec, mobileSpec, multi = false, side = false, hidePosition = false, below, aside, stacked = false }: { label: string; image: MagazineImage; onChange: (v: MagazineImage) => void; kind?: SizeKind; mobile?: boolean; hint?: string; spec?: MagazineSlotSpec; mobileSpec?: MagazineSlotSpec; multi?: boolean; side?: boolean; hidePosition?: boolean; below?: ReactNode; aside?: ReactNode; stacked?: boolean }) {
   const set = (patch: Partial<MagazineImage>) => onChange({ ...image, ...patch });
   const [pcDim, setPcDim] = useState<{ w: number; h: number } | null>(null);
   const pcLow = !!(pcDim && spec && pcDim.w < spec.minW);
@@ -199,8 +300,8 @@ function ImageField({ label, image, onChange, kind = "medium", mobile = false, h
         {label} {hint && <span className="font-normal text-gray-400">· {hint}</span>}
       </p>
       {/* 추가 사진(랜덤 후보)이 있는 칸은 넓은 화면에서 이미지 오른쪽에 나란히 둔다 */}
-      <div className={(multi && image.url) || aside ? "lg:flex lg:gap-6 lg:items-start" : ""}>
-      <div className={(multi && image.url) || aside ? "lg:shrink-0" : ""}>
+      <div className={!stacked && ((multi && image.url) || aside) ? "lg:flex lg:gap-6 lg:items-start" : ""}>
+      <div className={!stacked && ((multi && image.url) || aside) ? "lg:shrink-0" : ""}>
       <div className={side ? "flex gap-4 items-start" : ""}>
       <div className="flex flex-wrap items-end gap-3 shrink-0">
         <Thumb url={image.url} caption="PC" minW={spec?.minW} hideCaption={side} onDim={setPcDim} small={side} />
@@ -249,7 +350,7 @@ function ImageField({ label, image, onChange, kind = "medium", mobile = false, h
       </div>
       {aside && <div className="mt-4 border-t border-gray-200 pt-4 space-y-3 lg:mt-0 lg:border-t-0 lg:pt-0 lg:border-l lg:pl-6 lg:flex-1 lg:min-w-0">{aside}</div>}
       {multi && image.url && (
-        <div className="mt-3 border-t border-gray-200 pt-3 space-y-3 lg:mt-0 lg:border-t-0 lg:pt-0 lg:border-l lg:pl-6 lg:flex-1 lg:min-w-0">
+        <div className={`mt-3 border-t border-gray-200 pt-3 space-y-3 ${stacked ? "" : "lg:mt-0 lg:border-t-0 lg:pt-0 lg:border-l lg:pl-6 lg:flex-1 lg:min-w-0"}`}>
           <Toggle
             checked={!!image.random}
             onChange={(v) => set({ random: v || undefined })}
@@ -260,7 +361,7 @@ function ImageField({ label, image, onChange, kind = "medium", mobile = false, h
               label={mobile ? "추가 사진 · PC" : "추가 사진 (랜덤 후보)"}
               kind={kind}
               spec={spec}
-              compact={mobile}
+              compact={mobile && !stacked}
               images={image.more ?? []}
               onChange={(more) => set({ more: more.length ? more : undefined })}
             />
@@ -270,7 +371,7 @@ function ImageField({ label, image, onChange, kind = "medium", mobile = false, h
                 hint="모바일 화면에서 따로 뽑음 (없으면 PC 사진을 잘라서 사용)"
                 kind="medium"
                 spec={mobileSpec}
-                compact
+                compact={!stacked}
                 images={image.mobileMore ?? []}
                 onChange={(mobileMore) => set({ mobileMore: mobileMore.length ? mobileMore : undefined })}
               />
@@ -812,29 +913,25 @@ function emptyWearing(): MagazineWearingItem {
   return { id: uid("wr"), image: { url: "", alt: "" }, name: "" };
 }
 
+// 구간 키 → 카드 id (Card 의 id ?? title)
+const SECTION_CARD_ID: Record<string, string> = {
+  interview: "인터뷰",
+  chapters: "chapters",
+  wearing: "배우가 입은 제품",
+  videos: "videos",
+  closing: "클로징 (매장 방문 유도)",
+};
+
 export default function MagazineTab() {
   const [cfg, setCfg] = useState<HomeMagazineConfig>(DEFAULT_HOME_MAGAZINE);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [msg, setMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);
-  const [closed, setClosed] = useState<Set<string>>(new Set());
-  // 챕터 · 제품 그룹별 접기 (카드 접기와 별개)
-  const [closedCh, setClosedCh] = useState<Set<string>>(new Set());
-  const toggleIn = (setter: typeof setClosedCh, id: string) =>
-    setter((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  const toggleCard = (id: string) =>
-    setClosed((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
+  const [active, setActive] = useState("커버");
+  // 챕터·제품 그룹은 하나씩 골라 본다 (고른 것이 없거나 삭제됐으면 첫 번째)
+  const [chSel, setChSel] = useState("");
+  const [wearSel, setWearSel] = useState("");
 
   useEffect(() => {
     fetch(API)
@@ -899,6 +996,7 @@ export default function MagazineTab() {
   const missing = cfg.topBanner === "existing" ? [] : [!cfg.cover.image.url && "커버 이미지", !cfg.cover.actorName.trim() && "배우 이름"].filter(Boolean);
 
   // 커버 다음 구간들 — 아래 '섹션 순서'에서 정한 순서대로 화면에도 같은 순서로 나온다.
+  const chId = cfg.chapters.some((c) => c.id === chSel) ? chSel : cfg.chapters[0]?.id;
   const sectionBlocks: Record<Exclude<MagazineSectionKey, "videos">, ReactNode> = {
     interview: (
       <>
@@ -938,22 +1036,35 @@ export default function MagazineTab() {
               <option value="tabs">보기: 탭으로 한 챕터씩 전환</option>
               <option value="stack">보기: 모든 챕터 펼치기</option>
             </select>
-            <button type="button" className={SMALL_BTN} onClick={() => update({ chapters: [...cfg.chapters, emptyChapter()] })}>+ 챕터 추가</button>
+            <button type="button" className={SMALL_BTN} onClick={() => { const ch = emptyChapter(); setChSel(ch.id); update({ chapters: [...cfg.chapters, ch] }); }}>+ 챕터 추가</button>
           </span>
         }
       >
         {cfg.chapters.length === 0 && <p className="text-xs text-gray-400">챕터를 추가해 주세요. (현장 / 출근 / 주말 3개 권장)</p>}
+        {cfg.chapters.length > 0 && (
+          <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+            {cfg.chapters.map((ch, i) => (
+              <li key={ch.id}>
+                <button type="button" onClick={() => setChSel(ch.id)} aria-current={ch.id === chId ? "true" : undefined} className={`flex w-full items-center gap-2.5 rounded-lg border p-2 text-left ${ch.id === chId ? "border-blue-600 bg-blue-50" : "border-gray-200 hover:bg-gray-50"}`}>
+                  <span className="h-11 w-11 shrink-0 overflow-hidden rounded bg-gray-100">
+                    {ch.main.url && <img src={ch.main.url} alt="" loading="lazy" className="h-full w-full object-cover" />}
+                  </span>
+                  <span className="min-w-0">
+                    <span className={`block text-[11px] font-bold ${ch.id === chId ? "text-blue-700" : "text-gray-400"}`}>CHAPTER {String(i + 1).padStart(2, "0")}</span>
+                    <span className="block truncate text-sm font-semibold text-gray-700">{ch.title || "제목 없음"}</span>
+                    {!ch.main.url && <span className="block text-[11px] text-amber-700">메인 컷 없음</span>}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
         {cfg.chapters.map((ch, i) => (
-          <div key={ch.id} className="border border-gray-200 rounded-lg p-4 space-y-3">
+          <div key={ch.id} className={`border border-gray-200 rounded-lg p-4 space-y-3 ${ch.id === chId ? "" : "hidden"}`}>
             <div className="flex items-center justify-between gap-3">
-              <button type="button" onClick={() => toggleIn(setClosedCh, ch.id)} aria-expanded={!closedCh.has(ch.id)} className="flex items-center gap-2 min-w-0 text-left">
-                <span aria-hidden className="text-gray-400 text-sm w-3">{closedCh.has(ch.id) ? "▸" : "▾"}</span>
-                {closedCh.has(ch.id) && ch.main.url && <img src={ch.main.url} alt="" className="h-8 w-8 rounded object-cover shrink-0" />}
-                <span className="text-sm font-bold truncate">CHAPTER {String(i + 1).padStart(2, "0")} {ch.title && <span className="font-normal text-gray-500">· {ch.title}</span>}</span>
-              </button>
+              <p className="min-w-0 truncate text-sm font-bold">CHAPTER {String(i + 1).padStart(2, "0")} {ch.title && <span className="font-normal text-gray-500">· {ch.title}</span>}</p>
               <RowActions index={i} total={cfg.chapters.length} onMove={(d) => update({ chapters: moveItem(cfg.chapters, i, d) })} onRemove={() => confirm("이 챕터를 삭제할까요?") && update({ chapters: cfg.chapters.filter((_, k) => k !== i) })} />
             </div>
-            {!closedCh.has(ch.id) && (
             <div className="space-y-3">
             <div className="grid md:grid-cols-3 gap-3">
               <Text label="작은 제목 (키커)" value={ch.kicker} placeholder="Chapter · On Site" onChange={(v) => patchChapter(i, { kicker: v })} />
@@ -1026,7 +1137,6 @@ export default function MagazineTab() {
               </div>
             </div>
             </div>
-            )}
           </div>
         ))}
       </Card>
@@ -1054,17 +1164,25 @@ export default function MagazineTab() {
             [items[a], items[b]] = [items[b], items[a]];
             update({ wearing: { ...cfg.wearing, items } });
           };
-          return groups.map((g) => {
+          const selected = groups.some((g) => g.key === wearSel) ? wearSel : groups[0].key;
+          const chips = (
+            <div key="chips" className="flex flex-wrap gap-2">
+              {groups.map((g) => (
+                <button key={g.key} type="button" onClick={() => setWearSel(g.key)} aria-current={g.key === selected ? "true" : undefined} title={g.title} className={`min-h-10 rounded-lg border px-3 text-sm font-semibold ${g.key === selected ? "border-blue-600 bg-blue-50 text-blue-700" : "border-gray-200 text-gray-600 hover:bg-gray-50"}`}>
+                  {g.chapterId ? g.title.split(" · ")[0] : "공통"}
+                  <span className="ml-1.5 text-xs font-normal text-gray-400">{cfg.wearing.items.filter((it) => belongs(it, g.chapterId)).length}</span>
+                </button>
+              ))}
+            </div>
+          );
+          return [chips, ...groups.map((g) => {
             const idxs = cfg.wearing.items.map((it, i) => (belongs(it, g.chapterId) ? i : -1)).filter((i) => i >= 0);
             return (
-              <div key={g.key} className="rounded-lg border border-gray-200 bg-gray-50/40 p-3 space-y-3">
+              <div key={g.key} className={`rounded-lg border border-gray-200 bg-gray-50/40 p-3 space-y-3 ${g.key === selected ? "" : "hidden"}`}>
                 <div className="flex items-center justify-between gap-3">
-                  <button type="button" onClick={() => toggleIn(setClosedCh, `wear-${g.key}`)} aria-expanded={!closedCh.has(`wear-${g.key}`)} className="flex items-center gap-2 min-w-0 text-left">
-                    <span aria-hidden className="text-gray-400 text-sm w-3">{closedCh.has(`wear-${g.key}`) ? "▸" : "▾"}</span>
-                    <span className="text-sm font-bold truncate">
-                      {g.title} <span className="font-normal text-gray-400">· 제품 {idxs.length}개</span>
-                    </span>
-                  </button>
+                  <p className="min-w-0 truncate text-sm font-bold">
+                    {g.title} <span className="font-normal text-gray-400">· 제품 {idxs.length}개</span>
+                  </p>
                   <span className="flex items-center gap-2">
                     {/* 다른 챕터(또는 공통)에 있는 제품을 골라 이 챕터로 이동 */}
                     {(() => {
@@ -1093,8 +1211,6 @@ export default function MagazineTab() {
                     </button>
                   </span>
                 </div>
-                {!closedCh.has(`wear-${g.key}`) && (
-                <>
                 {idxs.length === 0 && <p className="text-xs text-gray-400">아직 제품이 없습니다.</p>}
                 {/* 제품 카드를 가로로 나란히(넓은 화면 3열 · 보통 2열) */}
                 <div className="grid md:grid-cols-2 2xl:grid-cols-3 gap-3 items-start">
@@ -1143,11 +1259,9 @@ export default function MagazineTab() {
                   );
                 })}
                 </div>
-                </>
-                )}
               </div>
             );
-          });
+          })];
         })()}
       </Card>
 
@@ -1224,79 +1338,130 @@ export default function MagazineTab() {
 
     </>
   );
-  const allCardIds = ["공개 설정", "섹션 순서", "커버", "인터뷰", "chapters", "videos", "배우가 입은 제품", "클로징 (매장 방문 유도)"];
+  // 섹션 탭·공개 전 확인 — 순서는 '섹션 순서' 설정을 그대로 따른다
+  const filled: Record<MagazineSectionKey, boolean> = {
+    interview: !!(cfg.interview.image.url || cfg.interview.quote || cfg.interview.qa.length),
+    chapters: cfg.chapters.some((c) => !!c.main.url),
+    videos: cfg.videos.some((v) => v.items.some((it) => !!parseYouTubeUrl(it.url))),
+    wearing: cfg.wearing.items.some((it) => !!(it.image.url || it.name)),
+    closing: true,
+  };
+  const TAB_LABEL: Partial<Record<MagazineSectionKey, string>> = { chapters: `챕터 ${cfg.chapters.length}`, wearing: "입은 제품", closing: "클로징" };
+  const tabs: { id: string; label: string; shown: boolean; done: boolean }[] = [
+    { id: "커버", label: "커버", shown: cfg.topBanner !== "existing", done: !!(cfg.cover.image.url && cfg.cover.actorName.trim()) },
+    { id: "섹션 순서", label: "섹션 순서", shown: true, done: true },
+    ...cfg.sectionOrder.filter((k) => !isDividerKey(k)).map((k) => {
+      const key = k as MagazineSectionKey;
+      return { id: SECTION_CARD_ID[key], label: TAB_LABEL[key] ?? MAGAZINE_SECTIONS.find((x) => x.key === key)?.label ?? key, shown: isSectionEnabled(cfg, key), done: filled[key] };
+    }),
+  ];
+  const stateOf = (t: (typeof tabs)[number]) => (!t.shown ? "숨김" : t.done ? "완료" : "비어 있음");
+  const cover = cfg.cover.image;
+  const setCoverImage = (patch: Partial<MagazineImage>) => update({ cover: { ...cfg.cover, image: { ...cover, ...patch } } });
 
   return (
-    <CollapseCtx.Provider value={{ closed, toggle: toggleCard }}>
-    <div className="space-y-5 pb-24">
-      <div className="flex justify-end gap-2">
-        <button type="button" className={SMALL_BTN} onClick={() => setClosed(new Set(allCardIds))}>모두 접기</button>
-        <button type="button" className={SMALL_BTN} onClick={() => setClosed(new Set())}>모두 펼치기</button>
-      </div>
+    <SectionCtx.Provider value={active}>
+    <div className="flex flex-col gap-4 pt-1">
+      <TabActions>
+        {msg && <span className={`text-sm ${msg.type === "ok" ? "text-green-600" : "text-red-500"}`}>{msg.text}</span>}
+        {dirty && !msg && <span className="text-sm text-amber-600">저장하지 않은 변경사항이 있습니다.</span>}
+        <a href="/magazine-preview" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-9 items-center rounded-lg border border-gray-300 bg-white px-4 text-sm font-semibold text-gray-600 hover:bg-gray-50">
+          실제 사이트 미리보기
+        </a>
+        <button type="button" onClick={save} disabled={saving || !dirty} className="min-h-9 rounded-lg bg-blue-600 px-5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-40">
+          {saving ? "저장 중…" : "저장"}
+        </button>
+      </TabActions>
+
       {/* 공개 상태 */}
-      <Card
-        title="공개 설정"
-        desc="배우 계약 기간에만 공개하세요. 계약이 끝나면 공개를 끄고, 메인 배치에서 숨겼던 기존 섹션을 다시 켜면 원래 메인으로 돌아갑니다."
-        right={
-          <span className="flex flex-col items-end gap-1.5">
-            <a href="/magazine-preview" target="_blank" rel="noopener noreferrer" className={SMALL_BTN + " whitespace-nowrap"}>
-              실제 사이트 미리보기 ↗
-            </a>
-            <a href="/magazine-preview?view=home" target="_blank" rel="noopener noreferrer" className="text-[11px] text-gray-500 underline">
-              메인 전체 배치로 보기 ↗
-            </a>
-          </span>
-        }
-      >
-        <Toggle checked={cfg.enabled} onChange={(v) => update({ enabled: v })} label="메인에 공개" />
-        <div>
-          <p className={LABEL}>상단 배너 (메인 맨 위) — 언제든 전환할 수 있어요</p>
-          <div className="grid md:grid-cols-2 gap-2">
-            {([
-              { v: "magazine", t: "매거진 커버", d: "배우 커버가 맨 위에 나옵니다. 기존 메인 비주얼은 자동으로 숨겨집니다." },
-              { v: "existing", t: "기존 배너", d: "기존 메인 비주얼(슬라이딩 배너)이 맨 위에 나옵니다. 매거진 커버는 숨겨지고 아래 구간부터 이어집니다." },
-            ] as const).map((o) => (
-              <label key={o.v} className={`flex gap-2.5 items-start rounded-lg border p-3 cursor-pointer ${cfg.topBanner === o.v ? "border-blue-500 bg-blue-50/50" : "border-gray-200 hover:bg-gray-50"}`}>
-                <input type="radio" name="mag-top-banner" className="mt-1 accent-blue-600" checked={cfg.topBanner === o.v} onChange={() => update({ topBanner: o.v })} />
-                <span>
-                  <span className="block text-sm font-semibold">{o.t}</span>
-                  <span className="block text-xs text-gray-500 mt-0.5">{o.d}</span>
-                </span>
-              </label>
-            ))}
+      <div className="rounded-xl border border-gray-200 bg-white px-5 py-3">
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+          <Toggle checked={cfg.enabled} onChange={(v) => update({ enabled: v })} label="메인에 공개" />
+          <div className="flex items-center gap-2">
+            <span className="text-sm font-semibold text-gray-700">상단 배너</span>
+            <div className="flex rounded-lg bg-gray-100 p-0.5">
+              {([["magazine", "매거진 커버"], ["existing", "기존 배너"]] as const).map(([v, t]) => (
+                <button key={v} type="button" aria-pressed={cfg.topBanner === v} onClick={() => update({ topBanner: v })} className={`min-h-8 rounded-md px-3 text-sm font-semibold ${cfg.topBanner === v ? "bg-white text-blue-700 shadow-sm" : "text-gray-500"}`}>
+                  {t}
+                </button>
+              ))}
+            </div>
           </div>
-          {cfg.topBanner === "existing" && (
-            <p className="text-[11px] text-gray-500 mt-1.5">
-              기존 배너 내용은 <a href="/admin/main/home?tab=visual" className="underline text-blue-600">메인 관리 › 슬라이딩</a>에서 편집합니다. 메인 배치에서 메인 비주얼이 보이기 상태여야 합니다.
-            </p>
-          )}
+          <a href="/magazine-preview?view=home" target="_blank" rel="noopener noreferrer" className="ml-auto text-xs text-gray-500 underline">
+            메인 전체 배치로 보기
+          </a>
         </div>
-        <p className={`text-xs rounded-lg px-3 py-2 ${publishable ? "bg-green-50 text-green-700" : "bg-amber-50 text-amber-700"}`}>
+        <p className={`mt-2 text-xs ${publishable ? "text-green-700" : "text-amber-700"}`}>
           {publishable
             ? "저장하면 메인에 노출됩니다. (메인 배치에서 '캠페인 매거진'이 보이기 상태여야 합니다)"
             : cfg.enabled
               ? `아직 노출되지 않습니다 — ${missing.join(", ")}을(를) 입력해 주세요.`
               : "비공개 상태입니다. 메인에는 기존 화면이 그대로 나옵니다."}
+          {" "}배우 계약 기간에만 공개하세요.
+          {cfg.topBanner === "existing" && (
+            <> 기존 배너는 <a href="/admin/main/home?tab=visual" className="underline text-blue-600">슬라이딩</a>에서 편집합니다.</>
+          )}
         </p>
-      </Card>
+      </div>
 
+      <MagazineVersions
+        current={cfg}
+        dirty={dirty}
+        onLoad={(loaded) => {
+          // 불러온 버전의 사진 모음까지 그대로 저장되도록 전부 "직접 고침"으로 표시한다
+          galleryTouched.current = new Set(loaded.chapters.map((c) => c.id));
+          update({ ...loaded, enabled: cfg.enabled, topBanner: cfg.topBanner });
+        }}
+      />
+
+      {/* 섹션 탭 */}
+      <nav aria-label="매거진 구간" className="flex flex-wrap gap-2">
+        {tabs.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            aria-current={active === t.id ? "true" : undefined}
+            onClick={() => setActive(t.id)}
+            className={`flex min-h-10 items-center gap-2 rounded-lg border px-4 text-sm font-semibold ${active === t.id ? "border-blue-600 bg-blue-600 text-white" : "border-gray-200 bg-white text-gray-600 hover:bg-gray-50"}`}
+          >
+            <span aria-label={stateOf(t)} className={`h-2 w-2 rounded-full ${t.shown && t.done ? (active === t.id ? "bg-white" : "bg-blue-600") : "bg-gray-300"}`} />
+            {t.label}
+          </button>
+        ))}
+      </nav>
+
+      <div className="flex flex-col gap-5 xl:flex-row xl:items-start">
+      <div className="w-full min-w-0 space-y-5 xl:flex-1">
       {/* 커버 */}
-      <Card title="커버" desc={cfg.topBanner === "existing" ? "지금은 '기존 배너'가 상단이라 커버는 사용되지 않습니다. (공개 설정에서 전환)" : "첫 화면. 배우 정면 포트레이트 1장(A컷)을 쓰세요. 이미지에는 글자를 넣지 말고 아래 칸에 입력합니다."}>
-        <ImageField label="커버 이미지" kind="large" mobile multi spec={SPEC.coverPc} mobileSpec={SPEC.coverMobile} image={cfg.cover.image} onChange={(image) => update({ cover: { ...cfg.cover, image } })}
-          below={
-          <>
-            <div className="grid grid-cols-2 gap-3">
+      <div className={`space-y-5 ${active === "커버" ? "" : "hidden"}`}>
+        <Card id="커버" title="커버 이미지" desc="배우 정면 포트레이트 1장(A컷). 이미지에는 글자를 넣지 말고 아래 '문구'에 입력합니다.">
+          <div className="grid gap-4 sm:grid-cols-[minmax(0,2.3fr)_minmax(0,1fr)] sm:items-start">
+            <CoverSlot title="PC (16:9)" ratio="16 / 9" spec={SPEC.coverPc} kind="large" url={cover.url} position={cover.position}
+              onUrl={(u) => setCoverImage({ url: u })} onPosition={(p) => setCoverImage({ position: p })}
+              onRemove={() => { if (confirm("커버 이미지를 삭제할까요? 추가 사진도 함께 삭제됩니다.")) update({ cover: { ...cfg.cover, image: { url: "", alt: cover.alt } } }); }} />
+            <CoverSlot title="모바일 (9:16)" ratio="9 / 16" spec={SPEC.coverMobile} kind="medium" url={cover.mobileUrl} position={cover.mobilePosition}
+              onUrl={(u) => setCoverImage({ mobileUrl: u })} onPosition={(p) => setCoverImage({ mobilePosition: p })}
+              onRemove={() => setCoverImage({ mobileUrl: undefined })} />
+          </div>
+        </Card>
+        <Card id="커버" title="문구" desc="커버 이미지 위에 노출됩니다.">
+          <div className="grid gap-3 sm:grid-cols-2">
             <Text label="배우 이름 (필수)" value={cfg.cover.actorName} onChange={(v) => update({ cover: { ...cfg.cover, actorName: v } })} />
             <Text label="이름 위 문구" value={cfg.cover.eyebrow} placeholder="WORKUP with" onChange={(v) => update({ cover: { ...cfg.cover, eyebrow: v } })} />
             <Text label="이슈 표기" value={cfg.issue.label} placeholder="ISSUE 01" onChange={(v) => update({ issue: { ...cfg.issue, label: v } })} />
             <Text label="시즌 표기 (PC만)" value={cfg.issue.season} placeholder="2026 SUMMER CAMPAIGN" onChange={(v) => update({ issue: { ...cfg.issue, season: v } })} />
-            </div>
-            <Text label="배우 한마디 (인용구)" multiline rows={2} value={cfg.cover.quote} onChange={(v) => update({ cover: { ...cfg.cover, quote: v } })} />
-            <Text label="우측 상단 목차 (PC만, 한 줄에 하나 · 비우면 목차에 맞춰 자동)" placeholder="비워 두면 섹션 순서·목차에 맞춰 자동으로 채워집니다" multiline rows={2} value={cfg.cover.coverLines.join("\n")} onChange={(v) => update({ cover: { ...cfg.cover, coverLines: v.split("\n") } })} />
-          </>
-        }
-        />
-      </Card>
+          </div>
+          <Text label="배우 한마디 (인용구)" multiline rows={2} value={cfg.cover.quote} onChange={(v) => update({ cover: { ...cfg.cover, quote: v } })} />
+          <Text label="우측 상단 목차 (PC만, 한 줄에 하나 · 비우면 목차에 맞춰 자동)" placeholder="비워 두면 섹션 순서·목차에 맞춰 자동으로 채워집니다" multiline rows={4} value={cfg.cover.coverLines.join("\n")} onChange={(v) => update({ cover: { ...cfg.cover, coverLines: v.split("\n") } })} />
+        </Card>
+        {cover.url && (
+          <Card id="커버" title="무작위 노출 추가 사진">
+            <Toggle checked={!!cover.random} onChange={(v) => setCoverImage({ random: v || undefined })} label="방문할 때마다 사진을 무작위로 노출 (위 사진 + 아래 추가 사진 중 1장)" />
+            <PhotoGrid label="PC" kind="large" spec={SPEC.coverPc} images={cover.more ?? []} onChange={(more) => setCoverImage({ more: more.length ? more : undefined })} />
+            <PhotoGrid label="모바일" hint="없으면 PC 사진을 잘라서 사용" kind="medium" spec={SPEC.coverMobile} images={cover.mobileMore ?? []} onChange={(m) => setCoverImage({ mobileMore: m.length ? m : undefined })} />
+          </Card>
+        )}
+      </div>
 
       {/* 섹션 순서 · 접기 */}
       <Card id="섹션 순서" title="섹션 순서 · 목차 (In this issue)" desc="커버 다음 구간의 순서와 노출 여부를 정합니다. 커버 아래 목차는 이 순서를 그대로 따라 자동으로 만들어지고, 노출을 끈 구간은 화면과 목차에서 함께 빠집니다. 목차에 적힐 문구는 각 줄에서 바로 고칠 수 있습니다.">
@@ -1404,16 +1569,31 @@ export default function MagazineTab() {
       {cfg.sectionOrder.map((k) => (
         <Fragment key={k}>{isDividerKey(k) ? null : k === "videos" ? videosBlockNode : sectionBlocks[k]}</Fragment>
       ))}
+      </div>
 
-      {/* 하단 고정 저장 바 */}
-      <div className="fixed bottom-0 inset-x-0 z-30 bg-white/95 border-t border-gray-200 px-6 py-3 flex items-center justify-end gap-3">
-        {msg && <span className={`text-sm ${msg.type === "ok" ? "text-green-600" : "text-red-500"}`}>{msg.text}</span>}
-        {dirty && !msg && <span className="text-sm text-amber-600">저장하지 않은 변경사항이 있습니다.</span>}
-        <button type="button" onClick={save} disabled={saving || !dirty} className="bg-blue-600 text-white text-sm font-semibold px-6 py-2.5 rounded-lg hover:bg-blue-700 disabled:opacity-40">
-          {saving ? "저장 중…" : "저장"}
-        </button>
+      {active === "커버" && (
+        <aside className="w-full space-y-5 xl:sticky xl:top-16 xl:w-[36%] xl:flex-shrink-0">
+          <CoverPreview cfg={cfg} />
+          <div className="rounded-xl border border-gray-200 bg-white p-4">
+            <div className="mb-1 flex items-center justify-between">
+              <h2 className="text-[15px] font-bold text-gray-900">공개 전 확인</h2>
+              <span className="text-xs font-semibold text-blue-700">{tabs.filter((t) => t.shown && t.done).length} / {tabs.filter((t) => t.shown).length} 완료</span>
+            </div>
+            <ul>
+              {tabs.map((t) => (
+                <li key={t.id} className="border-b border-gray-100 last:border-0">
+                  <button type="button" onClick={() => setActive(t.id)} className="flex min-h-11 w-full items-center justify-between text-left text-sm text-gray-700 hover:text-blue-700">
+                    {t.label}
+                    <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${stateOf(t) === "완료" ? "bg-green-50 text-green-700" : stateOf(t) === "비어 있음" ? "bg-amber-50 text-amber-700" : "bg-gray-100 text-gray-500"}`}>{stateOf(t)}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </aside>
+      )}
       </div>
     </div>
-    </CollapseCtx.Provider>
+    </SectionCtx.Provider>
   );
 }

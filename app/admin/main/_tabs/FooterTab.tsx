@@ -125,8 +125,7 @@ export default function FooterManagePage() {
     <div>
       <div className="flex items-center justify-between mb-4">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900">푸터·고객센터·약관 관리</h1>
-          <p className="mt-1 text-sm text-gray-500">하단 푸터 정보, 고객센터(1:1) 안내, 이용약관/개인정보처리방침을 관리합니다.</p>
+          <h2 className="sr-only">푸터·고객센터·약관 관리</h2>
         </div>
         {toast && <span className="text-sm font-medium text-green-600">{toast}</span>}
       </div>
@@ -136,7 +135,7 @@ export default function FooterManagePage() {
         {TABS.map((t) => (
           <button key={t.key} onClick={() => setTab(t.key)}
             className={`px-4 py-2.5 text-sm font-medium border-b-2 transition-colors ${
-              tab === t.key ? "border-slate-800 text-slate-900" : "border-transparent text-gray-500 hover:text-gray-700"
+              tab === t.key ? "border-blue-600 text-slate-900" : "border-transparent text-gray-500 hover:text-gray-700"
             }`}>
             {t.label}
           </button>

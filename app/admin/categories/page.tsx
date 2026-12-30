@@ -123,8 +123,7 @@ export default function CategoriesPage() {
       {/* 페이지 헤더 */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900">카테고리 관리</h1>
-          <p className="text-sm text-gray-500 mt-1">대카테고리 · 중카테고리 2단계 구조. 변경 후 저장을 눌러주세요.</p>
+          <h1 className="text-xl font-bold text-slate-900">카테고리 관리</h1>
         </div>
         <div className="flex items-center gap-3">
           {saveMsg && (
@@ -163,7 +162,7 @@ export default function CategoriesPage() {
                     onChange={(e) => setEditMainVal(e.target.value)}
                     onBlur={() => commitEditMain(catIdx)}
                     onKeyDown={(e) => { if (e.key === "Enter") commitEditMain(catIdx); if (e.key === "Escape") setEditingMain(null); }}
-                    className="flex-1 border border-[#303236] px-3 py-1.5 text-sm font-bold text-[#303236] focus:outline-none rounded-lg"
+                    className="flex-1 border border-blue-600 px-3 py-1.5 text-sm font-bold text-[#303236] focus:outline-none rounded-lg"
                   />
                 ) : (
                   <button onClick={() => startEditMain(catIdx)}
@@ -209,7 +208,7 @@ export default function CategoriesPage() {
                     onChange={(e) => setNewSubInputs((p) => ({ ...p, [catIdx]: e.target.value }))}
                     onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addSub(catIdx); } }}
                     placeholder={`"${cat.name}" 하위 카테고리 추가`}
-                    className="flex-1 border border-gray-200 px-3 py-2 text-[13px] focus:outline-none focus:border-[#303236] rounded-lg"
+                    className="flex-1 border border-gray-200 px-3 py-2 text-[13px] focus:outline-none focus:border-blue-600 rounded-lg"
                   />
                   <button type="button" onClick={() => addSub(catIdx)}
                     className="px-4 py-2 bg-gray-100 text-gray-700 text-[13px] hover:bg-gray-200 transition-colors rounded-lg font-medium">
@@ -231,7 +230,7 @@ export default function CategoriesPage() {
             onChange={(e) => setNewMain(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addMainCat(); } }}
             placeholder="새 대카테고리 이름 (예: 안전용품)"
-            className="flex-1 border border-gray-200 px-3 py-2 text-[13px] focus:outline-none focus:border-[#303236] rounded-lg"
+            className="flex-1 border border-gray-200 px-3 py-2 text-[13px] focus:outline-none focus:border-blue-600 rounded-lg"
           />
           <button type="button" onClick={addMainCat}
             className="px-5 py-2 bg-[#303236] text-white text-[13px] font-semibold hover:bg-[#243d5e] transition-colors rounded-lg">

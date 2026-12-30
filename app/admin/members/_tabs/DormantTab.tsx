@@ -1,9 +1,9 @@
 "use client";
 import { useEffect, useState, useMemo, useCallback } from "react";
-import Link from "next/link";
 import TempPasswordModal from "@/components/admin/TempPasswordModal";
 import { isDormantCandidate } from "@/lib/member-dormancy";
 import { kstDate } from "@/lib/kst";
+import { BTN_DANGER_TEXT, BTN_PRIMARY, CARD, CHECK, EMPTY, FIELD, Grade, InactiveChips, ROW, Segmented, StatusPill, TABLE_CARD, THEAD } from "./ui";
 
 interface Member {
   id: number;
@@ -51,10 +51,13 @@ export default function DormantTab() {
   const [view, setView] = useState<"target" | "dormant">("target");
   const targetCount = useMemo(() => members.filter(m => isDormantCandidate(m)).length, [members]);
   const dormantCount = useMemo(() => members.filter(m => m.status === "dormant").length, [members]);
-  const dormant = useMemo(
-    () => members.filter(m => (view === "target" ? isDormantCandidate(m) : m.status === "dormant")),
-    [members, view],
-  );
+  const [search, setSearch] = useState("");
+  const dormant = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return members
+      .filter(m => (view === "target" ? isDormantCandidate(m) : m.status === "dormant"))
+      .filter(m => !q || [m.name, m.email, m.phone ?? ""].some(v => v.toLowerCase().includes(q)));
+  }, [members, view, search]);
   const switchView = (v: "target" | "dormant") => { setView(v); setSelected(new Set()); };
 
   const allSel   = dormant.length > 0 && dormant.every(m => selected.has(m.id));
@@ -128,147 +131,90 @@ export default function DormantTab() {
     setSelected(new Set()); load();
   };
 
+  const restoreOne = async (m: Member) => {
+    const res = await fetch(`/api/admin/members/${m.id}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...m, status: "active" }),
+    });
+    showMsg(res.ok ? `"${m.name}" 복원됐습니다.` : "복원에 실패했습니다."); load();
+  };
+  const deleteOne = async (m: Member) => {
+    if (!confirm(`"${m.name}"을 삭제하시겠습니까?`)) return;
+    const res = await fetch(`/api/admin/members/${m.id}`, { method: "DELETE" });
+    showMsg(res.ok ? "삭제됐습니다." : "삭제에 실패했습니다."); load();
+  };
+
   return (
-    <div className="space-y-5">
-      <div className="flex items-center justify-between">
-        <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-          <div>
-            <h1 className="text-xl font-bold text-gray-900">휴면회원 관리</h1>
-          </div>
-          <p className="text-sm text-gray-400">
-            {view === "target" ? "1년 이상 미접속한 휴면 대상 —" : "이미 휴면 처리된 회원 —"}&nbsp;
-            <span className="font-bold text-amber-600">{dormant.length}</span>명
-          </p>
-        </div>
-        <div className="flex gap-2">
-          {([["target", `휴면 대상 ${targetCount}`], ["dormant", `휴면 회원 ${dormantCount}`]] as const).map(([k, label]) => (
-            <button key={k} onClick={() => switchView(k)} aria-pressed={view === k}
-              className={`min-h-[44px] px-4 text-[14px] font-semibold rounded border ${view === k ? "bg-[#303236] text-white border-[#303236]" : "bg-white text-gray-600 border-gray-200 hover:border-gray-400"}`}>
-              {label}
+    <div className="space-y-3">
+      <h2 className="sr-only">휴면회원 관리</h2>
+      <InactiveChips current="dormant" members={members} />
+
+      {msg && <div role="status" className="rounded-lg border border-green-200 bg-green-50 px-4 py-2 text-sm text-green-700">{msg}</div>}
+
+      <div className={`${CARD} flex flex-wrap items-center gap-2 p-2`}>
+        <Segmented label="휴면 보기" value={view} onChange={switchView}
+          options={[["target", "휴면 대상", targetCount], ["dormant", "휴면 처리됨", dormantCount]]} />
+        {/* 검색어를 바꾸면 안 보이는 회원이 선택된 채 남지 않도록 선택을 비운다 */}
+        <input aria-label="검색어" value={search} onChange={e => { setSearch(e.target.value); setSelected(new Set()); }}
+          placeholder="이름·이메일·연락처 검색" className={`${FIELD} min-w-[160px] max-w-72 flex-1`} />
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          {selected.size > 0 && <span className="text-xs font-semibold text-slate-700">선택 {selected.size}명</span>}
+          {view === "target" ? (
+            <button type="button" onClick={markSelectedDormant} disabled={!selected.size || marking} className={BTN_PRIMARY}>
+              {marking ? "처리 중..." : "휴면 처리"}
             </button>
-          ))}
+          ) : (
+            <button type="button" onClick={bulkRestore} disabled={!selected.size} className={BTN_PRIMARY}>활성 복원</button>
+          )}
+          <button type="button" onClick={bulkDelete} disabled={!selected.size} className={BTN_DANGER_TEXT}>삭제</button>
         </div>
       </div>
 
-      {msg && <div className="px-5 py-3 bg-green-50 border border-green-200 text-green-700 text-base rounded-lg">{msg}</div>}
-
-      {/* 안내 — 기본 접힘 */}
-      <details className="group bg-amber-50 border border-amber-200 rounded-xl">
-        <summary className="flex items-center gap-3 min-h-[44px] px-5 py-2 cursor-pointer list-none [&::-webkit-details-marker]:hidden">
-          <span className="text-xl">💤</span>
-          <span className="text-base font-bold text-amber-800">휴면 회원 기준</span>
-          <span className="ml-auto text-amber-600 text-sm transition-transform group-open:rotate-180">▼</span>
-        </summary>
-        <div className="px-5 pb-4 pl-14">
-          <ul className="text-[14px] text-amber-700 space-y-0.5 list-disc list-inside">
-            <li>휴면 대상: 활성 회원 중 마지막 접속일(접속 기록이 없으면 가입일)로부터 1년 이상 경과한 회원 (관리자 등급 제외)</li>
-            <li>휴면 대상에서 회원을 선택해 &ldquo;선택 휴면 처리&rdquo;를 누르면 휴면으로 전환됩니다. 자동 전환은 하지 않습니다.</li>
-          </ul>
-          <p className="text-[13px] text-amber-600 mt-1.5">휴면 회원은 로그인하면 자동으로 활성 복원되며, 복원 버튼으로 직접 활성화할 수도 있습니다.</p>
-        </div>
-      </details>
+      <p className="text-xs text-slate-500">
+        휴면 대상은 1년 이상 미접속한 활성 회원(관리자 제외)입니다. 자동 전환하지 않으며, 휴면 회원이 로그인하면 활성으로 복원됩니다.
+      </p>
 
       {loading ? (
-        <div className="flex items-center gap-3 py-20 text-base text-gray-400">
-          <span className="w-6 h-6 border-2 border-[#E5541B] border-t-transparent rounded-full animate-spin" />
-          불러오는 중...
-        </div>
+        <div className={EMPTY}>불러오는 중...</div>
       ) : (
-        <div className="bg-white border border-gray-200 rounded-xl shadow-sm overflow-hidden">
-          {/* 일괄 작업 */}
-          <div className="flex items-center gap-3 px-5 py-3 border-b border-gray-200 bg-gray-50">
-            {selected.size > 0 && <span className="text-[15px] font-bold text-[#303236] mr-1">{selected.size}명 선택</span>}
-            {view === "target" ? (
-              <button onClick={markSelectedDormant} disabled={!selected.size || marking}
-                className="px-4 py-1.5 text-[14px] font-bold bg-amber-500 text-white hover:bg-amber-600 disabled:opacity-40 rounded">
-                {marking ? "처리 중..." : "선택 휴면 처리"}
-              </button>
-            ) : (
-              <button onClick={bulkRestore} disabled={!selected.size}
-                className="px-4 py-1.5 text-[14px] border border-emerald-300 bg-white text-emerald-600 hover:bg-emerald-50 disabled:opacity-40 rounded">
-                활성 복원
-              </button>
-            )}
-            <button onClick={bulkDelete} disabled={!selected.size}
-              className="px-4 py-1.5 text-[14px] border border-red-200 bg-white text-red-500 hover:bg-red-50 disabled:opacity-40 rounded">
-              삭제
-            </button>
-            <Link href="/admin/members?tab=inactive&sub=withdrawn"
-              className="ml-auto inline-flex items-center min-h-[36px] px-4 text-[14px] font-semibold border border-gray-300 bg-white text-gray-700 hover:bg-gray-100 rounded">
-              탈퇴 회원 →
-            </Link>
-          </div>
-
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead className="bg-gray-50 border-b border-gray-200">
+        <div className={TABLE_CARD}>
+          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="휴면 회원 표">
+            <table className="w-full min-w-[860px] table-fixed">
+              <thead className={THEAD}>
                 <tr>
-                  <th className="px-3 py-4 w-10">
-                    <input type="checkbox" checked={allSel} onChange={toggleAll}
-                      className="w-[18px] h-[18px] accent-[#303236] cursor-pointer" />
-                  </th>
-                  {["이름", "이메일", "연락처", "등급", "상태", "마지막 접속", "가입일", "휴면 기간", "관리"].map(h => (
-                    <th key={h} className={`px-3 py-4 text-[13px] font-bold text-gray-500 uppercase tracking-wide whitespace-nowrap ${h === "관리" ? "text-right" : "text-left"}`}>{h}</th>
-                  ))}
+                  <th scope="col" className="w-10"><input type="checkbox" checked={allSel} onChange={toggleAll} aria-label="전체 선택" className={CHECK} /></th>
+                  <th scope="col" className="w-28">이름</th>
+                  <th scope="col">이메일</th>
+                  <th scope="col" className="w-32">연락처</th>
+                  <th scope="col" className="w-22">등급</th>
+                  <th scope="col" className="w-24">마지막 접속</th>
+                  <th scope="col" className="w-24">미접속 일수</th>
+                  <th scope="col" className="w-20">상태</th>
+                  <th scope="col" className="w-48">관리</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-100">
+              <tbody>
                 {dormant.length === 0 ? (
-                  <tr><td colSpan={10} className="py-20 text-center text-[15px] text-gray-400">
-                    {view === "target" ? "휴면 대상 회원이 없습니다." : "휴면 회원이 없습니다."}
-                  </td></tr>
+                  <tr><td colSpan={9} className={EMPTY}>{view === "target" ? "휴면 대상 회원이 없습니다." : "휴면 회원이 없습니다."}</td></tr>
                 ) : dormant.map(m => {
                   const days = daysSince(m.last_login_at ?? m.created_at);
                   return (
-                    <tr key={m.id} className={selected.has(m.id) ? "bg-amber-50/60" : "hover:bg-gray-50 transition-colors"}>
-                      <td className="px-4 py-4">
-                        <input type="checkbox" checked={selected.has(m.id)} onChange={() => toggleOne(m.id)}
-                          className="w-[18px] h-[18px] accent-[#303236] cursor-pointer" />
-                      </td>
-                      <td className="px-3 py-4 text-[15px] font-bold text-gray-900 whitespace-nowrap">{m.name}</td>
-                      <td className="px-3 py-4 text-[15px] text-gray-600 max-w-[220px] truncate" title={m.email}>{m.email}</td>
-                      <td className="px-3 py-4 text-[14px] text-gray-500 whitespace-nowrap">{m.phone ?? "-"}</td>
-                      <td className="px-3 py-4">
-                        <span className="inline-block whitespace-nowrap px-2.5 py-1 text-[12px] font-bold rounded-full bg-gray-100 text-gray-600">{m.grade}</span>
-                      </td>
-                      <td className="px-3 py-4">
-                        <span className={`inline-block whitespace-nowrap px-2.5 py-1 text-[12px] font-bold rounded-full ${m.status === "dormant" ? "bg-amber-100 text-amber-700" : "bg-gray-100 text-gray-500"}`}>
-                          {m.status === "dormant" ? "휴면" : "미접속"}
-                        </span>
-                      </td>
-                      <td className="px-3 py-4 text-[14px] text-gray-400 whitespace-nowrap">{fmtDate(m.last_login_at)}</td>
-                      <td className="px-3 py-4 text-[14px] text-gray-400 whitespace-nowrap">{fmtDate(m.created_at)}</td>
-                      <td className="px-3 py-4">
-                        <span className={`text-[14px] font-bold ${days && days > 730 ? "text-red-500" : "text-amber-600"}`}>
-                          {days != null ? `${days}일` : "-"}
-                        </span>
-                      </td>
-                      <td className="px-3 py-4">
-                        <div className="flex flex-wrap items-center gap-1.5 justify-end min-w-[96px]">
-                          {m.status === "dormant" && (
-                            <button onClick={async () => {
-                              await fetch(`/api/admin/members/${m.id}`, {
-                                method: "PUT",
-                                headers: { "Content-Type": "application/json" },
-                                body: JSON.stringify({ ...m, status: "active" }),
-                              });
-                              showMsg(`"${m.name}" 복원됐습니다.`); load();
-                            }} className="text-[14px] font-semibold text-emerald-600 border border-emerald-200 px-2.5 py-1.5 hover:bg-emerald-50 rounded whitespace-nowrap">
-                              복원
-                            </button>
-                          )}
-                          <button onClick={() => resetPassword(m)} disabled={resettingId === m.id}
-                            className="text-[14px] font-semibold text-amber-600 border border-amber-200 px-2.5 py-1.5 hover:bg-amber-50 disabled:opacity-50 rounded whitespace-nowrap">
-                            {resettingId === m.id ? "변경 중..." : "비밀번호 변경"}
-                          </button>
-                          <button onClick={async () => {
-                            if (!confirm(`"${m.name}"을 삭제하시겠습니까?`)) return;
-                            await fetch(`/api/admin/members/${m.id}`, { method: "DELETE" });
-                            showMsg("삭제됐습니다."); load();
-                          }} className="text-[14px] font-semibold text-red-500 border border-red-200 px-2.5 py-1.5 hover:bg-red-50 rounded whitespace-nowrap">
-                            삭제
-                          </button>
-                        </div>
+                    <tr key={m.id} className={`${ROW} ${selected.has(m.id) ? "bg-blue-50" : "hover:bg-slate-50"}`}>
+                      <td><input type="checkbox" checked={selected.has(m.id)} onChange={() => toggleOne(m.id)} aria-label={`${m.name} 선택`} className={CHECK} /></td>
+                      <td className="truncate font-semibold text-slate-800" title={m.name}>{m.name}</td>
+                      <td className="truncate text-slate-700" title={m.email}>{m.email}</td>
+                      <td className="truncate tabular-nums text-slate-500">{m.phone || "-"}</td>
+                      <td className="truncate"><Grade grade={m.grade} /></td>
+                      <td className="whitespace-nowrap tabular-nums text-slate-500">{fmtDate(m.last_login_at)}</td>
+                      <td className={`whitespace-nowrap font-semibold tabular-nums ${days && days > 730 ? "text-red-500" : "text-slate-600"}`}>{days != null ? `${days}일` : "-"}</td>
+                      <td>{m.status === "dormant" ? <StatusPill status="dormant" /> : <StatusPill status="target" label="미접속" />}</td>
+                      <td className="whitespace-nowrap">
+                        {m.status === "dormant" && <button type="button" onClick={() => restoreOne(m)} className="px-1 text-xs font-semibold text-blue-600 hover:underline">복원</button>}
+                        <button type="button" onClick={() => resetPassword(m)} disabled={resettingId === m.id} className="px-1 text-xs text-slate-600 hover:underline disabled:opacity-40">
+                          {resettingId === m.id ? "변경 중..." : "비밀번호 초기화"}
+                        </button>
+                        <button type="button" onClick={() => deleteOne(m)} className={BTN_DANGER_TEXT}>삭제</button>
                       </td>
                     </tr>
                   );

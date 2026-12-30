@@ -293,7 +293,7 @@ export default function IHBranchMarketingListClient() {
 
       {/* 선택 항목 일괄 변경 — 상태 또는 상태 날짜 */}
       {selected.size > 0 && (
-        <div className="rounded-lg border border-slate-900 bg-slate-900 px-4 py-2.5 mb-3 flex items-center gap-3 flex-wrap">
+        <div className="rounded-lg border border-blue-600 bg-slate-900 px-4 py-2.5 mb-3 flex items-center gap-3 flex-wrap">
           <span className="text-[13.5px] text-white font-semibold">{selected.size}건 선택됨</span>
 
           <div className="flex items-center gap-1.5">

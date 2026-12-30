@@ -2,15 +2,16 @@
 import { useEffect, useState, useCallback, type ReactNode } from "react";
 import Link from "next/link";
 import { useAdminUI } from "./admin-ui-context";
-import { getNavLeafByHref, getRouteLabel } from "./AdminSidebar";
+import { getNavLeafByHref, getRouteLabel, isSuperOnlyHref } from "./AdminSidebar";
+import SuperBadge from "./admin/SuperBadge";
 
 // ─── 통계 타입 ─────────────────────────────────────────────────────────────────
 interface DashStats {
   members:   { total: number; week: number };
   inquiries: { total: number; week: number };
   stores:    { active: number };
-  arrival:   { weekCount: number };
-  recentInquiries: { id: string; name: string; type: string; created_at: string; status?: string }[];
+  arrival:   { weekCount: number; list?: { product_name: string; brand: string | null; arrival_date: string }[] };
+  recentInquiries: { id: string; name: string; title: string; type: string; created_at: string; status?: string }[];
   fetchedAt: string;
 }
 
@@ -30,80 +31,92 @@ function fmtTimeAgo(iso: string) {
   return `${Math.floor(diff / 86400)}일 전`;
 }
 
-function StatCard({ label, main, mainSuffix, sub, href, color }: {
-  label: string; main: number | string; mainSuffix?: string; sub?: string; href: string; color: string;
+const CARD = "rounded-xl border border-[var(--admin-line)] bg-white";
+
+function StatCard({ label, value, unit, sub, href, tone }: {
+  label: string; value: number; unit: string; sub?: string; href: string; tone: string;
 }) {
   return (
-    <Link href={href} className="bg-white rounded-2xl border border-slate-200 p-5 hover:border-blue-300 hover:shadow-md transition-all block">
-      <p className="text-[12px] font-semibold text-slate-400 uppercase tracking-wide mb-3">{label}</p>
-      <p className={`text-[28px] font-black leading-none ${color}`}>
-        {typeof main === "number" ? main.toLocaleString("ko-KR") : main}
-        {mainSuffix && <span className="text-[14px] font-semibold ml-1">{mainSuffix}</span>}
+    <Link href={href} className={`${CARD} block p-4 transition-colors hover:border-blue-300`}>
+      <p className="flex items-center gap-2 text-[13px] font-semibold text-slate-500">
+        <span aria-hidden="true" className={`h-2 w-2 rounded-full ${tone}`} />{label}
       </p>
-      {sub && <p className="text-[12px] text-slate-400 mt-2">{sub}</p>}
+      <p className="mt-2 text-[28px] font-black leading-none text-slate-900">
+        {value.toLocaleString("ko-KR")}<span className="ml-1 text-[14px] font-semibold text-slate-500">{unit}</span>
+      </p>
+      <p className="mt-2 min-h-4 text-[12px] text-slate-400">{sub}</p>
     </Link>
   );
 }
 
-function StatsSection() {
-  const [stats, setStats] = useState<DashStats | null>(null);
-  const [loading, setLoading] = useState(true);
-
-  const load = useCallback(async () => {
-    try {
-      const res = await fetch("/api/admin/dashboard-stats");
-      if (res.ok) setStats(await res.json());
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => { load(); }, [load]);
-
-  if (loading) return (
-    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-8">
-      {[...Array(4)].map((_, i) => (
-        <div key={i} className="bg-white rounded-2xl border border-slate-200 p-5 h-24 animate-pulse" />
-      ))}
+function PanelHead({ title, href }: { title: string; href?: string }) {
+  return (
+    <div className="flex items-center justify-between border-b border-[var(--admin-line)] px-4 py-3">
+      <h2 className="text-[14px] font-bold text-slate-800">{title}</h2>
+      {href && <Link href={href} className="text-[12px] font-semibold text-blue-600 hover:underline">전체 보기</Link>}
     </div>
   );
+}
 
-  if (!stats) return null;
+/** "2026-12-04" → "12/4 (금)" */
+function fmtDay(iso: string) {
+  const [y, m, d] = iso.split("-").map(Number);
+  return `${m}/${d} (${"일월화수목금토"[new Date(y, m - 1, d).getDay()]})`;
+}
 
+function StatsCards({ stats }: { stats: DashStats }) {
   return (
-    <div className="mb-8">
-      {/* 핵심 지표 카드 */}
-      <h2 className="text-[13px] font-bold text-slate-500 uppercase tracking-wider mb-3">현황</h2>
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
-        <StatCard label="신규 회원" main={stats.members.week} mainSuffix="명" sub={`전체 ${stats.members.total.toLocaleString("ko-KR")}명`} href="/admin/members" color="text-slate-800" />
-        <StatCard label="신규 문의" main={stats.inquiries.week} mainSuffix="건" sub={`전체 ${stats.inquiries.total.toLocaleString("ko-KR")}건`} href="/admin/inquiries" color="text-blue-600" />
-        <StatCard label="입고예정 (7일)" main={stats.arrival.weekCount} mainSuffix="건" href="/admin/arrival" color="text-amber-600" />
-        <StatCard label="활성 매장" main={stats.stores.active} mainSuffix="개" href="/admin/stores" color="text-emerald-600" />
-      </div>
-
-      {/* 최근 문의 */}
-      {stats.recentInquiries.length > 0 && (
-        <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
-          <div className="flex items-center justify-between px-5 py-3 border-b border-slate-100">
-            <p className="text-[13px] font-bold text-slate-700">최근 문의</p>
-            <Link href="/admin/inquiries" className="text-[11px] text-blue-500 hover:underline">전체 보기 →</Link>
-          </div>
-          <div className="divide-y divide-slate-50">
-            {stats.recentInquiries.map(q => (
-              <Link key={q.id} href="/admin/inquiries" className="flex items-center justify-between px-5 py-3 hover:bg-slate-50 transition-colors">
-                <div className="flex items-center gap-3">
-                  <span className="px-2 py-0.5 bg-blue-50 text-blue-600 text-[10px] font-bold rounded">
-                    {INQUIRY_TYPE[q.type] ?? q.type}
-                  </span>
-                  <span className="text-[13px] text-slate-700">{q.name}</span>
-                </div>
-                <span className="text-[11px] text-slate-400">{fmtTimeAgo(q.created_at)}</span>
-              </Link>
-            ))}
-          </div>
-        </div>
-      )}
+    <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <StatCard label="신규 문의 (7일)" value={stats.inquiries.week} unit="건" sub={`전체 ${stats.inquiries.total.toLocaleString("ko-KR")}건`} href="/admin/inquiries" tone="bg-amber-500" />
+      <StatCard label="입고예정 (7일)" value={stats.arrival.weekCount} unit="건" href="/admin/arrival" tone="bg-blue-600" />
+      <StatCard label="활성 매장" value={stats.stores.active} unit="개" href="/admin/stores" tone="bg-emerald-500" />
+      <StatCard label="신규 회원 (7일)" value={stats.members.week} unit="명" sub={`전체 ${stats.members.total.toLocaleString("ko-KR")}명`} href="/admin/members" tone="bg-slate-400" />
     </div>
+  );
+}
+
+function ArrivalPanel({ list }: { list: NonNullable<DashStats["arrival"]["list"]> }) {
+  return (
+    <section className={`${CARD} overflow-hidden`}>
+      <PanelHead title="입고 예정 (7일)" href="/admin/arrival" />
+      {list.length === 0 ? (
+        <p className="px-4 py-6 text-center text-[13px] text-slate-400">7일 안에 예정된 입고가 없습니다.</p>
+      ) : (
+        <ul className="divide-y divide-slate-100">
+          {list.map((p, i) => (
+            <li key={i} className="flex items-center gap-3 px-4 py-2.5 text-[13px]">
+              <span className="w-20 shrink-0 font-semibold text-blue-700">{fmtDay(p.arrival_date)}</span>
+              <span className="w-24 shrink-0 truncate text-slate-500">{p.brand}</span>
+              <span className="min-w-0 flex-1 truncate text-slate-800">{p.product_name}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function InquiryPanel({ list }: { list: DashStats["recentInquiries"] }) {
+  return (
+    <section className={`${CARD} overflow-hidden`}>
+      <PanelHead title="최근 문의" href="/admin/inquiries" />
+      {list.length === 0 ? (
+        <p className="px-4 py-6 text-center text-[13px] text-slate-400">최근 문의가 없습니다.</p>
+      ) : (
+        <ul className="divide-y divide-slate-100">
+          {list.map(q => (
+            <li key={q.id}>
+              <Link href="/admin/inquiries" className="flex items-center gap-3 px-4 py-2.5 transition-colors hover:bg-slate-50">
+                <span className="shrink-0 rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-bold text-blue-700">{INQUIRY_TYPE[q.type] ?? q.type}</span>
+                <span className="min-w-0 flex-1 truncate text-[13px] text-slate-800">{q.title}</span>
+                <span className="hidden max-w-32 shrink-0 truncate text-[12px] text-slate-500 sm:inline">{q.name}</span>
+                <span className="shrink-0 text-[12px] text-slate-400">{fmtTimeAgo(q.created_at)}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 
@@ -111,12 +124,10 @@ const LS_VISITS = "admin.visits.v1";
 
 // 즐겨찾기·방문 기록이 전혀 없을 때 보여줄 기본 바로가기
 const DEFAULT_HREFS = [
-  "/admin/products",
-  "/admin/stores",
-  "/admin/inquiries",
-  "/admin/members",
-  "/admin/main/home",
-  "/admin/analytics",
+  "/admin/arrival",
+  "/admin/pass",
+  "/admin/main/popups",
+  "/admin/marketing-support",
 ];
 
 const FALLBACK_ICON = (
@@ -126,8 +137,19 @@ const FALLBACK_ICON = (
   </svg>
 );
 
+// 메뉴에 없는 화면을 즐겨찾기한 경우의 이름
+const EXTRA_LABELS: Record<string, string> = {
+  "/admin/main/editorial": "기획전 편집",
+  "/admin/fix-log": "오류 수정 내역",
+  "/admin/stores/analytics": "방문 분석",
+  "/admin/members/list": "회원 조회",
+  "/notices": "공지사항",
+};
+
 function resolve(href: string): { label: string; icon: ReactNode } {
   const leaf = getNavLeafByHref(href) || getNavLeafByHref(href.split("?")[0]);
+  const extra = EXTRA_LABELS[href];
+  if (extra) return { label: extra, icon: leaf?.icon ?? FALLBACK_ICON };
   if (leaf) return { label: leaf.label, icon: leaf.icon };
   const [path, query = ""] = href.split("?");
   return { label: getRouteLabel(path, query), icon: FALLBACK_ICON };
@@ -144,6 +166,23 @@ function StarIcon() {
 export default function AdminDashboard() {
   const { favorites, tabs, selectTab } = useAdminUI();
   const [visits, setVisits] = useState<Record<string, number>>({});
+  const [stats, setStats] = useState<DashStats | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [today, setToday] = useState("");
+
+  const load = useCallback(async () => {
+    try {
+      const res = await fetch("/api/admin/dashboard-stats");
+      if (res.ok) setStats(await res.json());
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    load();
+    setToday(new Date().toLocaleDateString("ko-KR", { year: "numeric", month: "long", day: "numeric", weekday: "long" }));
+  }, [load]);
 
   useEffect(() => {
     try {
@@ -172,79 +211,70 @@ export default function AdminDashboard() {
     count: Number(visits[href.split("?")[0]]) || Number(visits[href]) || 0,
   }));
 
-  const recent = [...tabs].reverse().slice(0, 10);
+  const recent = [...tabs].reverse().slice(0, 8);
 
   return (
-    <div className="max-w-6xl">
-      {/* 헤더 */}
-      <div className="mb-7">
-        <h1 className="text-2xl font-bold text-slate-800">대시보드</h1>
-        <p className="text-slate-500 mt-1 text-sm">자주 쓰는 메뉴를 한 곳에 모았습니다.</p>
+    <div className="max-w-7xl">
+      <div className="mb-4">
+        <h1 className="text-2xl font-bold text-slate-900">대시보드</h1>
+        <p className="mt-1 min-h-4 text-sm text-slate-500">{today}</p>
       </div>
 
-      {/* 핵심 지표 */}
-      <StatsSection />
-
-      {/* 안내 (즐겨찾기 없을 때) */}
-      {usingDefaults && (
-        <div className="mb-6 flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
-          <span className="text-amber-500 mt-0.5"><StarIcon /></span>
-          <p className="text-[13px] text-amber-800 leading-relaxed">
-            왼쪽 메뉴에 마우스를 올리면 나타나는 <b>별표(⭐)</b>를 누르면, 그 메뉴가 여기 <b>자주 쓰는 메뉴</b>로 고정됩니다.
-            지금은 기본 바로가기를 보여드립니다.
-          </p>
+      {loading ? (
+        <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {[...Array(4)].map((_, i) => <div key={i} className={`${CARD} h-28 animate-pulse`} />)}
         </div>
+      ) : stats ? (
+        <StatsCards stats={stats} />
+      ) : (
+        <p className={`${CARD} mb-4 px-4 py-3 text-[13px] text-slate-500`}>현황을 불러오지 못했습니다.</p>
       )}
 
-      {/* 자주 쓰는 메뉴 */}
-      <section className="mb-8">
-        <h2 className="text-[13px] font-bold text-slate-500 uppercase tracking-wider mb-3">
-          {usingDefaults ? "바로가기" : "자주 쓰는 메뉴"}
-        </h2>
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
-          {cards.map((c) => (
-            <Link
-              key={c.href}
-              href={c.href}
-              className="group relative flex flex-col gap-3 bg-white rounded-2xl border border-slate-200 p-5 hover:border-blue-300 hover:shadow-md transition-all"
-            >
-              <div className="w-11 h-11 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center group-hover:bg-blue-600 group-hover:text-white transition-colors">
-                {c.icon}
-              </div>
-              <div className="min-w-0">
-                <p className="font-semibold text-slate-800 text-[15px] truncate">{c.label}</p>
-                <p className="text-[12px] mt-0.5 text-slate-400">
-                  {c.count > 0 ? `${c.count}회 방문` : c.favorite ? "즐겨찾기" : "바로가기"}
-                </p>
-              </div>
-              {c.favorite && (
-                <span className="absolute top-4 right-4 text-amber-400">
-                  <StarIcon />
-                </span>
-              )}
-            </Link>
-          ))}
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:items-start">
+        <div className="space-y-4">
+          {stats && <ArrivalPanel list={stats.arrival.list ?? []} />}
+          {stats && <InquiryPanel list={stats.recentInquiries} />}
         </div>
-      </section>
 
-      {/* 최근 본 페이지 */}
-      {recent.length > 0 && (
-        <section>
-          <h2 className="text-[13px] font-bold text-slate-500 uppercase tracking-wider mb-3">최근 본 페이지</h2>
-          <div className="flex flex-wrap gap-2">
-            {recent.map((t) => (
-              <button
-                key={t.href}
-                type="button"
-                onClick={() => selectTab(t.href)}
-                className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2 text-[13px] font-medium text-slate-600 hover:border-blue-300 hover:text-blue-600 transition-colors"
-              >
-                {t.label}
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
+        <div className="space-y-4">
+          <section className={CARD}>
+            <PanelHead title={usingDefaults ? "바로가기" : "자주 쓰는 메뉴"} />
+            <div className="grid grid-cols-2 gap-2 p-3">
+              {cards.map((card) => (
+                <Link key={card.href} href={card.href}
+                  className="relative flex min-w-0 flex-col gap-2 rounded-lg border border-[var(--admin-line)] p-3 transition-colors hover:border-blue-300 hover:bg-blue-50">
+                  <span className="grid h-9 w-9 place-items-center rounded-lg bg-blue-50 text-blue-600">{card.icon}</span>
+                  <span className="flex min-w-0 items-center gap-1.5">
+                    <span className="truncate text-[13px] font-semibold text-slate-800">{card.label}</span>
+                    {isSuperOnlyHref(card.href) && <SuperBadge />}
+                  </span>
+                  {card.favorite && <span className="absolute right-2 top-2 text-amber-500"><StarIcon /></span>}
+                </Link>
+              ))}
+            </div>
+            {usingDefaults && (
+              <p className="px-4 pb-3 text-[12px] leading-relaxed text-slate-400">왼쪽 메뉴의 별표를 누르면 여기에 고정됩니다.</p>
+            )}
+          </section>
+
+          {recent.length > 0 && (
+            <section className={CARD}>
+              <PanelHead title="최근 본 페이지" />
+              <ul className="divide-y divide-slate-100">
+                {recent.map((t) => (
+                  <li key={t.href}>
+                    <button type="button" onClick={() => selectTab(t.href)}
+                      className="flex w-full items-center gap-1.5 px-4 py-2 text-left text-[13px] text-slate-700 transition-colors hover:bg-slate-50 hover:text-blue-700">
+                      <span className="truncate">{t.label}</span>
+                      {isSuperOnlyHref(t.href) && <SuperBadge />}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </div>
+      </div>
     </div>
   );
 }

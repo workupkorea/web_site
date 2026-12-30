@@ -188,7 +188,7 @@ export default function TempNoticeEditModal({
             <input
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="w-full border border-gray-200 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:border-[#303236]"
+              className="w-full border border-gray-200 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:border-blue-600"
             />
           </div>
           <div>
@@ -231,7 +231,7 @@ export default function TempNoticeEditModal({
                 onChange={(e) => setBadgeValue(e.target.value)}
                 placeholder="뱃지 내용 입력 (예: 한정수량)"
                 maxLength={10}
-                className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-[#303236]"
+                className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-blue-600"
               />
             )}
           </div>

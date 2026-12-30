@@ -205,12 +205,12 @@ export default function NoticeProductPicker({ onCreated }: { onCreated?: (id: st
                       value={qName}
                       onChange={(e) => setQName(e.target.value)}
                       placeholder="예: 디트로잇 DT6WUAJP125 라인 플리스 자켓"
-                      className="flex-1 min-w-0 border border-gray-200 rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:border-[#303236]"
+                      className="flex-1 min-w-0 border border-gray-200 rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:border-blue-600"
                     />
                     <button
                       type="button"
                       onClick={() => setArrivalSearchOpen(true)}
-                      className="flex-shrink-0 whitespace-nowrap px-3 py-2.5 text-sm font-semibold text-gray-700 border border-gray-300 rounded-lg hover:border-[#303236] hover:text-[#303236]"
+                      className="flex-shrink-0 whitespace-nowrap px-3 py-2.5 text-sm font-semibold text-gray-700 border border-gray-300 rounded-lg hover:border-blue-600 hover:text-[#303236]"
                     >
                       입고스케쥴 검색
                     </button>
@@ -234,7 +234,7 @@ export default function NoticeProductPicker({ onCreated }: { onCreated?: (id: st
               placeholder="상품명 검색"
               aria-label="상품명 검색"
               title="지점 출고 패스로 등록했던 상품만 표시됩니다."
-              className="flex-1 min-w-0 border border-gray-200 bg-white rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:border-[#303236]"
+              className="flex-1 min-w-0 border border-gray-200 bg-white rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:border-blue-600"
             />
           </div>
           <div className="flex flex-col flex-1 min-h-0 bg-white border border-gray-200 rounded-xl shadow-sm overflow-hidden">

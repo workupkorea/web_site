@@ -176,8 +176,7 @@ export default function InfluencerImportPage() {
       </div>
       <div className="flex items-start justify-between mb-8">
         <div>
-          <h1 className="text-[22px] font-bold text-slate-900">인플루언서 Excel 업로드</h1>
-          <p className="text-[14.5px] text-slate-500 mt-1">엑셀 파일로 여러 인플루언서를 한 번에 등록/수정합니다.</p>
+          <h1 className="text-xl font-bold text-slate-900">인플루언서 Excel 업로드</h1>
         </div>
         <button
           onClick={downloadTemplate}

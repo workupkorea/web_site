@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
 
 export default function Page() {
-  redirect("/admin/main/contents?tab=story");
+  redirect("/admin/main/layout?tab=story");
 }

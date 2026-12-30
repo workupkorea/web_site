@@ -182,19 +182,10 @@ function CatalogImportInner() {
 
   return (
     <div>
-      <div className="flex items-center gap-2 mb-6 text-sm text-gray-500">
-        <Link href={backHref} className="hover:text-gray-900">카탈로그 관리</Link>
-        <span>/</span>
-        <span className="text-gray-900 font-semibold">Excel 대량 업로드</span>
-      </div>
 
       <div className="flex items-start justify-between mb-6">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900">카탈로그 페이지 Excel 업로드</h1>
-          <p className="text-base text-gray-400 mt-1">
-            엑셀로 <b>이미지 페이지</b>·<b>구분 페이지</b>를 한 번에 추가합니다. 기존 페이지 뒤에 순서대로 붙습니다.
-            {brandId && <> · 대상: <b className="text-blue-600">브랜드 id {brandId}</b></>}
-          </p>
+          <h1 className="text-xl font-bold text-slate-900">카탈로그 페이지 Excel 업로드</h1>
         </div>
         <button onClick={downloadTemplate}
           className="flex-shrink-0 flex items-center gap-2 px-5 py-2.5 border-2 border-gray-200 text-sm font-semibold text-gray-700 hover:border-gray-400 transition-colors rounded">
@@ -213,7 +204,7 @@ function CatalogImportInner() {
       {/* 1. 이미지 업로드 */}
       <div className="mb-6">
         <p className="text-sm font-semibold text-slate-700 mb-2">1. 이미지 파일 업로드 {uploadedCount > 0 && <span className="text-emerald-600">· {uploadedCount}개 완료</span>}</p>
-        <div className="bg-white border-2 border-dashed border-gray-300 rounded-xl p-8 text-center cursor-pointer hover:border-[#303236] transition-colors"
+        <div className="bg-white border-2 border-dashed border-gray-300 rounded-xl p-8 text-center cursor-pointer hover:border-blue-600 transition-colors"
           onClick={() => imgRef.current?.click()}>
           <input ref={imgRef} type="file" accept="image/*" multiple onChange={handleImages} className="hidden" />
           {uploading
@@ -225,7 +216,7 @@ function CatalogImportInner() {
       {/* 2. 엑셀 업로드 */}
       <div className="mb-8">
         <p className="text-sm font-semibold text-slate-700 mb-2">2. 엑셀 파일 업로드</p>
-        <div className="bg-white border-2 border-dashed border-gray-300 rounded-xl p-8 text-center cursor-pointer hover:border-[#303236] transition-colors"
+        <div className="bg-white border-2 border-dashed border-gray-300 rounded-xl p-8 text-center cursor-pointer hover:border-blue-600 transition-colors"
           onClick={() => xlsxRef.current?.click()}>
           <input ref={xlsxRef} type="file" accept=".xlsx,.xls,.csv" onChange={handleXlsx} className="hidden" />
           <p className="text-sm font-semibold text-gray-700">{fileName || "Excel 파일을 클릭하여 선택"}</p>

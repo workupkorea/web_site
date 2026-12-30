@@ -34,13 +34,11 @@ export default function Header({
   navItems = DEFAULT_HEADER_NAV.items,
   logo = DEFAULT_LOGO,
   topbarItems = DEFAULT_TOPBAR.items,
-  studioEnabled = true,
   megaBrandsConfig,
 }: {
   navItems?: NavMenuItem[];
   logo?: LogoConfig;
   topbarItems?: TopbarItem[];
-  studioEnabled?: boolean;
   megaBrandsConfig?: MegaBrandsConfig | null;
 }) {
   const [memberSession, setMemberSession] = useState<MemberSession>(undefined as unknown as MemberSession);
@@ -245,17 +243,6 @@ export default function Header({
             </div>
           )}
 
-          {/* 티셔츠 꾸미기 스튜디오 — 관리자에서 활성화 시 노출 */}
-          {studioEnabled && (
-            <Link
-              href="/studio"
-              className={`${oxanium.className} ml-3 xl:ml-5 flex items-center gap-1.5 text-[15px] text-white bg-[#E5541B] hover:brightness-95 px-3.5 py-1.5 rounded-full transition tracking-wide whitespace-nowrap shadow-sm`}
-              style={{ fontWeight: 650 }}
-            >
-              STUDIO
-              <span className="text-[9px] font-bold leading-none bg-white text-[#E5541B] rounded-full px-1 py-[3px]">NEW</span>
-            </Link>
-          )}
         </nav>
 
         {/* 가맹/제휴문의 — 기존 상단 탑배너를 없애고 로고 행에 통합 (모바일도 노출, nav가 없을 때는 ml-auto로 우측 정렬) */}

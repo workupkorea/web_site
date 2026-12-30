@@ -297,8 +297,7 @@ export default function BrandsTab() {
       {/* 헤더 */}
       <div className="flex items-center justify-between mb-6">
         <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-          <h1 className="text-3xl font-bold text-gray-900">브랜드 통합 관리</h1>
-          <p className="text-base text-gray-400">브랜드 정보 · 메가메뉴 이미지 · 카탈로그를 한 곳에서 관리합니다 <span className="font-semibold text-gray-600">전체 {brands.length}개</span> · <span className="font-semibold text-green-600">노출 {brands.filter((b) => b.is_visible !== false).length}개</span></p>
+          <h2 className="sr-only">브랜드 통합 관리</h2>
         </div>
         <div className="flex items-center gap-2">
           <button onClick={() => setShowAddModal(true)} className="flex items-center gap-2 px-4 py-2.5 bg-white border border-gray-300 text-gray-700 text-sm font-semibold rounded-lg hover:bg-gray-50 transition-colors shadow-sm">

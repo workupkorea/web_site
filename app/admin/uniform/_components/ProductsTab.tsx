@@ -144,7 +144,7 @@ export default function ProductsTab({ config, catalog, update }: TabProps) {
           {statusOptions.map((option) => (
             <button
               type="button" key={option.id} aria-pressed={status === option.id} onClick={() => filter(() => setStatus(option.id))}
-              className={`${BUTTON} ${status === option.id ? "!border-slate-900 !bg-slate-900 !text-white" : ""}`}
+              className={`${BUTTON} ${status === option.id ? "!border-blue-600 !bg-blue-600 !text-white" : ""}`}
             >
               {option.label} {rows.filter((row) => matchesStatus(row, option.id)).length}
             </button>

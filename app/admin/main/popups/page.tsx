@@ -11,5 +11,5 @@ const TABS = [
 ] as const;
 
 export default function AdminPopupsPage() {
-  return <AdminTabs basePath="/admin/main/popups" tabs={TABS} />;
+  return <AdminTabs title="팝업 관리" basePath="/admin/main/popups" tabs={TABS} />;
 }

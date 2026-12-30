@@ -16,9 +16,9 @@ export default function DormantNotice() {
 
   if (!count) return null;
   return (
-    <div className="mb-3 flex flex-wrap items-center justify-between gap-2 px-5 py-3 bg-amber-50 border border-amber-200 rounded-lg text-[15px] text-amber-800">
+    <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-1 text-xs text-amber-800">
       <span>1년 이상 미접속한 휴면 대상 회원이 <b>{count}명</b> 있습니다.</span>
-      <Link href="/admin/members?tab=inactive" className="min-h-[44px] inline-flex items-center px-3 font-semibold underline">휴면·탈퇴 탭에서 확인</Link>
+      <Link href="/admin/members?tab=inactive" className="min-h-9 inline-flex items-center px-3 font-semibold underline">휴면·탈퇴 탭에서 확인</Link>
     </div>
   );
 }

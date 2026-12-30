@@ -1,6 +1,5 @@
 "use client";
 import { useState, useRef, useEffect, Fragment } from "react";
-import Link from "next/link";
 import * as XLSX from "xlsx";
 import type { Product } from "@/data/products";
 import { mainCategories as staticMainCategories, subCategoriesByMain as staticSubByMain } from "@/data/products";
@@ -501,9 +500,9 @@ export default function ProductImportPage() {
   // 필수 입력칸 색상 — 비면 빨강, 채워지면 연노랑
   const reqCls = (val: string | undefined) =>
     `w-full border rounded px-2 py-1 text-xs focus:outline-none ${
-      (val ?? "").trim() ? "border-amber-200 bg-amber-50 focus:border-[#303236]" : "border-red-300 bg-red-50 focus:border-red-400"
+      (val ?? "").trim() ? "border-amber-200 bg-amber-50 focus:border-blue-600" : "border-red-300 bg-red-50 focus:border-red-400"
     }`;
-  const optCls = "w-full border border-gray-200 rounded px-2 py-1 text-xs bg-white focus:outline-none focus:border-[#303236]";
+  const optCls = "w-full border border-gray-200 rounded px-2 py-1 text-xs bg-white focus:outline-none focus:border-blue-600";
 
   // 사이즈별 가격 — 체크 시 행 펼침. 끄면 입력값 초기화.
   const [sizePriceOpen, setSizePriceOpen] = useState<Set<number>>(new Set());
@@ -631,7 +630,7 @@ export default function ProductImportPage() {
                       value={row.sizePrices?.find((sp) => sp.size === sz)?.price ?? ""}
                       onChange={(e) => setRowSizePrice(row._row, sz, e.target.value)}
                       placeholder={row.price || "기본가"}
-                      className="w-24 border border-gray-200 rounded px-2 py-1 focus:outline-none focus:border-[#303236]" />
+                      className="w-24 border border-gray-200 rounded px-2 py-1 focus:outline-none focus:border-blue-600" />
                   </label>
                 ))
               )}
@@ -646,15 +645,9 @@ export default function ProductImportPage() {
   return (
     <div>
       {/* 헤더 */}
-      <div className="flex items-center gap-2 mb-6 text-sm text-gray-500">
-        <Link href="/admin/products" className="hover:text-gray-900">제품 관리</Link>
-        <span>/</span>
-        <span className="text-gray-900 font-semibold">Excel 대량 업로드</span>
-      </div>
       <div className="flex items-start justify-between mb-10">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900">Excel 대량 업로드</h1>
-          <p className="text-base text-gray-400 mt-1">엑셀 파일로 여러 제품을 한 번에 등록하거나 수정합니다.</p>
+          <h1 className="text-xl font-bold text-slate-900">Excel 대량 업로드</h1>
         </div>
         <button
           onClick={() => { downloadTemplate(cats).catch(() => alert("템플릿 생성 중 오류가 발생했습니다.")); }}
@@ -669,7 +662,7 @@ export default function ProductImportPage() {
 
       {/* 파일 업로드 영역 */}
       <div
-        className="bg-white border-2 border-dashed border-gray-300 rounded-xl p-14 text-center cursor-pointer hover:border-[#303236] transition-colors mb-8"
+        className="bg-white border-2 border-dashed border-gray-300 rounded-xl p-14 text-center cursor-pointer hover:border-blue-600 transition-colors mb-8"
         onClick={() => fileRef.current?.click()}
       >
         <input ref={fileRef} type="file" accept=".xlsx,.xls,.csv" onChange={handleFile} className="hidden" />

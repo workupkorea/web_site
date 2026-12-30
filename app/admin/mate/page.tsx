@@ -1,6 +1,7 @@
+import type { ReactNode } from "react";
 import type { Metadata } from "next";
-import { mateActivityLabel } from "@/lib/mate-activities";
-import MateActivityTabLabel from "@/components/MateActivityTabLabel";
+import {  } from "@/lib/mate-activities";
+import MateActivitySelector from "@/components/MateActivitySelector";
 import Link from "next/link";
 import MateApplicantsTable from "@/components/MateApplicantsTable";
 import { redirect } from "next/navigation";
@@ -12,8 +13,8 @@ import MateParticipantLink from "@/components/MateParticipantLink";
 import MateCohortSelect from "@/components/MateCohortSelect";
 import MateFilterForm from "@/components/MateFilterForm";
 import MateFeedStyleIcon from "@/components/MateFeedStyleIcon";
-import { getAdminMember, SUPER_ADMIN_GRADE } from "@/lib/admin-auth";
-import MarketingTabs from "../analytics/_tabs/MarketingTabs";
+import { getAdminMember } from "@/lib/admin-auth";
+import AdminSectionNav, { ADMIN_SECTION_NAV_IN_CONTENT } from "@/components/admin/AdminSectionNav";
 import { MATE_APPLICATION_GENDERS, MATE_COHORT_STAGES, MATE_GENDERS, MATE_REGION_PREFIXES, MATE_STATUSES, MATE_STYLES, formatMateDate, formatMatePhone, mateAddressRegion, mateCohortStage, mateRoundStatus, parseRound, seoulDate, MATE_SNS_MAX, type MateApplication, type MateApplicationFilters, type MateCohortStage, type MateRound } from "@/lib/mate";
 import { listMateApplications, listMateRounds } from "@/lib/mate-server";
 import { saveMateRound, saveMateApplicationInfo, updateMateApplication } from "./actions";
@@ -186,7 +187,7 @@ function ApplicantEditForm({ application }: { application: MateApplication }) {
 }
 
 export default async function AdminMatePage({ searchParams }: {
-  searchParams: Promise<{ round?: string; stage?: string; status?: string; feed?: string; gender?: string; region?: string; page?: string; create?: string; activity?: string; activityPage?: string }>;
+  searchParams: Promise<{ round?: string; stage?: string; status?: string; feed?: string; gender?: string; region?: string; page?: string; create?: string; activity?: string; activityPage?: string; area?: string }>;
 }) {
   const admin = await getAdminMember();
   if (!admin) redirect("/member/login?from=admin");
@@ -301,28 +302,12 @@ export default async function AdminMatePage({ searchParams }: {
   if (region) excelQuery.set("region", region);
   const excelHref = `/api/admin/mate/applications?${excelQuery}`;
   const newCohort =<Link href={`${recruitmentHref}&create=1`} className={primaryButton}>새 기수 등록</Link>;
-  const activityTabs = activities.length > 0 ? (
-<nav aria-label="활동 회차 선택" className="flex min-w-0 max-w-full gap-1 overflow-x-auto">
-              {[...activities].reverse().map((activity) => {
-                const active = openedActivity === activity.activity_no;
-                return <Link key={activity.activity_no} href={overviewHref(page, activity.activity_no)} scroll={false} prefetch={false}
-                  aria-current={active ? "page" : undefined} aria-label={mateActivityLabel(activity)} title={`${mateActivityLabel(activity)} · ${activity.product_name}`}
-                  className={`inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-md px-3 text-sm font-bold md:min-h-9 ${active
-                    ? "bg-blue-50 text-blue-900 ring-1 ring-inset ring-blue-800" : "text-slate-600 hover:bg-slate-100"}`}>
-                  <MateActivityTabLabel activity={activity} />
-                </Link>;
-              })}
-            </nav>
-  ) : null;
-  const inlinePanel = openedActivity !== null && selected ? (
-    <ActivityManagement
-      search={{ round: String(selected.round), activity: typeof openedActivity === "number" ? String(openedActivity) : undefined,
-        create: openedActivity === "new" ? "1" : undefined, page: search.activityPage }}
-      embedded={{ tabs: activityTabs, activities: activityList, progress: activityProgress.data ?? [], ratings,
-        href: (activity, pageNumber) => overviewHref(page, activity, pageNumber ? String(pageNumber) : "") }}
-    />
-  ) : null;
-
+  const activityTabs = activities.length > 0 ? (actions: ReactNode) => (
+    <MateActivitySelector activities={activities} progress={activityProgress.data ?? []}
+      opened={typeof openedActivity === "number" ? openedActivity : null} href={(activity) => overviewHref(page, activity)}
+      adding={openedActivity === "new" ? parseRound(search.area) ?? undefined : undefined}
+      addAreaHref={(number) => `${overviewHref(page, "new")}&area=${number}`} actions={actions} />
+  ) : undefined;
   const newRoundSection = (
     <section className={panel}>
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -340,6 +325,7 @@ export default async function AdminMatePage({ searchParams }: {
       title={applicantsTitle}
       quotas={{ outdoor: selected.outdoor_quota, work: selected.work_quota, lifestyle: selected.lifestyle_quota }}
       selectedView={operating}
+      alwaysOpen={operating && typeof openedActivity === "number"}
       filter={<>
       <MateFilterForm>
         <input type="hidden" name="round" value={selected.round} />
@@ -397,14 +383,28 @@ export default async function AdminMatePage({ searchParams }: {
   </section>
   ) : null;
 
+  const scoreSummary = activities.length > 0 && mates && ratings && !ratings.error && selected
+    ? <MateScoreSummary open activities={activities} mates={mates} ratings={ratings.data}
+      note={`${selected.retain_through ? formatMateDate(selected.retain_through) : "활동 종료일"} 종료 후, 보관 동의 메이트만 1년 보관`}
+      emptyText="선정 메이트가 없습니다." />
+    : <p className="text-sm text-slate-500">표시할 평가결과가 없습니다.</p>;
+  const inlinePanel = openedActivity !== null && selected ? (
+    <ActivityManagement
+      search={{ round: String(selected.round), activity: typeof openedActivity === "number" ? String(openedActivity) : undefined,
+        create: openedActivity === "new" ? "1" : undefined, area: search.area }}
+      embedded={{ tabs: activityTabs, activities: activityList, progress: activityProgress.data ?? [], ratings,
+        mates: applicantsSection, mateCount: count, scores: scoreSummary }}
+    />
+  ) : null;
+
   return (
     <>
-    <MarketingTabs active="mate" superAdmin={admin.grade === SUPER_ADMIN_GRADE} />
+    <AdminSectionNav title="메이트 관리" links={[]} className={`${ADMIN_SECTION_NAV_IN_CONTENT} min-h-11`} />
     <MateViewMemory />
     <div className="w-full min-w-0 space-y-3 bg-white p-4 text-slate-900">
       <header className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-slate-200 pb-3">
         <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
-          <h1 className="text-2xl font-black">워크업 메이트 관리</h1>
+          <h2 className="sr-only">워크업 메이트 관리</h2>
           {!creating && <nav aria-label="기수 진행 상태" className="flex max-w-full overflow-x-auto rounded-md border border-slate-200 bg-slate-100 p-0.5">
             {Object.entries(MATE_COHORT_STAGES).map(([key, label]) => <Link key={key} href={`/admin/mate?stage=${key}`}
               aria-current={stage === key ? "page" : undefined}
@@ -452,15 +452,11 @@ export default async function AdminMatePage({ searchParams }: {
           </section>}
           {!creating && selected && stage === "operations" && <MateRoundPickProvider><section className="min-w-0" aria-labelledby="mate-published-activities">
             <h2 id="mate-published-activities" className="sr-only">{selected.round}기 활동 회차</h2>
-            {openedActivity === null && activityTabs}
+            {openedActivity === null && activityTabs?.(null)}
             {(activityList.error || activityProgress.error) &&<p role="alert" className="mt-2 text-sm text-red-700">활동 회차를 불러오지 못했습니다.</p>}
+            {/* 새 회차를 등록하는 중이거나 회차가 없으면 선정 메이트 목록을 그대로 아래에 둔다. */}
             {inlinePanel}
-            {applicantsSection}
-            {activities.length > 0 && mates && ratings && !ratings.error && <div className="mt-3">
-              <MateScoreSummary activities={activities} mates={mates} ratings={ratings.data}
-                note={`${selected.retain_through ? formatMateDate(selected.retain_through) : "활동 종료일"} 종료 후, 보관 동의 메이트만 1년 보관`}
-                emptyText="선정 메이트가 없습니다." />
-            </div>}
+            {typeof openedActivity !== "number" && applicantsSection}
           </section></MateRoundPickProvider>}
           {!creating && selected && stage === "ended" && <>
             <ActivityStatistics round={selected.round} activities={activityList.data ?? []} progress={activityProgress.data ?? []}

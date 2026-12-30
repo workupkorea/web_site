@@ -34,9 +34,8 @@ export default function SeasonSnapshot({ season, seasonPicker }: { season: strin
   return (
     <div data-fit-screen className="space-y-4 w-full md:flex md:flex-col">
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-xl font-black text-[#1a1a1a]">입고 스케쥴</h1>
+        <h1 className="text-xl font-bold text-slate-900">입고 스케쥴</h1>
         {seasonPicker}
-        <p className="text-sm text-gray-400">보관 자료라 조회만 할 수 있습니다.</p>
       </div>
 
       {error ? (

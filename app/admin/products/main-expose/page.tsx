@@ -77,11 +77,8 @@ export default function MainExposePage() {
             <Link href="/admin/products"
               className="text-[15px] text-gray-400 hover:text-[#303236]">← 제품 목록</Link>
             <span className="text-gray-200">/</span>
-            <h1 className="text-3xl font-bold text-gray-900">메인 진열 관리</h1>
+            <h1 className="text-xl font-bold text-slate-900">메인 진열 관리</h1>
           </div>
-          <p className="text-base text-gray-400 mt-1">
-            각 제품의 메인 노출 영역을 토글로 빠르게 설정합니다. 변경 즉시 저장됩니다.
-          </p>
         </div>
       </div>
 
@@ -104,8 +101,8 @@ export default function MainExposePage() {
           <button key={cat} onClick={() => setCatFilter(cat)}
             className={`px-4 py-2 text-[15px] border rounded font-medium transition-colors ${
               catFilter === cat
-                ? "bg-[#303236] text-white border-[#303236]"
-                : "bg-white text-gray-600 border-gray-200 hover:border-[#303236]"
+                ? "bg-[#303236] text-white border-blue-600"
+                : "bg-white text-gray-600 border-gray-200 hover:border-blue-600"
             }`}>{cat}</button>
         ))}
         <span className="text-[14px] text-gray-400 ml-2">{filtered.length}개</span>

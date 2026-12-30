@@ -1,5 +1,6 @@
 ﻿"use client";
 import { useState, useEffect, useRef } from "react";
+import TabActions from "@/components/admin/TabActions";
 import { useSearchParams, useRouter } from "next/navigation";
 import { bgColorWithAlpha } from "@/lib/color";
 import { DEFAULT_HEADER_NAV } from "@/lib/header-nav";
@@ -147,22 +148,10 @@ export default function AdminMainVisualPage() {
   const pcRef = useRef<HTMLInputElement>(null);
   const mobileRef = useRef<HTMLInputElement>(null);
   const formRef = useRef<HTMLDivElement>(null);
-
-  const load = async () => {
-    setLoading(true);
-    setFetchError(false);
-    try {
-      const res = await fetch(`/api/admin/hero-slides?type=${slideType}`);
-      if (!res.ok) { setFetchError(true); setLoading(false); return; }
-      const data = await res.json();
-      setSlides(Array.isArray(data) ? data : []);
-    } catch {
-      setFetchError(true);
-    }
-    setLoading(false);
-  };
-
-  useEffect(() => { load(); setEditing(null); }, [slideType]);
+  const previewFileRef = useRef<HTMLInputElement>(null);
+  const [showGuide, setShowGuide] = useState(false); // 미리보기 위에 공용 이미지 가이드 겹치기
+  const [openPanel, setOpenPanel] = useState<"image" | "schedule" | "text" | null>(null); // 고급 설정은 한 번에 하나만 펼침
+  const togglePanel = (key: "image" | "schedule" | "text") => setOpenPanel((v) => (v === key ? null : key));
 
   const flash = (text: string, type = "ok") => {
     setMsg({ text, type });
@@ -178,14 +167,33 @@ export default function AdminMainVisualPage() {
     setTimeout(() => formRef.current?.scrollIntoView({ behavior: "smooth" }), 50);
   };
 
-  const openEdit = (slide: HeroSlide) => {
+  const openEdit = (slide: HeroSlide, scroll = true) => {
     setEditing({ ...slide });
     setIsNew(false);
     setUseSchedule(!!(slide.scheduled_start || slide.scheduled_end));
     setSameImage(!!(slide.pc_image_url && slide.pc_image_url === slide.mobile_image_url));
     setMediaTab(slide.pc_video_url ? "video" : "image");
-    setTimeout(() => formRef.current?.scrollIntoView({ behavior: "smooth" }), 50);
+    if (scroll) setTimeout(() => formRef.current?.scrollIntoView({ behavior: "smooth" }), 50);
   };
+
+  const load = async (select?: "first" | (string & {})) => {
+    setLoading(true);
+    setFetchError(false);
+    try {
+      const res = await fetch(`/api/admin/hero-slides?type=${slideType}`);
+      if (!res.ok) { setFetchError(true); setLoading(false); return; }
+      const data = await res.json();
+      const list: HeroSlide[] = Array.isArray(data) ? data : [];
+      setSlides(list);
+      const target = select === "first" ? list[0] : list.find((x) => x.id === select);
+      if (target) openEdit(target, false);
+    } catch {
+      setFetchError(true);
+    }
+    setLoading(false);
+  };
+
+  useEffect(() => { setEditing(null); load("first"); }, [slideType]);
 
   const handleSave = async () => {
     if (!editing) return;
@@ -225,8 +233,7 @@ export default function AdminMainVisualPage() {
     setSaving(false);
     if (res.ok) {
       flash("저장됐습니다.");
-      setEditing(null);
-      load();
+      load(id);
     } else {
       const err = await res.json().catch(() => ({}));
       flash(err.error ?? "저장 실패", "err");
@@ -236,7 +243,10 @@ export default function AdminMainVisualPage() {
   const handleDelete = async (id: string, label: string) => {
     if (!confirm(`"${label || id}" 슬라이드를 삭제할까요?`)) return;
     const res = await fetch(`/api/admin/hero-slides/${id}`, { method: "DELETE" });
-    if (res.ok) { flash("삭제됐습니다."); load(); }
+    if (res.ok) {
+      flash("삭제됐습니다.");
+      if (editing?.id === id) { setEditing(null); load("first"); } else load();
+    }
   };
 
   const handleDuplicate = async (slide: HeroSlide) => {
@@ -262,6 +272,7 @@ export default function AdminMainVisualPage() {
   const toggleVisible = async (slide: HeroSlide) => {
     const next = !slide.is_visible;
     setSlides((prev) => prev.map((s) => s.id === slide.id ? { ...s, is_visible: next } : s));
+    setEditing((prev) => prev && prev.id === slide.id ? { ...prev, is_visible: next } : prev);
     await fetch(`/api/admin/hero-slides/${slide.id}`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
@@ -366,28 +377,19 @@ export default function AdminMainVisualPage() {
     <div>
       {/* 페이지 헤더 */}
       <div className="mb-6">
-        <div className="flex items-end justify-between gap-4 flex-wrap">
-          <div>
-            <h1 className="text-[26px] font-extrabold text-slate-900 tracking-tight">슬라이딩 메뉴</h1>
-            <p className="text-sm text-slate-500 mt-1.5">
-              홈·상품 상단에 노출되는 히어로 배너를 관리합니다.
-              <span className="ml-2 inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600">{slides.length} / 10</span>
-            </p>
-          </div>
+        <h2 className="sr-only">슬라이딩 메뉴</h2>
+        <TabActions>
           <button
             onClick={openNew}
             disabled={slides.length >= 10}
-            className="flex items-center gap-2 px-5 py-3 bg-blue-600 text-white text-sm font-bold rounded-xl hover:bg-blue-700 active:scale-[0.98] transition-all disabled:opacity-40 disabled:cursor-not-allowed disabled:active:scale-100 shadow-sm shadow-blue-600/20"
+            className="min-h-9 px-5 bg-blue-600 text-white text-sm font-bold rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-40 disabled:cursor-not-allowed shadow-sm"
           >
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
-            </svg>
             슬라이드 추가
           </button>
-        </div>
+        </TabActions>
 
         {/* 슬라이딩 메뉴 타입 탭 */}
-        <div className="flex gap-1 mt-5 bg-slate-100 rounded-xl p-1 w-fit">
+        <div className="flex gap-1 mt-1 bg-slate-100 rounded-xl p-1 w-fit">
           {(Object.entries(SLIDE_TYPE_LABELS) as [SlideType, string][]).map(([type, label]) => (
             <button
               key={type}
@@ -468,16 +470,13 @@ ALTER TABLE hero_slides ADD COLUMN IF NOT EXISTS image_schedules JSONB NOT NULL 
         </div>
       )}
 
-      <div className="flex gap-6 items-start">
+      <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
       {/* ── 왼쪽: 슬라이드 목록 ── */}
-      <div className="w-[360px] flex-shrink-0 sticky top-6">
+      <div className="w-full flex-shrink-0 lg:sticky lg:top-16 lg:w-[360px]">
       <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
         <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
           <h2 className="text-sm font-bold text-slate-800">슬라이드 목록</h2>
-          <span className="inline-flex items-center gap-1 text-[11px] text-slate-400">
-            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M4 8h16M4 16h16" /></svg>
-            드래그로 순서 변경
-          </span>
+          <span className="text-xs text-slate-400">총 {slides.length}개 · 드래그로 순서 변경</span>
         </div>
         {loading ? (
           <div className="flex items-center justify-center gap-2 py-16 text-slate-400 text-sm">
@@ -492,254 +491,173 @@ ALTER TABLE hero_slides ADD COLUMN IF NOT EXISTS image_schedules JSONB NOT NULL 
             등록된 슬라이드가 없습니다.
           </div>
         ) : (
-          <ul className="divide-y divide-slate-100">
-            {slides.map((slide, i) => (
-              <li
-                key={slide.id}
-                draggable
-                onDragStart={() => setDragIndex(i)}
-                onDragOver={(e) => { e.preventDefault(); setDragOver(i); }}
-                onDrop={() => handleDrop(i)}
-                onDragEnd={() => { setDragIndex(null); setDragOver(null); }}
-                className={`group px-3 py-3 cursor-grab active:cursor-grabbing transition-colors ${
-                  editing?.id === slide.id ? "bg-blue-50/70" : "hover:bg-slate-50"
-                } ${dragOver === i && dragIndex !== i ? "ring-2 ring-inset ring-orange-300 bg-orange-50/60" : ""}`}
-              >
-                <div className="flex items-start gap-2.5">
-                  {/* 드래그 핸들 */}
-                  <svg className="w-3.5 h-3.5 text-slate-300 group-hover:text-slate-400 flex-shrink-0 mt-2.5 transition-colors" fill="currentColor" viewBox="0 0 24 24">
+          <ul className="space-y-2 p-3">
+            {slides.map((slide, i) => {
+              const name = slide.admin_title || slide.title || "(제목 없음)";
+              const selected = editing?.id === slide.id;
+              return (
+                <li
+                  key={slide.id}
+                  draggable
+                  onDragStart={() => setDragIndex(i)}
+                  onDragOver={(e) => { e.preventDefault(); setDragOver(i); }}
+                  onDrop={() => handleDrop(i)}
+                  onDragEnd={() => { setDragIndex(null); setDragOver(null); }}
+                  className={`flex cursor-grab items-center gap-3 rounded-xl border px-3 py-3 transition-colors active:cursor-grabbing ${
+                    selected ? "border-blue-600 bg-blue-50/70" : "border-slate-200 hover:bg-slate-50"
+                  } ${dragOver === i && dragIndex !== i ? "ring-2 ring-inset ring-orange-300" : ""}`}
+                >
+                  <svg className="h-3.5 w-3.5 flex-shrink-0 text-slate-300" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                     <path d="M8 6a1 1 0 100-2 1 1 0 000 2zM16 6a1 1 0 100-2 1 1 0 000 2zM8 12a1 1 0 100-2 1 1 0 000 2zM16 12a1 1 0 100-2 1 1 0 000 2zM8 18a1 1 0 100-2 1 1 0 000 2zM16 18a1 1 0 100-2 1 1 0 000 2z" />
                   </svg>
-
-                  {/* 썸네일 */}
-                  <div className="w-[72px] h-11 flex-shrink-0 bg-slate-100 overflow-hidden rounded-lg ring-1 ring-slate-200">
-                    {slide.pc_image_url ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={slide.pc_image_url} alt="" className="w-full h-full object-cover" />
-                    ) : (
-                      <div className="w-full h-full bg-slate-700 flex items-center justify-center">
-                        <span className="text-white/40 text-[9px] font-bold tracking-wider">WU</span>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* 제목 + 노출 토글 */}
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2">
-                      <p className="flex-1 min-w-0 text-[13px] font-semibold text-slate-800 truncate">
-                        {slide.admin_title || slide.title || "(제목 없음)"}
-                      </p>
-                      <button
-                        onClick={() => toggleVisible(slide)}
-                        title={slide.is_visible ? "노출 중 — 클릭하면 숨김" : "숨김 — 클릭하면 노출"}
-                        className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors flex-shrink-0 ${slide.is_visible ? "bg-emerald-500" : "bg-slate-200"}`}
-                      >
-                        <span className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow transition-transform ${slide.is_visible ? "translate-x-[18px]" : "translate-x-0.5"}`} />
-                      </button>
-                    </div>
-                    <div className="mt-1 flex items-center gap-1.5 flex-wrap">
-                      <span className={`inline-block w-1.5 h-1.5 rounded-full ${slide.is_visible ? "bg-emerald-500" : "bg-slate-300"}`} />
-                      <span className="text-[11px] font-medium text-slate-400">{slide.is_visible ? "노출 중" : "숨김"}</span>
+                  <button type="button" onClick={() => openEdit(slide)} aria-current={selected ? "true" : undefined} className="flex min-w-0 flex-1 items-center gap-3 text-left">
+                    <span className="flex h-12 w-20 flex-shrink-0 items-center justify-center overflow-hidden rounded-lg bg-slate-100 ring-1 ring-slate-200">
+                      {slide.pc_image_url ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={slide.pc_image_url} alt="" className="h-full w-full object-cover" />
+                      ) : (
+                        <span className="text-[10px] text-slate-400">{slide.pc_video_url ? "동영상" : "없음"}</span>
+                      )}
+                    </span>
+                    <span className="min-w-0">
+                      <span className={`block truncate text-sm font-semibold ${selected ? "text-blue-700" : "text-slate-800"}`}>{name}</span>
+                      <span className={`mt-1 inline-block rounded px-1.5 py-0.5 text-[11px] font-semibold ${slide.is_visible ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500"}`}>
+                        {slide.is_visible ? "노출 중" : "숨김"}
+                      </span>
                       {(slide.scheduled_start || slide.scheduled_end) && (
-                        <span className="text-[11px] text-slate-400 truncate">
-                          · {fmtDate(slide.scheduled_start) ?? "∞"} ~ {fmtDate(slide.scheduled_end) ?? "∞"}
-                        </span>
+                        <span className="ml-1.5 text-[11px] text-slate-400">{fmtDate(slide.scheduled_start) ?? "∞"} ~ {fmtDate(slide.scheduled_end) ?? "∞"}</span>
                       )}
                       {(slide.image_schedules?.length ?? 0) > 0 && (
-                        <span className="text-[11px] font-medium text-violet-500">· 이미지 교체 예약 {slide.image_schedules.length}건</span>
+                        <span className="ml-1.5 text-[11px] font-medium text-violet-500">교체 예약 {slide.image_schedules.length}건</span>
                       )}
-                    </div>
-                  </div>
-                </div>
-
-                {/* 수정 · 복제 · 삭제 */}
-                <div className="flex items-center gap-1.5 mt-2.5 pl-[26px]">
-                  <button onClick={() => openEdit(slide)}
-                    className="flex-1 text-[11px] font-semibold text-slate-700 border border-slate-200 bg-white px-2.5 py-1.5 hover:bg-slate-100 hover:border-slate-300 transition-colors rounded-lg">
-                    수정
+                    </span>
                   </button>
-                  <button onClick={() => handleDuplicate(slide)} title="복제"
-                    className="text-[11px] font-semibold text-blue-600 border border-blue-200 bg-white px-2.5 py-1.5 hover:bg-blue-50 transition-colors rounded-lg">
-                    복제
+                  <button
+                    onClick={() => toggleVisible(slide)}
+                    role="switch"
+                    aria-checked={slide.is_visible}
+                    aria-label={`${name} 노출`}
+                    className={`relative inline-flex h-5 w-9 flex-shrink-0 items-center rounded-full transition-colors ${slide.is_visible ? "bg-blue-600" : "bg-slate-200"}`}
+                  >
+                    <span className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow transition-transform ${slide.is_visible ? "translate-x-[18px]" : "translate-x-0.5"}`} />
                   </button>
-                  <button onClick={() => handleDelete(slide.id, slide.admin_title || slide.title)}
-                    className="text-[11px] font-semibold text-red-500 border border-red-200 bg-white px-2.5 py-1.5 hover:bg-red-50 transition-colors rounded-lg">
-                    삭제
-                  </button>
-                </div>
-              </li>
-            ))}
+                </li>
+              );
+            })}
           </ul>
         )}
       </div>
       </div>
 
       {/* ── 오른쪽: 편집 폼 ── */}
-      <div className="flex-1 min-w-0">
+      <div className="w-full min-w-0 lg:flex-1">
       {editing ? (
-        <div ref={formRef} className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-          <div className="sticky top-0 z-20 px-5 py-3.5 bg-slate-900 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-1 bg-white/10 rounded-xl p-1">
+        <div ref={formRef} className="scroll-mt-16 bg-white rounded-2xl shadow-sm border border-slate-200">
+          <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-6 py-4">
+            <div className="flex min-w-0 items-center gap-2">
+              <h3 className="truncate text-base font-bold text-slate-900">{isNew ? "새 슬라이드" : editing.admin_title || editing.title || "(제목 없음)"}</h3>
+              <span className={`flex-shrink-0 rounded px-2 py-0.5 text-xs font-semibold ${editing.is_visible ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500"}`}>
+                {editing.is_visible ? "노출 중" : "숨김"}
+              </span>
+            </div>
+            <div className="flex flex-shrink-0 items-center gap-1 rounded-xl bg-slate-100 p-1">
               {(["image", "video"] as const).map((m) => (
                 <button key={m} onClick={() => setMediaTab(m)}
                   className={`px-4 py-1.5 text-sm font-bold rounded-lg transition-colors ${
-                    mediaTab === m
-                      ? (m === "video" ? "bg-[#E5541B] text-white shadow-sm" : "bg-white text-slate-900 shadow-sm")
-                      : "text-white/55 hover:text-white"
+                    mediaTab === m ? "bg-white text-blue-600 shadow-sm" : "text-slate-500 hover:text-slate-900"
                   }`}>
-                  {m === "image" ? "이미지 슬라이드" : "동영상 슬라이드"}{isNew ? " 추가" : ""}
+                  {m === "image" ? "이미지" : "동영상"}
                 </button>
               ))}
-            </div>
-            <div className="flex items-center gap-2.5">
-              <button onClick={handleSave} disabled={saving}
-                className="flex items-center gap-1.5 px-5 py-2 bg-blue-500 hover:bg-blue-400 active:scale-[0.98] text-white text-sm font-bold rounded-lg transition-all disabled:opacity-50 disabled:active:scale-100 shadow-sm">
-                {saving ? (
-                  <><span className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />저장 중...</>
-                ) : "저장"}
-              </button>
-              <button onClick={() => setEditing(null)} title="닫기"
-                className="w-8 h-8 flex items-center justify-center rounded-lg text-white/50 hover:text-white hover:bg-white/10 transition-colors">
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-                </svg>
-              </button>
             </div>
           </div>
           <div className="p-6 md:p-7 space-y-7">
 
-          {/* 노출 설정 (최상단) */}
-          <div className="pb-7 border-b border-slate-100 space-y-4">
-            <SectionTitle title="노출 설정" accent="bg-emerald-500" desc="사이트에 보일지, 특정 기간에만 보일지 설정합니다." />
-            <div className="flex flex-wrap gap-3">
-              <label className="flex items-center gap-2.5 cursor-pointer rounded-xl border border-slate-200 bg-slate-50/60 px-4 py-2.5 hover:border-slate-300 transition-colors">
-                <input
-                  type="checkbox"
-                  checked={editing.is_visible}
-                  onChange={(e) => set("is_visible", e.target.checked)}
-                  className="w-4 h-4 accent-emerald-600"
-                />
-                <span className="text-sm font-semibold text-slate-700">노출 여부</span>
-              </label>
-              <label className="flex items-center gap-2.5 cursor-pointer rounded-xl border border-slate-200 bg-slate-50/60 px-4 py-2.5 hover:border-slate-300 transition-colors">
-                <input
-                  type="checkbox"
-                  checked={useSchedule}
-                  onChange={(e) => {
-                    setUseSchedule(e.target.checked);
-                    if (!e.target.checked) {
-                      set("scheduled_start", null);
-                      set("scheduled_end", null);
-                    }
-                  }}
-                  className="w-4 h-4 accent-blue-600"
-                />
-                <span className="text-sm font-semibold text-slate-700">예약 노출</span>
-                <span className="text-xs text-slate-400">설정 기간에만 자동 노출/숨김</span>
-              </label>
-            </div>
-            {useSchedule && (
-              <div className="grid grid-cols-[2fr_3fr] gap-4">
-                <Field label="노출 시작일">
-                  <div className="flex flex-wrap items-center gap-2">
-                    {/* 시작일이 비어 있으면(null) 저장 즉시 노출 */}
-                    <label className="flex items-center gap-2 min-h-[44px] cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={!editing.scheduled_start}
-                        onChange={(e) => set("scheduled_start", e.target.checked ? null : new Date().toISOString())}
-                        className="w-4 h-4 accent-blue-600"
-                      />
-                      <span className="text-sm font-semibold text-slate-700">현재부터</span>
-                    </label>
-                    {editing.scheduled_start && (
-                      <input
-                        type="datetime-local"
-                        aria-label="노출 시작일시"
-                        value={toLocalInput(editing.scheduled_start)}
-                        onChange={(e) => set("scheduled_start", toIsoOrNull(e.target.value))}
-                        className="flex-1 min-w-0 border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:border-[#303236] rounded"
-                      />
-                    )}
-                  </div>
-                </Field>
-                <Field label="노출 종료일">
-                  <input
-                    type="datetime-local"
-                    value={toLocalInput(editing.scheduled_end)}
-                    onChange={(e) => set("scheduled_end", toIsoOrNull(e.target.value))}
-                    className="w-full border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:border-[#303236] rounded"
-                  />
-                </Field>
-              </div>
-            )}
-          </div>
-
-          {/* 이미지 교체 예약 (이미지 슬라이드 전용) */}
+          {/* 배너 미리보기 */}
           {mediaTab === "image" && (
-            <div className="pb-7 border-b border-slate-100 space-y-4">
-              <SectionTitle title="이미지 교체 예약" accent="bg-violet-500" desc="지정한 일시에 이 슬라이드의 PC/모바일 이미지가 자동으로 교체됩니다. 종료 일시를 비우면 계속 유지되고, 구간이 끝나면 기본 이미지로 돌아갑니다. (반영까지 최대 2분)" />
-              {(editing.image_schedules ?? []).map((r, idx) => (
-                <div key={idx} className="rounded-xl border border-slate-200 bg-slate-50/50 p-4 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-slate-600">예약 {idx + 1}</span>
-                    <button type="button" onClick={() => removeSchedule(idx)} className="text-xs font-semibold text-red-500 hover:underline">삭제</button>
-                  </div>
-                  <div className="grid grid-cols-2 gap-3">
-                    <Field label="교체 시작">
-                      <input type="datetime-local" value={toLocalInput(r.start)}
-                        onChange={(e) => updateSchedule(idx, { start: toIsoOrNull(e.target.value) })}
-                        className="w-full border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:border-[#303236] rounded bg-white" />
-                    </Field>
-                    <Field label="교체 종료 (선택)">
-                      <input type="datetime-local" value={toLocalInput(r.end)}
-                        onChange={(e) => updateSchedule(idx, { end: toIsoOrNull(e.target.value) })}
-                        className="w-full border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:border-[#303236] rounded bg-white" />
-                    </Field>
-                  </div>
-                  <div className="grid grid-cols-2 gap-3">
-                    {(["pc_image_url", "mobile_image_url"] as const).map((field) => (
-                      <div key={field} className="space-y-1.5">
-                        <p className="text-xs font-semibold text-slate-500">{field === "pc_image_url" ? "PC 교체 이미지" : "모바일 교체 이미지 (비우면 PC 이미지)"}</p>
-                        <div className="h-24 rounded-lg bg-white ring-1 ring-slate-200 overflow-hidden flex items-center justify-center">
-                          {r[field] ? (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img src={r[field] as string} alt="" className="w-full h-full object-cover" />
-                          ) : (
-                            <span className="text-[11px] text-slate-300">이미지 없음</span>
-                          )}
-                        </div>
-                        <div className="flex gap-2">
-                          <label className="flex-1 text-center text-[11px] font-semibold border border-slate-200 bg-white rounded-lg py-1.5 cursor-pointer hover:bg-slate-100">
-                            {schedUploading === `${idx}-${field}` ? "업로드 중..." : "이미지 선택"}
-                            <input type="file" accept="image/*" className="hidden"
-                              onChange={(e) => { const f = e.target.files?.[0]; if (f) uploadScheduleImage(f, idx, field); e.target.value = ""; }} />
-                          </label>
-                          {r[field] && (
-                            <button type="button" onClick={() => updateSchedule(idx, { [field]: null })}
-                              className="text-[11px] font-semibold text-slate-400 border border-slate-200 bg-white rounded-lg px-2.5 hover:bg-slate-100">제거</button>
-                          )}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between gap-3">
+                <p className="text-sm font-semibold text-slate-700">배너 이미지 미리보기</p>
+                <button type="button" onClick={() => previewFileRef.current?.click()} disabled={uploading === "pc"}
+                  className="min-h-9 rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">
+                  {uploading === "pc" ? "업로드 중..." : editing.pc_image_url ? "이미지 변경" : "이미지 선택"}
+                </button>
+                <input ref={previewFileRef} type="file" accept="image/*" className="hidden"
+                  onChange={(e) => { const f = e.target.files?.[0]; if (f) uploadImage(f, "pc"); e.target.value = ""; }} />
+              </div>
+              <div className="relative flex aspect-[1920/695] items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
+                {editing.pc_image_url ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={editing.pc_image_url} alt="" className="h-full w-full object-cover"
+                    style={{ objectPosition: editing.pc_image_position || "50% 50%" }} />
+                ) : (
+                  <span className="text-sm text-slate-400">이미지 없음</span>
+                )}
+                {showGuide && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={HERO_GUIDE_URL} alt="" className={`pointer-events-none absolute inset-0 h-full w-full ${editing.pc_image_url ? "opacity-50" : ""}`} />
+                )}
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs text-slate-400">1920 × 695px 한 장이면 PC·모바일 모두 사용 · JPG/PNG · 2MB 이하</p>
+                <div className="flex gap-2">
+                  <button type="button" onClick={() => setShowGuide((v) => !v)} aria-pressed={showGuide}
+                    className={`min-h-9 rounded-lg border px-3 text-xs font-semibold ${showGuide ? "border-blue-600 bg-blue-50 text-blue-700" : "border-slate-300 bg-white text-slate-600 hover:bg-slate-50"}`}>
+                    {showGuide ? "가이드 끄기" : "가이드 보기"}
+                  </button>
+                  <a href={HERO_GUIDE_URL} download="workup-slide-guide-1920x695.png"
+                    className="inline-flex min-h-9 items-center rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-600 hover:bg-slate-50">
+                    가이드 내려받기
+                  </a>
                 </div>
-              ))}
-              <button type="button" onClick={addSchedule}
-                className="text-sm font-semibold text-violet-600 border border-violet-200 bg-white rounded-lg px-4 py-2 hover:bg-violet-50 transition-colors">
-                + 이미지 교체 예약 추가
-              </button>
+              </div>
+              {showGuide && (
+                <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500">
+                  {([["#bbf7d0", "인물·제품·문구를 두는 곳"], ["#bfdbfe", "모바일에 보이는 가운데 750px"], ["#fdba74", "모바일 버튼에 가림"], ["#9ca3af", "PC 화살표에 가림"], ["#e5e7eb", "PC에만 보임 (배경)"], ["#f87171", "PC에서 잘림"]] as const).map(([color, text]) => (
+                    <li key={color} className="flex items-center gap-1.5">
+                      <span className="h-3 w-3 rounded-sm" style={{ backgroundColor: color }} />
+                      {text}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+
+          {/* 동영상 (동영상 슬라이드 전용) */}
+          {mediaTab === "video" && (
+            <div className="pb-7 border-b border-slate-100 space-y-4">
+              <SectionTitle title="동영상 (PC · 모바일)" accent="bg-[#E5541B]" desc="권장: 짧은 루프 · MP4 · 압축본(수 MB). 모바일 미입력 시 PC 동영상으로 대체됩니다." />
+              <VideoField label="PC 동영상" value={editing.pc_video_url} uploading={uploading === "pc"} onUpload={(f) => uploadVideo(f, "pc")} onClear={() => set("pc_video_url", "")} />
+              <VideoField label="모바일 동영상 (선택)" value={editing.mobile_video_url} uploading={uploading === "mobile"} onUpload={(f) => uploadVideo(f, "mobile")} onClear={() => set("mobile_video_url", "")} />
+              <Field label="노출 시간 (초)" hint="비워두면 영상 재생이 끝난 뒤 자동으로 다음 슬라이드로 전환됩니다. 값을 입력하면 영상 길이와 무관하게 지정한 초 후 전환됩니다.">
+                <input
+                  type="number"
+                  min={1}
+                  step={1}
+                  value={editing.video_duration ?? ""}
+                  onChange={(e) => set("video_duration", e.target.value === "" ? null : Number(e.target.value))}
+                  placeholder="예: 6 (미입력 시 영상 종료까지 재생)"
+                  className="w-full border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:border-blue-600 rounded"
+                />
+              </Field>
+              {(editing.pc_video_url || editing.mobile_video_url) && (
+                <div className="grid grid-cols-2 gap-3 pt-1">
+                  <VideoPositionPicker label="PC 위치·크기" videoUrl={editing.pc_video_url || editing.mobile_video_url} value={editing.pc_image_position || "50% 50%"} onChange={(v) => set("pc_image_position", v)} scale={editing.pc_image_scale ?? 1} onScaleChange={(v) => set("pc_image_scale", v)} aspect="pc" />
+                  <VideoPositionPicker label="모바일 위치·크기" videoUrl={editing.mobile_video_url || editing.pc_video_url} value={editing.mobile_image_position || "50% 50%"} onChange={(v) => set("mobile_image_position", v)} scale={editing.mobile_image_scale ?? 1} onScaleChange={(v) => set("mobile_image_scale", v)} aspect="mobile" />
+                </div>
+              )}
             </div>
           )}
 
           {/* 관리용 타이틀 (기획 컨셉) */}
           <div className="pb-7 border-b border-slate-100 space-y-4">
-            <Field label="관리용 타이틀 (기획 컨셉)" hint="목록 식별용. 실제 화면에 표시되지 않음.">
+            <Field label="제목" hint="목록 식별용. 실제 화면에 표시되지 않음.">
               <input
                 type="text"
                 value={editing.admin_title}
                 onChange={(e) => set("admin_title", e.target.value)}
-                className="w-full border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:border-[#303236] rounded"
+                className="w-full border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:border-blue-600 rounded"
                 placeholder="예: 2026 여름 — 그늘에서 쉬는 현장 작업자"
               />
             </Field>
@@ -756,58 +674,80 @@ ALTER TABLE hero_slides ADD COLUMN IF NOT EXISTS image_schedules JSONB NOT NULL 
             />
           </div>
 
-          {/* 동영상 (동영상 슬라이드 전용) */}
-          {mediaTab === "video" && (
-            <div className="pb-7 border-b border-slate-100 space-y-4">
-              <SectionTitle title="동영상 (PC · 모바일)" accent="bg-[#E5541B]" desc="권장: 짧은 루프 · MP4 · 압축본(수 MB). 모바일 미입력 시 PC 동영상으로 대체됩니다." />
-              <VideoField label="PC 동영상" value={editing.pc_video_url} uploading={uploading === "pc"} onUpload={(f) => uploadVideo(f, "pc")} onClear={() => set("pc_video_url", "")} />
-              <VideoField label="모바일 동영상 (선택)" value={editing.mobile_video_url} uploading={uploading === "mobile"} onUpload={(f) => uploadVideo(f, "mobile")} onClear={() => set("mobile_video_url", "")} />
-              <Field label="노출 시간 (초)" hint="비워두면 영상 재생이 끝난 뒤 자동으로 다음 슬라이드로 전환됩니다. 값을 입력하면 영상 길이와 무관하게 지정한 초 후 전환됩니다.">
+          {/* 노출 설정 (최상단) */}
+          <div className="pb-7 border-b border-slate-100 space-y-4">
+            <SectionTitle title="노출 설정" accent="bg-emerald-500" desc="사이트에 보일지, 특정 기간에만 보일지 설정합니다." />
+            <div className="flex flex-wrap gap-3">
+              <label className="flex items-center gap-2.5 cursor-pointer rounded-xl border border-slate-200 bg-slate-50/60 px-4 py-2.5 hover:border-slate-300 transition-colors">
                 <input
-                  type="number"
-                  min={1}
-                  step={1}
-                  value={editing.video_duration ?? ""}
-                  onChange={(e) => set("video_duration", e.target.value === "" ? null : Number(e.target.value))}
-                  placeholder="예: 6 (미입력 시 영상 종료까지 재생)"
-                  className="w-full border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:border-[#303236] rounded"
+                  type="checkbox"
+                  checked={editing.is_visible}
+                  onChange={(e) => set("is_visible", e.target.checked)}
+                  className="w-4 h-4 accent-emerald-600"
                 />
-              </Field>
-              {(editing.pc_video_url || editing.mobile_video_url) && (
-                <div className="grid grid-cols-2 gap-3 pt-1">
-                  <VideoPositionPicker label="PC 위치·크기" videoUrl={editing.pc_video_url || editing.mobile_video_url} value={editing.pc_image_position || "50% 50%"} onChange={(v) => set("pc_image_position", v)} scale={editing.pc_image_scale ?? 1} onScaleChange={(v) => set("pc_image_scale", v)} aspect="pc" />
-                  <VideoPositionPicker label="모바일 위치·크기" videoUrl={editing.mobile_video_url || editing.pc_video_url} value={editing.mobile_image_position || "50% 50%"} onChange={(v) => set("mobile_image_position", v)} scale={editing.mobile_image_scale ?? 1} onScaleChange={(v) => set("mobile_image_scale", v)} aspect="mobile" />
-                </div>
-              )}
+                <span className="text-sm font-semibold text-slate-700">노출 여부</span>
+              </label>
             </div>
-          )}
-
-          {/* 2. 이미지 (이미지 슬라이드 전용) */}
-          {mediaTab !== "video" && (
-          <div className="pb-7 border-b border-slate-100 space-y-5">
-            <SectionTitle
-              title="이미지"
-              accent="bg-blue-500"
-              desc="PC·모바일에 노출할 배경 이미지를 등록하고 위치를 잡습니다."
-              right={
-                <label className="flex items-center gap-2 cursor-pointer rounded-lg border border-slate-200 bg-slate-50/60 px-3 py-1.5 hover:border-slate-300 transition-colors">
+            <div className="grid gap-4 sm:grid-cols-2">
+                <Field label="노출 시작일">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {/* 시작일이 비어 있으면(null) 저장 즉시 노출 */}
+                    <label className="flex items-center gap-2 min-h-[44px] cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={!editing.scheduled_start}
+                        onChange={(e) => { setUseSchedule(true); set("scheduled_start", e.target.checked ? null : new Date().toISOString()); }}
+                        className="w-4 h-4 accent-blue-600"
+                      />
+                      <span className="text-sm font-semibold text-slate-700">현재부터</span>
+                    </label>
+                    {editing.scheduled_start && (
+                      <input
+                        type="datetime-local"
+                        aria-label="노출 시작일시"
+                        value={toLocalInput(editing.scheduled_start)}
+                        onChange={(e) => { setUseSchedule(true); set("scheduled_start", toIsoOrNull(e.target.value)); }}
+                        className="flex-1 min-w-0 border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:border-blue-600 rounded"
+                      />
+                    )}
+                  </div>
+                </Field>
+                <Field label="노출 종료일">
                   <input
-                    type="checkbox"
-                    checked={sameImage}
-                    onChange={(e) => {
-                      setSameImage(e.target.checked);
-                      if (e.target.checked) set("mobile_image_url", "");
-                    }}
-                    className="w-4 h-4 accent-blue-600"
+                    type="datetime-local"
+                    value={toLocalInput(editing.scheduled_end)}
+                    onChange={(e) => { setUseSchedule(true); set("scheduled_end", toIsoOrNull(e.target.value)); }}
+                    className="w-full border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:border-blue-600 rounded"
                   />
-                  <span className="text-xs font-semibold text-slate-600">PC · 모바일 동일 이미지</span>
-                </label>
-              }
-            />
+                </Field>
+            </div>
+            <p className="text-xs text-slate-400">날짜를 비워 두면 기간 제한 없이 노출 여부만 따릅니다.</p>
+          </div>
+
+          {/* 고급 설정 */}
+          <div className="divide-y divide-slate-100 rounded-xl border border-slate-200">
+          {/* 이미지 · 위치 (이미지 슬라이드 전용) */}
+          {mediaTab !== "video" && (
+          <div>
+            <PanelRow title="이미지 · 위치" summary={sameImage ? "PC·모바일 공통" : "PC·모바일 따로"} open={openPanel === "image"} onToggle={() => togglePanel("image")} />
+            {openPanel === "image" && (
+            <div className="space-y-4 px-4 pb-4">
+            <label className="flex w-fit cursor-pointer items-center gap-2">
+              <input
+                type="checkbox"
+                checked={sameImage}
+                onChange={(e) => {
+                  setSameImage(e.target.checked);
+                  if (e.target.checked) set("mobile_image_url", "");
+                }}
+                className="h-4 w-4 accent-blue-600"
+              />
+              <span className="text-xs font-semibold text-slate-600">PC · 모바일 동일 이미지</span>
+            </label>
 
             <ImageField
               label={sameImage ? "PC · 모바일 공통 이미지" : "PC 메인 이미지"}
-              hint={sameImage ? "권장: 1920 × 695px · JPG/PNG · 2MB 이하" : "권장: 1920 × 680px · JPG/PNG · 2MB 이하"}
+              hint={sameImage ? "권장: 1920 × 695px · 가운데 750px에 인물·제품 · 2MB 이하" : "권장: 1920 × 680px · JPG/PNG · 2MB 이하"}
               value={editing.pc_image_url}
               onChange={(v) => {
                 set("pc_image_url", v);
@@ -853,12 +793,78 @@ ALTER TABLE hero_slides ADD COLUMN IF NOT EXISTS image_schedules JSONB NOT NULL 
                 />
               </div>
             )}
+            </div>
+            )}
           </div>
           )}
 
+          {/* 이미지 교체 예약 (이미지 슬라이드 전용) */}
+          {mediaTab === "image" && (
+            <div>
+              <PanelRow title="교체 예약" summary={(editing.image_schedules ?? []).length ? `${(editing.image_schedules ?? []).length}건` : "없음"} open={openPanel === "schedule"} onToggle={() => togglePanel("schedule")} />
+              {openPanel === "schedule" && (
+              <div className="space-y-3 px-4 pb-4">
+              <p className="text-xs text-slate-400">종료를 비우면 계속 유지됩니다. 반영까지 최대 2분.</p>
+              {(editing.image_schedules ?? []).map((r, idx) => (
+                <div key={idx} className="rounded-xl border border-slate-200 bg-slate-50/50 p-4 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-slate-600">예약 {idx + 1}</span>
+                    <button type="button" onClick={() => removeSchedule(idx)} className="text-xs font-semibold text-red-500 hover:underline">삭제</button>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <Field label="교체 시작">
+                      <input type="datetime-local" value={toLocalInput(r.start)}
+                        onChange={(e) => updateSchedule(idx, { start: toIsoOrNull(e.target.value) })}
+                        className="w-full border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:border-blue-600 rounded bg-white" />
+                    </Field>
+                    <Field label="교체 종료 (선택)">
+                      <input type="datetime-local" value={toLocalInput(r.end)}
+                        onChange={(e) => updateSchedule(idx, { end: toIsoOrNull(e.target.value) })}
+                        className="w-full border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:border-blue-600 rounded bg-white" />
+                    </Field>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    {(["pc_image_url", "mobile_image_url"] as const).map((field) => (
+                      <div key={field} className="space-y-1.5">
+                        <p className="text-xs font-semibold text-slate-500">{field === "pc_image_url" ? "PC 교체 이미지" : "모바일 교체 이미지 (비우면 PC 이미지)"}</p>
+                        <div className="h-24 rounded-lg bg-white ring-1 ring-slate-200 overflow-hidden flex items-center justify-center">
+                          {r[field] ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img src={r[field] as string} alt="" className="w-full h-full object-cover" />
+                          ) : (
+                            <span className="text-[11px] text-slate-300">이미지 없음</span>
+                          )}
+                        </div>
+                        <div className="flex gap-2">
+                          <label className="flex-1 text-center text-[11px] font-semibold border border-slate-200 bg-white rounded-lg py-1.5 cursor-pointer hover:bg-slate-100">
+                            {schedUploading === `${idx}-${field}` ? "업로드 중..." : "이미지 선택"}
+                            <input type="file" accept="image/*" className="hidden"
+                              onChange={(e) => { const f = e.target.files?.[0]; if (f) uploadScheduleImage(f, idx, field); e.target.value = ""; }} />
+                          </label>
+                          {r[field] && (
+                            <button type="button" onClick={() => updateSchedule(idx, { [field]: null })}
+                              className="text-[11px] font-semibold text-slate-400 border border-slate-200 bg-white rounded-lg px-2.5 hover:bg-slate-100">제거</button>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ))}
+              <button type="button" onClick={addSchedule}
+                className="text-sm font-semibold text-violet-600 border border-violet-200 bg-white rounded-lg px-4 py-2 hover:bg-violet-50 transition-colors">
+                + 이미지 교체 예약 추가
+              </button>
+              </div>
+              )}
+            </div>
+          )}
+
           {/* 자유 배치 텍스트 캔버스 */}
-          <div className="pb-7 border-b border-slate-100">
-            <SectionTitle title="텍스트 캔버스" accent="bg-violet-500" desc="여러 텍스트를 드래그로 자유 배치 · 폰트·색·자간·장평을 조절합니다." />
+          <div>
+            <PanelRow title="텍스트 캔버스" summary={(editing.text_layers ?? []).length ? `${(editing.text_layers ?? []).length}개` : "없음"} open={openPanel === "text"} onToggle={() => togglePanel("text")} />
+            {openPanel === "text" && (
+            <div className="px-4 pb-4">
             <TextCanvasEditor
               layers={editing.text_layers ?? []}
               onChange={(next) => set("text_layers", next)}
@@ -871,21 +877,38 @@ ALTER TABLE hero_slides ADD COLUMN IF NOT EXISTS image_schedules JSONB NOT NULL 
               pcScale={editing.pc_image_scale ?? 1}
               mobileScale={editing.mobile_image_scale ?? 1}
             />
+            </div>
+            )}
           </div>
 
-          {/* 저장/취소 */}
-          <div className="flex items-center gap-3 pt-1">
-            <button onClick={handleSave} disabled={saving}
-              className="flex items-center justify-center gap-2 flex-1 px-6 py-3 bg-blue-600 text-white text-sm font-bold rounded-xl hover:bg-blue-700 active:scale-[0.99] transition-all disabled:opacity-50 disabled:active:scale-100 shadow-sm shadow-blue-600/20">
-              {saving ? (
-                <><span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />저장 중...</>
-              ) : "저장하기"}
-            </button>
-            <button onClick={() => setEditing(null)}
-              className="px-6 py-3 border border-slate-200 text-slate-600 text-sm font-semibold rounded-xl hover:bg-slate-50 transition-colors">
-              취소
-            </button>
           </div>
+
+
+          </div>
+
+          {/* 하단 버튼 — 긴 화면에서도 보이도록 아래에 붙인다 */}
+          <div className="sticky bottom-0 z-20 flex items-center gap-2 rounded-b-2xl border-t border-slate-200 bg-slate-50 px-6 py-3">
+            {isNew ? (
+              <button onClick={() => setEditing(null)}
+                className="min-h-10 rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-600 hover:bg-slate-100">
+                취소
+              </button>
+            ) : (
+              <>
+                <button onClick={() => { const saved = slides.find((x) => x.id === editing.id); if (saved) handleDuplicate(saved); }}
+                  className="min-h-10 rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-100">
+                  복제
+                </button>
+                <button onClick={() => handleDelete(editing.id, editing.admin_title || editing.title)}
+                  className="min-h-10 rounded-lg border border-red-200 bg-white px-4 text-sm font-semibold text-red-500 hover:bg-red-50">
+                  삭제
+                </button>
+              </>
+            )}
+            <button onClick={handleSave} disabled={saving}
+              className="ml-auto min-h-10 rounded-lg bg-blue-600 px-6 text-sm font-bold text-white hover:bg-blue-700 disabled:opacity-50">
+              {saving ? "저장 중..." : "저장"}
+            </button>
           </div>
         </div>
       ) : (
@@ -918,6 +941,19 @@ function Field({ label, hint, optional, children }: {
       {hint && <p className="text-xs text-slate-400 mb-2">{hint}</p>}
       {children}
     </div>
+  );
+}
+
+// PC·모바일 공용 슬라이드 이미지 가이드 (1920×695, 글자 없는 색 구역)
+const HERO_GUIDE_URL = "/guides/hero-slide-guide.png";
+
+// ── 고급 설정 한 줄 항목 ──
+function PanelRow({ title, summary, open, onToggle }: { title: string; summary: string; open: boolean; onToggle: () => void }) {
+  return (
+    <button type="button" onClick={onToggle} aria-expanded={open} className="flex min-h-11 w-full items-center justify-between gap-3 px-4 text-left">
+      <span className="text-sm font-semibold text-slate-700">{title} <span className="ml-1 text-xs font-normal text-slate-400">{summary}</span></span>
+      <span className="flex-shrink-0 text-xs font-semibold text-blue-600">{open ? "접기" : "펼치기"}</span>
+    </button>
   );
 }
 
@@ -984,7 +1020,7 @@ function SlideLinkField({ value, newTab, onChangeValue, onChangeNewTab }: {
             else if (v === "custom") onChangeValue(value || "https://");
             else onChangeValue(v);
           }}
-          className="border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:border-[#303236] rounded bg-white"
+          className="border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:border-blue-600 rounded bg-white"
         >
           <option value="">이동 안 함 (기본)</option>
           {LINK_PRESETS.map((p) => (
@@ -1014,7 +1050,7 @@ function SlideLinkField({ value, newTab, onChangeValue, onChangeNewTab }: {
           value={value ?? ""}
           onChange={(e) => onChangeValue(e.target.value)}
           placeholder="예: /products/123 또는 https://..."
-          className="w-full border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:border-[#303236] rounded"
+          className="w-full border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:border-blue-600 rounded"
         />
       )}
     </div>
@@ -1501,14 +1537,14 @@ function TextCanvasEditor({ layers, onChange, pcImage, mobileImage, pcVideo, mob
         <div className="flex gap-2">
           {(["pc", "mobile"] as const).map((m) => (
             <button key={m} type="button" onClick={() => setMode(m)}
-              className={`px-4 py-1.5 text-xs font-semibold rounded-lg border transition-colors ${mode === m ? "bg-slate-800 text-white border-slate-800" : "bg-white text-slate-500 border-slate-200 hover:border-slate-400"}`}>
+              className={`px-4 py-1.5 text-xs font-semibold rounded-lg border transition-colors ${mode === m ? "bg-slate-800 text-white border-blue-600" : "bg-white text-slate-500 border-slate-200 hover:border-slate-400"}`}>
               {m === "pc" ? "PC (1920×680)" : "모바일 (750×695)"}
             </button>
           ))}
         </div>
         <div className="flex items-center gap-2">
           <button type="button" onClick={() => setShowGrid((v) => !v)}
-            className={`text-xs px-3 py-1.5 border rounded-lg transition-colors ${showGrid ? "bg-slate-800 text-white border-slate-800" : "border-slate-200 text-slate-500 hover:border-slate-400"}`}>
+            className={`text-xs px-3 py-1.5 border rounded-lg transition-colors ${showGrid ? "bg-slate-800 text-white border-blue-600" : "border-slate-200 text-slate-500 hover:border-slate-400"}`}>
             격자 {showGrid ? "끄기" : "보기"}
           </button>
           <button type="button" onClick={() => setSnapEnabled((v) => !v)}
@@ -1744,7 +1780,7 @@ function TextCanvasEditor({ layers, onChange, pcImage, mobileImage, pcVideo, mob
               onChange={(e) => patch(sel.id, { text: e.target.value })}
               rows={2}
               placeholder="여기에 문구를 입력하세요"
-              className="w-full border border-gray-200 px-2.5 py-2 text-sm rounded bg-white focus:outline-none focus:border-[#303236] resize-none"
+              className="w-full border border-gray-200 px-2.5 py-2 text-sm rounded bg-white focus:outline-none focus:border-blue-600 resize-none"
             />
           </div>
 
@@ -1752,7 +1788,7 @@ function TextCanvasEditor({ layers, onChange, pcImage, mobileImage, pcVideo, mob
             <div>
               <label className="block text-[11px] text-slate-500 mb-1">폰트</label>
               <select value={sel.font_family} onChange={(e) => patch(sel.id, { font_family: e.target.value })}
-                className="w-full border border-gray-200 px-2 py-1.5 text-xs rounded bg-white focus:outline-none focus:border-[#303236]">
+                className="w-full border border-gray-200 px-2 py-1.5 text-xs rounded bg-white focus:outline-none focus:border-blue-600">
                 {FONT_OPTIONS.map((f) => (
                   <option key={f.value} value={f.value} style={{ fontFamily: f.value || undefined }}>{f.label}</option>
                 ))}
@@ -1781,12 +1817,12 @@ function TextCanvasEditor({ layers, onChange, pcImage, mobileImage, pcVideo, mob
               <div className="flex gap-1">
                 {[400, 700, 900].map((w) => (
                   <button key={w} type="button" onClick={() => patch(sel.id, { weight: w })}
-                    className={`flex-1 py-1.5 text-[11px] rounded border transition-colors ${sel.weight === w ? "bg-slate-800 text-white border-slate-800" : "bg-white text-slate-500 border-slate-200"}`}
+                    className={`flex-1 py-1.5 text-[11px] rounded border transition-colors ${sel.weight === w ? "bg-slate-800 text-white border-blue-600" : "bg-white text-slate-500 border-slate-200"}`}
                     style={{ fontWeight: w }}>{w === 400 ? "보통" : w === 700 ? "굵게" : "더굵게"}</button>
                 ))}
                 {(["left", "center", "right"] as const).map((a) => (
                   <button key={a} type="button" onClick={() => patch(sel.id, { align: a })}
-                    className={`w-7 py-1.5 text-[11px] rounded border transition-colors ${sel.align === a ? "bg-slate-800 text-white border-slate-800" : "bg-white text-slate-500 border-slate-200"}`}>
+                    className={`w-7 py-1.5 text-[11px] rounded border transition-colors ${sel.align === a ? "bg-slate-800 text-white border-blue-600" : "bg-white text-slate-500 border-slate-200"}`}>
                     {a === "left" ? "↤" : a === "center" ? "↔" : "↦"}</button>
                 ))}
               </div>
@@ -1828,7 +1864,7 @@ function TextCanvasEditor({ layers, onChange, pcImage, mobileImage, pcVideo, mob
                 <input type="color" value={sel.bg_color || "#000000"} onChange={(e) => patch(sel.id, { bg_color: e.target.value })}
                   className="w-9 h-8 border border-gray-200 rounded cursor-pointer p-0.5" />
                 <button type="button" onClick={() => patch(sel.id, { bg_color: "" })}
-                  className={`flex-1 py-1.5 text-[11px] rounded border transition-colors ${!sel.bg_color ? "bg-slate-800 text-white border-slate-800" : "bg-white text-slate-500 border-slate-200"}`}>없음(투명)</button>
+                  className={`flex-1 py-1.5 text-[11px] rounded border transition-colors ${!sel.bg_color ? "bg-slate-800 text-white border-blue-600" : "bg-white text-slate-500 border-slate-200"}`}>없음(투명)</button>
               </div>
             </div>
           </div>

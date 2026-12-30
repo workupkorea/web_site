@@ -59,7 +59,7 @@ const PRESETS = [
   { label: "전체", days: 0, daysAgoEnd: 0 },
 ];
 const DOW = ["일", "월", "화", "수", "목", "금", "토"];
-const ACCENT = "#E5541B";
+const ACCENT = "var(--admin-accent)";
 const exhibitionPanelId = (section: string) => `exhibition-products-${encodeURIComponent(section)}`;
 
 // 관리자는 한국 시간 기준으로 본다 (API와 동일)
@@ -94,7 +94,7 @@ function Delta({ cur, prev }: { cur: number; prev: number | null }) {
   if (Math.abs(pct) < 0.05) return <span className="text-[11px] text-gray-400">±0%</span>;
   const up = pct > 0;
   return (
-    <span className={`text-[11px] font-bold ${up ? "text-[#E5541B]" : "text-blue-500"}`}>
+    <span className={`text-[11px] font-bold ${up ? "text-emerald-600" : "text-rose-600"}`}>
       {up ? "▲" : "▼"} {Math.abs(pct).toFixed(1)}%
     </span>
   );
@@ -125,7 +125,7 @@ function BarList({
               <span className="flex shrink-0 items-center gap-1 tabular-nums text-gray-500">
                 {i.count.toLocaleString()}{showClickShare && "회"}
                 <span className={showClickShare ? "font-bold text-gray-800" : "text-gray-500"}>· {pctOf(i.count, total).toFixed(showClickShare ? 1 : 0)}%</span>
-                {selectable && <span aria-hidden="true" className="ml-1 text-base leading-none text-[#B74416]">›</span>}
+                {selectable && <span aria-hidden="true" className="ml-1 text-base leading-none text-blue-700">›</span>}
               </span>
             </span>
             <span className="block h-1.5 rounded-full bg-gray-100 overflow-hidden" aria-hidden="true">
@@ -141,7 +141,7 @@ function BarList({
                 aria-pressed={selected}
                 aria-controls={exhibitionPanelId(i.key)}
                 onClick={() => selection?.onChange(selected ? "" : i.key)}
-                className={`block w-full min-h-11 rounded-lg px-2 py-1.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B74416] ${selected ? "bg-orange-50 ring-1 ring-orange-300" : "hover:bg-gray-50"}`}
+                className={`block w-full min-h-11 rounded-lg px-2 py-1.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 ${selected ? "bg-blue-50 ring-1 ring-blue-300" : "hover:bg-gray-50"}`}
               >
                 {content}
               </button>
@@ -161,7 +161,7 @@ function BarList({
 function Card({ title, children, collapsible = false }: { title: string; children: React.ReactNode; collapsible?: boolean }) {
   if (collapsible) {
     return (
-      <details className="group rounded-2xl border border-gray-100 bg-white">
+      <details className="group rounded-xl border border-gray-200 bg-white">
         <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-2xl px-4 py-2 text-[13px] font-bold text-gray-900 hover:bg-gray-50 [&::-webkit-details-marker]:hidden">
           {title}
           <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" className="size-4 shrink-0 text-gray-500 group-open:rotate-180">
@@ -174,7 +174,7 @@ function Card({ title, children, collapsible = false }: { title: string; childre
   }
 
   return (
-    <div className="bg-white rounded-2xl border border-gray-100 p-4">
+    <div className="bg-white rounded-xl border border-gray-200 p-4">
       <h3 className="text-[13px] font-bold text-gray-900 mb-3">{title}</h3>
       {children}
     </div>
@@ -345,34 +345,43 @@ export default function NavTab() {
     URL.revokeObjectURL(url);
   };
 
-  const inputCls = "min-h-[44px] px-3 rounded-xl border border-gray-200 bg-white text-[13px] font-semibold text-gray-700 focus:outline-none focus:border-gray-900";
+  const inputCls = "min-h-[44px] px-3 rounded-lg border border-gray-200 bg-white text-[13px] font-semibold text-gray-700 focus:outline-none focus:border-blue-600";
 
   return (
     <div className="space-y-4">
       {/* 기간 선택 */}
-      <div className="space-y-2">
+      <div className="rounded-xl border border-gray-200 bg-white p-3">
         <div className="flex flex-wrap items-center gap-2">
-          {PRESETS.map((p) => (
-            <button
-              key={p.label}
-              onClick={() => applyPreset(p)}
-              className={`px-3.5 py-2 min-h-[44px] rounded-full text-[13px] font-bold border transition-colors ${
-                isActive(p) ? "bg-gray-900 text-white border-gray-900" : "bg-white text-gray-600 border-gray-200 hover:border-gray-400"
-              }`}
-            >
-              {p.label}
-            </button>
-          ))}
-          <span className="hidden sm:block w-px h-6 bg-gray-200 mx-1" aria-hidden />
+          <div role="group" aria-label="기간" className="flex flex-wrap gap-1 rounded-lg border border-gray-200 bg-gray-50 p-1">
+            {PRESETS.map((p) => (
+              <button
+                key={p.label}
+                type="button"
+                aria-pressed={isActive(p)}
+                onClick={() => applyPreset(p)}
+                className="min-h-11 rounded-md px-3 text-[13px] font-bold text-gray-600 hover:bg-white aria-pressed:bg-blue-50 aria-pressed:text-blue-700 sm:min-h-9"
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
           <input type="date" aria-label="시작일" className={inputCls} value={all ? data?.range.from ?? from : from} max={today} onChange={(e) => onFrom(e.target.value)} />
           <span className="text-gray-400">~</span>
           <input type="date" aria-label="종료일" className={inputCls} value={all ? data?.range.to ?? to : to} max={today} onChange={(e) => onTo(e.target.value)} />
+          <details className="relative">
+            <summary aria-label="기간 안내" className="flex size-11 cursor-pointer list-none items-center justify-center [&::-webkit-details-marker]:hidden">
+              <span aria-hidden="true" className="flex size-5 items-center justify-center rounded-full border border-gray-400 text-[12px] font-bold text-gray-500">i</span>
+            </summary>
+            <p className="absolute left-1/2 top-full z-20 w-64 -translate-x-1/2 rounded-lg border border-gray-200 bg-white p-3 text-[12px] leading-relaxed text-gray-600 shadow-lg">
+              {unit === "hour" ? "하루(오늘/어제)는 시간대별로, 오늘은 지금까지의 데이터입니다." : "최근 N일은 오늘을 포함해 일 단위로 표시됩니다."} 한국 시간(KST) 기준 · 로그는 최근 90일까지 보관됩니다.
+            </p>
+          </details>
           <div className="ml-auto flex flex-wrap gap-2">
             <button
               type="button"
               onClick={refresh}
               disabled={homeLoading}
-              className="min-h-11 bg-[var(--admin-accent)] px-3.5 text-[13px] font-bold text-white hover:bg-[var(--admin-accent-hover)] disabled:opacity-60"
+              className="min-h-11 rounded-lg border border-gray-200 bg-white px-3.5 text-[13px] font-bold text-gray-700 hover:border-gray-400 disabled:opacity-60"
             >
               {homeLoading ? "새로고침 중…" : "새로고침"}
             </button>
@@ -380,19 +389,16 @@ export default function NavTab() {
               type="button"
               onClick={downloadCsv}
               disabled={!data}
-              className="min-h-11 border border-gray-200 bg-white px-3.5 text-[13px] font-bold text-gray-600 hover:border-gray-400 disabled:opacity-40"
+              className="min-h-11 rounded-lg bg-[var(--admin-accent)] px-3.5 text-[13px] font-bold text-white hover:bg-[var(--admin-accent-hover)] disabled:opacity-40"
             >
               CSV 내려받기
             </button>
           </div>
         </div>
-        <p className="text-[12px] text-gray-400">
-          {unit === "hour" ? "하루(오늘/어제)는 시간대별로, 오늘은 지금까지의 데이터입니다." : "최근 N일은 오늘을 포함해 일 단위로 표시됩니다."} 한국 시간(KST) 기준 · 로그는 최근 90일까지 보관됩니다.
-        </p>
       </div>
 
       {error && (
-        <div className="bg-white rounded-2xl border border-gray-100 p-6 text-[13px] text-red-500">
+        <div className="bg-white rounded-xl border border-gray-200 p-6 text-[13px] text-red-500">
           {error}
           <br />
           <span className="text-gray-400">nav_events 테이블이 아직 없다면 SQL 에디터에서 migrate_add_nav_events.sql 을 실행하세요.</span>
@@ -403,30 +409,36 @@ export default function NavTab() {
         <div aria-busy={loading} className={loading ? "opacity-60 transition-opacity space-y-4" : "space-y-4"}>
           {/* KPI */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            <div className="bg-white rounded-2xl border border-gray-100 p-4">
+            <div className="bg-white rounded-xl border border-gray-200 p-4">
               <p className="text-[12px] text-gray-400 font-semibold">메뉴 클릭 합계</p>
-              <p className="text-2xl font-extrabold mt-1" style={{ color: ACCENT }}>
+              <p className="text-2xl font-extrabold text-gray-900 mt-1">
                 {(totals?.clicks ?? 0).toLocaleString()}
               </p>
               <div className="mt-1 min-h-[16px]">{totals && <Delta cur={totals.clicks} prev={totals.prevClicks} />}<span className="text-[11px] text-gray-300 ml-1">{totals?.prevClicks != null ? "직전 동일 기간 대비" : ""}</span></div>
             </div>
-            <div className="bg-white rounded-2xl border border-gray-100 p-4">
+            <div className="bg-white rounded-xl border border-gray-200 p-4">
               <p className="text-[12px] text-gray-400 font-semibold">방문자 수</p>
               <p className="text-2xl font-extrabold text-gray-900 mt-1">{(totals?.visitors ?? 0).toLocaleString()}</p>
               <div className="mt-1 min-h-[16px]">{totals && <Delta cur={totals.visitors} prev={totals.prevVisitors} />}</div>
             </div>
-            <div className="bg-white rounded-2xl border border-gray-100 p-4">
+            <div className="bg-white rounded-xl border border-gray-200 p-4">
               <p className="text-[12px] text-gray-400 font-semibold">가장 많이 클릭된 메뉴</p>
               <p className="text-xl font-extrabold text-gray-900 mt-1 truncate">{topRow?.label ?? "–"}</p>
+              {topRow && !!totals?.clicks && <p className="mt-1 text-[11px] text-gray-500">전체 클릭의 {pctOf(topRow.clicks, totals.clicks).toFixed(1)}% ({topRow.clicks.toLocaleString()}회)</p>}
             </div>
-            <div className="bg-white rounded-2xl border border-gray-100 p-4">
+            <div className="bg-white rounded-xl border border-gray-200 p-4">
               <p className="text-[12px] text-gray-400 font-semibold">체류시간이 가장 긴 메뉴</p>
               <p className="text-xl font-extrabold text-gray-900 mt-1 truncate">{longest ? `${longest.label} · ${fmtDwell(longest.avgDwellSec)}` : "–"}</p>
+              {conversionOn && longest?.converted != null && longest.visitors > 0 && <p className="mt-1 text-[11px] text-gray-500">매장 전환율 {pctOf(longest.converted, longest.visitors).toFixed(1)}%</p>}
             </div>
           </div>
 
           {/* 메뉴 표 */}
-          <div className="bg-white rounded-2xl border border-gray-100 overflow-x-auto">
+          <div className="bg-white rounded-xl border border-gray-200 overflow-x-auto">
+            <div className="flex items-baseline justify-between gap-2 border-b border-gray-200 px-4 py-3">
+              <h2 className="text-[15px] font-extrabold text-gray-900">메뉴별 성과</h2>
+              {rows.length > 0 && <span className="text-[12px] text-gray-500">총 {rows.length}개 메뉴 · 줄을 누르면 아래 상세가 바뀝니다</span>}
+            </div>
             {!data && loading ? (
               <p className="p-6 text-[13px] text-gray-400">불러오는 중…</p>
             ) : rows.length === 0 ? (
@@ -434,8 +446,7 @@ export default function NavTab() {
             ) : (
               <table className="w-full text-[13px] min-w-[820px]">
                 <thead>
-                  <tr className="text-left text-gray-400 text-[12px] border-b border-gray-100">
-                    <th className="px-4 py-3 font-semibold w-10">#</th>
+                  <tr className="bg-gray-50 text-left text-gray-500 text-[12px] border-b border-gray-200">
                     <th className="px-4 py-3 font-semibold">메뉴</th>
                     <th className="px-4 py-3 font-semibold">클릭 수</th>
                     <th className="px-4 py-3 font-semibold text-right">클릭 비율</th>
@@ -447,16 +458,17 @@ export default function NavTab() {
                   </tr>
                 </thead>
                 <tbody>
-                  {rows.map((r, i) => {
+                  {rows.map((r) => {
                     const selected = menu === r.label;
                     return (
                       <tr
                         key={r.label}
                         onClick={() => setMenu(selected ? "" : r.label)}
-                        className={`border-b border-gray-50 last:border-0 cursor-pointer hover:bg-gray-50 ${selected ? "bg-orange-50" : ""}`}
+                        className={`border-b border-gray-50 last:border-0 cursor-pointer hover:bg-gray-50 ${selected ? "bg-blue-50" : ""}`}
                       >
-                        <td className="px-4 py-3 text-gray-400 font-bold">{i + 1}</td>
-                        <td className="px-4 py-3 font-bold text-gray-900 whitespace-nowrap">{r.label}</td>
+                        <td className="px-4 py-3 whitespace-nowrap">
+                          <button type="button" aria-pressed={selected} className="font-bold text-gray-900">{r.label}</button>
+                        </td>
                         <td className="px-4 py-3 min-w-[160px]">
                           <div className="flex items-center gap-2">
                             <div className="flex-1 h-2 rounded-full bg-gray-100 overflow-hidden">
@@ -526,7 +538,7 @@ export default function NavTab() {
               {home && (
               <div className="grid grid-cols-1 lg:grid-cols-2 items-start gap-3">
                 <div className="min-w-0 space-y-3">
-                  <div className="bg-white rounded-2xl border border-gray-100 p-4">
+                  <div className="bg-white rounded-xl border border-gray-200 p-4">
                     {!home.total ? (
                       <p className="text-[13px] text-gray-400">이 기간에 기록된 메인 페이지 클릭이 없습니다. (수집은 배포 후부터 시작됩니다)</p>
                     ) : (
@@ -538,14 +550,14 @@ export default function NavTab() {
                       />
                     )}
                   </div>
-                  <Card title="매장 검색 키워드" collapsible>
+                  <Card title="매장 검색 키워드">
                     {storeSearch?.total ? (
                       <>
                         <p className="mb-3 text-[12px] text-gray-500">
                           검색 {storeSearch.total.toLocaleString()}회 · 키워드 {storeSearch.unique.toLocaleString()}개
                           {storeSearch.unique > storeSearch.keywords.length && ` · 상위 ${storeSearch.keywords.length}개 표시`}
                         </p>
-                        <BarList items={storeSearch.keywords} total={storeSearch.total} />
+                        <BarList items={storeSearch.keywords} total={storeSearch.total} twoColumns />
                       </>
                     ) : (
                       <p className="text-[13px] text-gray-400">이 기간에 기록된 매장 검색 키워드가 없습니다.</p>
@@ -562,7 +574,7 @@ export default function NavTab() {
                           <div
                             key={section}
                             id={exhibitionPanelId(section)}
-                            className={`scroll-m-20 rounded-2xl ${selected ? "ring-1 ring-orange-400" : ""}`}
+                            className={`scroll-m-20 rounded-2xl ${selected ? "ring-1 ring-blue-400" : ""}`}
                           >
                             <Card title={section}>
                               {exhibitionDetail?.total ? (

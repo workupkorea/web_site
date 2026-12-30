@@ -181,8 +181,7 @@ export default function TopbarManagePage() {
       {/* 헤더 */}
       <div className="flex items-center justify-between mb-4">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900">상단 탑바 관리</h1>
-          <p className="mt-1 text-sm text-gray-500">사이트 최상단 띠 배너의 높이·색상·문구·아이콘·링크를 관리합니다.</p>
+          <h2 className="sr-only">상단 탑바 관리</h2>
         </div>
         <div className="flex items-center gap-3">
           {toast && <span className="text-sm font-medium text-green-600">{toast}</span>}

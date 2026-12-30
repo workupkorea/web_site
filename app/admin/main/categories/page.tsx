@@ -260,8 +260,7 @@ export default function AdminCombinedCategoriesPage() {
     <div className="space-y-6">
       {/* 페이지 헤더 */}
       <div>
-        <h1 className="text-3xl font-bold text-gray-900">카테고리 관리</h1>
-        <p className="text-sm text-gray-500 mt-1">카테고리 구조와 퀵 카테고리를 함께 관리합니다.</p>
+        <h1 className="text-xl font-bold text-slate-900">카테고리 관리</h1>
       </div>
 
       {/* 2컬럼 레이아웃 */}
@@ -326,7 +325,7 @@ export default function AdminCombinedCategoriesPage() {
                             if (e.key === "Escape") setEditingMain(null);
                           }}
                           onClick={e => e.stopPropagation()}
-                          className="flex-1 min-w-0 border border-[#303236] px-1.5 py-0.5 text-sm focus:outline-none rounded" />
+                          className="flex-1 min-w-0 border border-blue-600 px-1.5 py-0.5 text-sm focus:outline-none rounded" />
                       ) : (
                         <span className="flex-1 min-w-0 truncate">{cat.name}</span>
                       )}
@@ -335,7 +334,7 @@ export default function AdminCombinedCategoriesPage() {
                       <div className="flex items-center gap-1 flex-shrink-0 opacity-0 group-hover:opacity-100 transition-opacity">
                         <button type="button"
                           onClick={e => { e.stopPropagation(); startEditMain(catIdx); }}
-                          className="text-[10px] text-gray-400 hover:text-[#303236] px-1 py-0.5 border border-gray-200 rounded hover:border-[#303236] transition-colors">
+                          className="text-[10px] text-gray-400 hover:text-[#303236] px-1 py-0.5 border border-gray-200 rounded hover:border-blue-600 transition-colors">
                           수정
                         </button>
                         <button type="button"
@@ -362,7 +361,7 @@ export default function AdminCombinedCategoriesPage() {
                       onChange={e => setNewMain(e.target.value)}
                       onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); addMainCat(); } }}
                       placeholder="새 대카테고리"
-                      className="flex-1 border border-gray-200 px-2.5 py-1.5 text-xs focus:outline-none focus:border-[#303236] rounded"
+                      className="flex-1 border border-gray-200 px-2.5 py-1.5 text-xs focus:outline-none focus:border-blue-600 rounded"
                     />
                     <button type="button" onClick={addMainCat}
                       className="px-3 py-1.5 bg-[#303236] text-white text-xs font-bold hover:bg-[#243d5e] transition-colors rounded">
@@ -412,7 +411,7 @@ export default function AdminCombinedCategoriesPage() {
                           onChange={e => setNewSubInputs(p => ({ ...p, [selectedCatIdx]: e.target.value }))}
                           onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); addSub(selectedCatIdx); } }}
                           placeholder={`"${cats[selectedCatIdx].name}" 소분류 추가`}
-                          className="flex-1 border border-gray-200 px-2.5 py-1.5 text-xs focus:outline-none focus:border-[#303236] rounded"
+                          className="flex-1 border border-gray-200 px-2.5 py-1.5 text-xs focus:outline-none focus:border-blue-600 rounded"
                         />
                         <button type="button" onClick={() => addSub(selectedCatIdx)}
                           className="px-3 py-1.5 bg-[#303236] text-white text-xs font-bold hover:bg-[#243d5e] transition-colors rounded">

@@ -86,7 +86,7 @@ export default function OrdersTab({ config, catalog, update }: TabProps) {
         </label>
         <div className="flex flex-wrap gap-1" role="group" aria-label="보기 선택">
           {views.map((item) => (
-            <button type="button" key={item.id} aria-pressed={view === item.id} onClick={() => setView(item.id)} className={`${BUTTON} ${view === item.id ? "!border-slate-900 !bg-slate-900 !text-white" : ""}`}>
+            <button type="button" key={item.id} aria-pressed={view === item.id} onClick={() => setView(item.id)} className={`${BUTTON} ${view === item.id ? "!border-blue-600 !bg-blue-600 !text-white" : ""}`}>
               {item.label}
             </button>
           ))}
@@ -220,7 +220,7 @@ function History({ orders, onDone }: { orders: Order[]; onDone: () => void }) {
         <input className={`${INPUT} !w-56`} type="search" value={keyword} onChange={(event) => setKeyword(event.target.value)} placeholder="지점명 찾기" aria-label="지점 찾기" />
         <div className="flex flex-wrap gap-1" role="group" aria-label="처리 상태">
           {options.map((option) => (
-            <button type="button" key={option} aria-pressed={status === option} onClick={() => setStatus(option)} className={`${BUTTON} ${status === option ? "!border-slate-900 !bg-slate-900 !text-white" : ""}`}>
+            <button type="button" key={option} aria-pressed={status === option} onClick={() => setStatus(option)} className={`${BUTTON} ${status === option ? "!border-blue-600 !bg-blue-600 !text-white" : ""}`}>
               {option === "all" ? "전체" : ORDER_STATUS_LABEL[option]} {orders.filter((order) => option === "all" || order.status === option).length}
             </button>
           ))}

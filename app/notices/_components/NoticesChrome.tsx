@@ -19,7 +19,8 @@ export default function NoticesChrome({ children, adminName }: { children: React
   const embed = searchParams.get("embed") === "1";
 
   if (embed) {
-    return <div className="admin-ui min-h-screen px-3 py-3 lg:px-5">{children}</div>;
+    // 탭 안에서 열릴 때는 탭 이름이 이미 있으므로 화면 제목은 숨긴다(화면낭독기용으로만 남김).
+    return <div className="admin-ui min-h-screen px-3 py-3 lg:px-5 [&_h1]:sr-only">{children}</div>;
   }
 
   return (

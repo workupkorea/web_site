@@ -149,11 +149,7 @@ export default function PopupPagesAdmin() {
       {/* 헤더 */}
       <div className="flex items-center justify-between mb-4">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900">팝업 랜딩 페이지</h1>
-          <p className="mt-1 text-sm text-gray-500">
-            팝업 클릭 시 이동할 전용 랜딩 페이지를 만들고 관리합니다.
-            URL: <span className="font-mono text-blue-600">/p/[페이지ID]</span>
-          </p>
+          <h2 className="sr-only">팝업 랜딩 페이지</h2>
         </div>
         <div className="flex items-center gap-3">
           {toast && <span className="text-sm font-medium text-green-600">{toast}</span>}

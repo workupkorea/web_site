@@ -18,7 +18,7 @@ export default async function IHBrandedPplEditPage({ params }: { params: Promise
         </svg>
         PPL 상세
       </Link>
-      <h1 className="text-[19px] font-bold text-slate-900 tracking-tight mb-4">PPL 정보 수정</h1>
+      <h1 className="text-xl font-bold text-slate-900 mb-4">PPL 정보 수정</h1>
       <IHBrandedPplForm mode="edit" detail={detail} />
     </div>
   );

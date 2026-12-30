@@ -10,7 +10,7 @@ interface Cost { prices: Record<string, number>; extras: Extra[] }
 
 const won = (n: number) => `${n.toLocaleString("ko-KR")}원`;
 const toNum = (s: string) => Math.max(0, Math.round(Number(s.replace(/[^\d]/g, "")) || 0));
-const cell = "border border-gray-300 rounded-lg px-2 py-1 text-[13px] text-right focus:outline-none focus:border-[#303236]";
+const cell = "border border-gray-300 rounded-lg px-2 py-1 text-[13px] text-right focus:outline-none focus:border-blue-600";
 
 export default function GiveawayCostBox({ eventId, winners }: { eventId: string; winners: { prize?: string }[] }) {
   const [cost, setCost] = useState<Cost>({ prices: {}, extras: [] });

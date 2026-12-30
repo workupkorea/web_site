@@ -88,8 +88,10 @@ function InventoryPicker({ select }: { select: (item: MateInventoryProduct) => v
   );
 }
 
-export default function MateActivityProductsField({ current, nextNumber, round, inline, collapseHref }: {
+export default function MateActivityProductsField({ current, nextNumber, round, inline, collapseHref, defaultStyles }: {
   current: MateActivity | null; nextNumber: number; round: number; inline: boolean; collapseHref?: string;
+  /** 새 회차에 미리 체크할 피드 스타일 */
+  defaultStyles?: string[];
 }) {
   const [products, setProducts] = useState<ProductDraft[]>(() => [
     { ...fromProduct({ id: "main", name: current?.product_name ?? "", size_options: current?.size_options ?? [],
@@ -104,7 +106,7 @@ export default function MateActivityProductsField({ current, nextNumber, round, 
   const [published, setPublished] = useState(Boolean(current?.published));
   const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" });
   const [responseDeadline, setResponseDeadline] = useState(current?.response_deadline ?? "");
-  const [targetStyles, setTargetStyles] = useState<string[]>(Object.keys(MATE_STYLES));
+  const [targetStyles, setTargetStyles] = useState<string[]>(defaultStyles ?? Object.keys(MATE_STYLES));
   const infoId = useId();
   const infoRef = useRef<HTMLTextAreaElement>(null);
   const formId = useId();

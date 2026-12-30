@@ -82,7 +82,7 @@ export default function ProductPicker({ catalog, addedIds, onAdd, onClose, title
         <footer className="flex flex-wrap items-center justify-between gap-2">
           <p className="min-w-0 flex-1 truncate text-xs text-slate-500">{picked.map((item) => item.name).join(", ") || "선택한 상품이 없습니다."}</p>
           <button
-            type="button" className={`${BUTTON} !border-slate-900 !bg-slate-900 !text-white`} disabled={picked.length === 0}
+            type="button" className={`${BUTTON} !border-blue-600 !bg-blue-600 !text-white`} disabled={picked.length === 0}
             onClick={() => { onAdd(picked); dialogRef.current?.close(); }}
           >
             {picked.length}개 추가

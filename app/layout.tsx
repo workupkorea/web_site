@@ -12,7 +12,6 @@ import { getFooterConfig } from "@/lib/footer-server";
 import { getHeaderNavConfig } from "@/lib/header-nav-server";
 import { getLogoConfig } from "@/lib/logo-server";
 import { getSearchConfig } from "@/lib/header-search-server";
-import { getStudioSettings } from "@/lib/studio-server";
 import { getMegaBrandsConfig } from "@/lib/mega-brands-server";
 import { headers } from "next/headers";
 import PinchZoomBlocker from "@/components/PinchZoomBlocker";
@@ -99,11 +98,11 @@ export default async function RootLayout({
   // 주문관리 사이트에 삽입할 단독 페이지)도 관리자 화면과 동일하게 사이트 헤더·푸터·팝업 없이 단독으로 렌더링한다.
   const hideChrome = isAdmin || isMateParticipant || pathname.startsWith("/b/") || pathname.startsWith("/notices") || pathname.startsWith("/ih-mobile/") || pathname.startsWith("/arrival") || pathname.startsWith("/lunch-duty") || pathname.startsWith("/claim/") || pathname === "/uniform/preview" || pathname.startsWith("/order/") || pathname === "/flyer-studio" || pathname === "/flyer-studio/guide";
 
-  const [topbar, footer, headerNav, logo, search, studio, megaBrands] = hideChrome
-    ? [null, null, null, null, null, null, null]
+  const [topbar, footer, headerNav, logo, search, megaBrands] = hideChrome
+    ? [null, null, null, null, null, null]
     : await Promise.all([
         getTopbarConfig(), getFooterConfig(), getHeaderNavConfig(), getLogoConfig(), getSearchConfig(),
-        getStudioSettings(), getMegaBrandsConfig(),
+        getMegaBrandsConfig(),
       ]);
 
   // 관리자가 숨김 처리한 메뉴는 실제 사이트 노출에서만 제외한다(관리 화면에는 전체 노출).
@@ -149,7 +148,6 @@ export default async function RootLayout({
                   navItems={visibleNavItems}
                   logo={logo}
                   topbarItems={topbar.items.length > 0 ? topbar.items : HEADER_FALLBACK_ITEMS}
-                  studioEnabled={studio?.enabled ?? true}
                   megaBrandsConfig={effectiveMegaBrands}
                 />
               )}
@@ -159,7 +157,7 @@ export default async function RootLayout({
               {!hideChrome && <SideBanner />}
               {!hideChrome && footer && logo && <Footer config={footer} logo={logo} />}
             </div>
-            {!hideChrome && headerNav && <BottomNav navItems={visibleNavItems} studioEnabled={studio?.enabled ?? true} />}
+            {!hideChrome && headerNav && <BottomNav navItems={visibleNavItems} />}
         {/* Vercel 방문/전환 분석 · Core Web Vitals 측정 (대시보드에서 활성화 필요) */}
         {!isMateParticipant && !excludeTracking && <Analytics />}
         {!isMateParticipant && !excludeTracking && <SpeedInsights />}

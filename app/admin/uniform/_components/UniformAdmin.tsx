@@ -155,7 +155,7 @@ export default function UniformAdmin() {
     <div className={styles.workspace}>
       <div className={styles.toolbar}>
         <div className="flex items-center gap-2">
-          <h1 className="whitespace-nowrap text-base font-bold text-slate-900">단체주문 관리</h1>
+          <h1 className="text-xl font-bold text-slate-900 whitespace-nowrap">단체주문 관리</h1>
           <select
             value={config.published ? "public" : "private"} aria-label="공개 여부" onChange={(event) => changePublished(event.target.value === "public")}
             className={`min-h-11 rounded-full border-0 px-3 text-xs font-bold md:min-h-8 ${config.published ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"}`}
@@ -177,7 +177,7 @@ export default function UniformAdmin() {
         <div className={styles.actions}>
           {dirty && <span className="text-xs text-amber-700">저장 전</span>}
           <a href="/uniform" target="_blank" className={BUTTON}>화면 보기</a>
-          <button type="button" className={`${BUTTON} !border-slate-900 !bg-slate-900 !text-white`} disabled={!dirty || saving} onClick={save}>
+          <button type="button" className={`${BUTTON} !border-blue-600 !bg-blue-600 !text-white`} disabled={!dirty || saving} onClick={save}>
             {saving ? "저장 중…" : "저장"}
           </button>
         </div>

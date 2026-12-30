@@ -3,7 +3,6 @@
 import { useId, useRef, useState, useTransition } from "react";
 import { commentMateResult } from "@/app/admin/mate/activities/actions";
 import { MATE_COMMENT_MAX } from "@/lib/mate-ratings";
-import { useMateTableEditing } from "./MateResponseEditor";
 
 const button = "inline-flex min-h-11 items-center justify-center whitespace-nowrap rounded-md border px-3 text-sm font-bold disabled:opacity-50 md:min-h-9";
 
@@ -15,7 +14,6 @@ export default function MateResultComment({ round, activity, applicationId, comm
   const [draft, setDraft] = useState(comment);
   const [error, setError] = useState("");
   const [pending, startTransition] = useTransition();
-  const editing = useMateTableEditing();
 
   function open() {
     setDraft(comment);
@@ -37,12 +35,13 @@ export default function MateResultComment({ round, activity, applicationId, comm
 
   return (
     <>
-      {editing && comment ? <span className="max-w-[32rem] whitespace-normal break-words text-xs text-slate-700">{comment}</span> : <button type="button" onClick={open} title={comment || undefined}
+      {comment && <span className="min-w-0 whitespace-pre-wrap break-words text-xs text-slate-700">{comment}</span>}
+      <button type="button" onClick={open} title={comment || undefined}
         aria-label={`${name} ${activityLabel} 코멘트 ${comment ? "보기 및 수정" : "추가"}`}
-        className={`inline-flex min-h-11 items-center rounded border px-2 text-xs font-semibold focus-visible:outline-2 focus-visible:outline-blue-800 md:min-h-6 md:px-1.5 ${comment
-          ? "!min-h-5 !px-1 text-[10px] max-w-[32rem] border-blue-300 bg-blue-50 text-left text-blue-900 hover:bg-blue-100" : "whitespace-nowrap border-slate-200 text-slate-600 hover:bg-slate-100"}`}>
+        className={`inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded border px-2 text-xs font-semibold focus-visible:outline-2 focus-visible:outline-blue-800 md:min-h-7 ${comment
+          ? "border-blue-300 bg-blue-50 text-blue-900 hover:bg-blue-100" : "border-slate-200 text-slate-600 hover:bg-slate-100"}`}>
         코멘트
-      </button>}
+      </button>
       <dialog ref={dialog} aria-labelledby={titleId}
         className="m-auto w-[min(28rem,calc(100vw-2rem))] whitespace-normal rounded-lg border border-slate-200 bg-white p-4 text-left text-slate-900 backdrop:bg-slate-900/40">
         <div className="space-y-3">

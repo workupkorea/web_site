@@ -1,5 +1,6 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
 export type NoticeStatus = "대기" | "진행중" | "마감";
 
@@ -9,9 +10,14 @@ const STATUS_PILL: Record<NoticeStatus, string> = {
   마감: "bg-amber-100 text-amber-700",
 };
 
+const STATUS_DOT: Record<NoticeStatus, string> = { 대기: "bg-gray-400", 진행중: "bg-emerald-500", 마감: "bg-amber-500" };
+
+const MENU_WIDTH = 128;
+const MENU_HEIGHT = 144;
+
 const OPTIONS: NoticeStatus[] = ["대기", "진행중", "마감"];
 
-// 공지 상태를 직접 바꿀 수 있는 셀렉트 — 실수로 잘못 만든/오픈한 공지를 바로잡을 때 쓴다.
+// 공지 상태를 직접 바꿀 수 있는 드롭다운 — 실수로 잘못 만든/오픈한 공지를 바로잡을 때 쓴다.
 export default function NoticeStatusSelect({
   noticeId,
   status,
@@ -22,6 +28,56 @@ export default function NoticeStatusSelect({
   onChanged: (status: NoticeStatus, data: { opened_at: string | null; closed_at: string | null }) => void;
 }) {
   const [saving, setSaving] = useState(false);
+  // 표 안에서 잘리지 않도록 메뉴는 화면 좌표(fixed)로 body 에 띄운다. null 이면 닫힘.
+  const [menuPos, setMenuPos] = useState<{ top: number; left: number } | null>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const open = menuPos !== null;
+
+  useEffect(() => {
+    if (!open) return;
+    menuRef.current?.querySelector<HTMLButtonElement>('[aria-checked="true"]')?.focus();
+    const close = () => setMenuPos(null);
+    const onDown = (e: MouseEvent) => {
+      const t = e.target as Node;
+      if (!menuRef.current?.contains(t) && !triggerRef.current?.contains(t)) close();
+    };
+    document.addEventListener("mousedown", onDown);
+    window.addEventListener("scroll", close, true);
+    window.addEventListener("resize", close);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      window.removeEventListener("scroll", close, true);
+      window.removeEventListener("resize", close);
+    };
+  }, [open]);
+
+  const toggle = () => {
+    if (open) return setMenuPos(null);
+    const r = triggerRef.current!.getBoundingClientRect();
+    const below = r.bottom + 4 + MENU_HEIGHT <= window.innerHeight;
+    setMenuPos({
+      top: below ? r.bottom + 4 : r.top - 4 - MENU_HEIGHT,
+      left: Math.min(Math.max(8, r.left + r.width / 2 - MENU_WIDTH / 2), window.innerWidth - MENU_WIDTH - 8),
+    });
+  };
+
+  const closeMenu = () => {
+    setMenuPos(null);
+    triggerRef.current?.focus();
+  };
+
+  const onMenuKey = (e: React.KeyboardEvent) => {
+    if (e.key === "Escape" || e.key === "Tab") {
+      e.preventDefault();
+      closeMenu();
+    } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      const items = [...(menuRef.current?.querySelectorAll<HTMLButtonElement>("button") ?? [])];
+      const i = items.indexOf(document.activeElement as HTMLButtonElement);
+      items[(i + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length]?.focus();
+    }
+  };
 
   const handleChange = async (next: NoticeStatus) => {
     if (next === status || saving) return;
@@ -60,27 +116,50 @@ export default function NoticeStatusSelect({
 
   return (
     <div className="relative inline-block" onClick={(e) => e.stopPropagation()}>
-      <select
-        value={status}
+      <button
+        ref={triggerRef}
+        type="button"
+        onClick={toggle}
         disabled={saving}
-        onChange={(e) => handleChange(e.target.value as NoticeStatus)}
-        className={`appearance-none cursor-pointer pl-3 pr-7 py-1 text-[13px] font-semibold rounded-full border-0 focus:outline-none focus:ring-2 focus:ring-offset-1 focus:ring-gray-300 disabled:opacity-50 ${STATUS_PILL[status]}`}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label={`공지 상태: ${status}`}
+        className={`inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full pl-3 pr-2.5 text-[13px] font-semibold focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-gray-400 disabled:opacity-50 max-lg:h-11 ${STATUS_PILL[status]}`}
       >
-        {OPTIONS.map((o) => (
-          <option key={o} value={o}>
-            {o}
-          </option>
-        ))}
-      </select>
-      <svg
-        className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 w-3 h-3 opacity-60"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth={2.5}
-        viewBox="0 0 24 24"
-      >
-        <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
-      </svg>
+        <span className={`h-1.5 w-1.5 rounded-full ${STATUS_DOT[status]}`} />
+        {saving ? "변경 중" : status}
+        <svg className="h-3 w-3 opacity-60" fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24" aria-hidden>
+          <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+        </svg>
+      </button>
+      {menuPos &&
+        createPortal(
+          <div
+            ref={menuRef}
+            role="menu"
+            onKeyDown={onMenuKey}
+            style={{ top: menuPos.top, left: menuPos.left, width: MENU_WIDTH }}
+            className="fixed z-[60] rounded-lg border border-gray-200 bg-white p-1 shadow-lg"
+          >
+            {OPTIONS.map((o) => (
+              <button
+                key={o}
+                type="button"
+                role="menuitemradio"
+                aria-checked={o === status}
+                onClick={() => {
+                  closeMenu();
+                  handleChange(o);
+                }}
+                className={`flex h-11 w-full items-center gap-2 rounded-md px-3 text-[13px] hover:bg-gray-50 focus-visible:bg-gray-100 focus-visible:outline-none ${o === status ? "bg-gray-100 font-bold text-gray-900" : "font-medium text-gray-600"}`}
+              >
+                <span className={`h-2 w-2 rounded-full ${STATUS_DOT[o]}`} />
+                {o}
+              </button>
+            ))}
+          </div>,
+          document.body
+        )}
     </div>
   );
 }

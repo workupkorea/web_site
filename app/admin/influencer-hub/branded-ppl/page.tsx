@@ -8,8 +8,7 @@ export default function IHBrandedPplPage() {
       <div className="mb-6 flex items-start justify-between gap-4">
         <div>
           <nav className="text-[13px] text-slate-500 mb-1.5">Influencer Hub · 브랜디드/PPL</nav>
-          <h1 className="text-[19px] font-bold text-slate-900 tracking-tight">브랜디드/PPL</h1>
-          <p className="mt-1 text-[14px] text-slate-600">브랜디드 PPL 캠페인 현황 · 등록 · 진행 상태 관리</p>
+          <h1 className="text-xl font-bold text-slate-900">브랜디드/PPL</h1>
         </div>
         <div className="flex-shrink-0 flex items-center gap-2">
           <IHBrandedPplExportButton />

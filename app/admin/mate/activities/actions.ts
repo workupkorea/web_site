@@ -8,7 +8,7 @@ import { listMateApplications } from "@/lib/mate-server";
 import { listMateActivities } from "@/lib/mate-activity-server";
 import { mateInstagramResultUrl, mateSizeLabels, validMateProductUrl, type MateAdminActivityProduct, type MateInventoryProduct } from "@/lib/mate-activities";
 import { createAdminClient } from "@/lib/supabase-server";
-import { addMateActivityImage, removeMateActivityImage, setMateActivityClosed, storeMateActivity, setMateAssignments, onlyLinkIssued, extendMateAssignments, adminSetMateResponse, adminAddMateProduct, adminSetMateResult } from "@/lib/mate-activity-server";
+import { addMateActivityImage, removeMateActivityImage, setMateActivityClosed, storeMateActivity, setMateAssignments, onlyLinkIssued, extendMateAssignments, adminSetMateResponse, setMateInvoiceState, adminAddMateProduct, adminSetMateResult, excludeMateFromActivity } from "@/lib/mate-activity-server";
 import { saveMateComment, saveMateRating } from "@/lib/mate-rating-server";
 import { MATE_COMMENT_MAX, validMateRating } from "@/lib/mate-ratings";
 import { deleteMateActivity } from "@/lib/mate-activity-server";
@@ -181,6 +181,21 @@ export async function assignMateProducts(round: number, activity: number, ids: s
   return { success: `${result.changed}명을 ${action}했습니다.${skipped}` };
 }
 
+export async function removeMateFromActivity(round: number, activity: number, id: string, reason: string): Promise<MateActionState> {
+  if (!(await isAdmin())) return { error: "관리자 로그인이 필요합니다." };
+  const text = typeof reason === "string" ? reason.trim() : "";
+  if (!parseRound(String(round)) || !parseRound(String(activity))
+    || typeof id !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id)) return { error: "메이트를 다시 선택해 주세요." };
+  if (!text || text.length > 200) return { error: "제외 사유를 200자 이내로 입력해 주세요." };
+  const result = await excludeMateFromActivity(round, activity, id, text);
+  if (result === "submitted") return { error: "결과물을 제출한 메이트는 제외할 수 없습니다." };
+  if (result !== "removed") return { error: "제외하지 못했습니다. 회차가 종료되었을 수 있습니다." };
+  revalidatePath("/admin/mate");
+  revalidatePath("/admin/mate/overview");
+  revalidatePath(`/admin/mate/activities/${round}/${activity}`);
+  return { success: "회차에서 제외했습니다." };
+}
+
 export async function changeMateActivityClosure(_: MateActionState, form: FormData): Promise<MateActionState> {
   if (!(await isAdmin())) return { error: "관리자 로그인이 필요합니다." };
   const round = parseRound(form.get("round"));
@@ -271,6 +286,20 @@ export async function updateMateResultByAdmin(round: number, activity: number, i
   revalidatePath("/admin/mate/results");
   revalidatePath(`/mate/${round}`);
   return { success: "결과물을 수정했습니다." };
+}
+
+export async function setMateInvoicePrinted(round: number, activity: number, ids: string[], printed: boolean): Promise<MateActionState> {
+  if (!(await isAdmin())) return { error: "관리자 로그인이 필요합니다." };
+  if (!Number.isInteger(round) || !Number.isInteger(activity) || !ids.length || ids.length > 1000 || !ids.every((id) => /^[0-9a-f-]{36}$/.test(id))) {
+    return { error: "대상을 확인해 주세요." };
+  }
+  const saved = await setMateInvoiceState(round, activity, ids, printed);
+  if (!saved) return { error: "송장 출력 상태를 저장하지 못했습니다." };
+  revalidatePath("/admin/mate");
+  revalidatePath("/admin/mate/activities");
+  if (!printed) return { success: "송장 출력 상태를 취소했습니다." };
+  const first = ids.length - saved.again;
+  return { success: !saved.again ? "송장 다운 완료" : !first ? "송장 재출력" : `송장 다운 완료 ${first}명 · 재출력 ${saved.again}명` };
 }
 
 export async function updateMateResponseByAdmin(round: number, activity: number, id: string,

@@ -1,6 +1,7 @@
 "use client";
 import { useState, useEffect } from "react";
 import Link from "next/link";
+import TabActions from "@/components/admin/TabActions";
 import {
   HOME_SECTIONS,
   DEFAULT_HOME_LAYOUT,
@@ -153,38 +154,33 @@ export default function AdminHomeSectionsPage() {
 
   return (
     <div>
-      <div className="flex items-center justify-between mb-6">
-        <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-          <h1 className="text-3xl font-bold text-gray-900">메인 배치</h1>
-          <p className="text-sm text-gray-500">
-            메인 페이지 섹션의 순서와 노출 여부를 설정합니다. (PC·모바일 공통)
-          </p>
-        </div>
-        <div className="flex items-center gap-3">
-          {toast && <span className="text-sm font-medium text-green-600">{toast}</span>}
-          {dirty && !toast && <span className="text-sm text-amber-600">저장되지 않은 변경</span>}
-          <button
-            onClick={save}
-            disabled={saving || !dirty}
-            className="px-5 py-2.5 bg-blue-600 text-white text-sm font-semibold rounded-lg hover:bg-blue-700 disabled:opacity-50 transition-colors shadow-sm"
-          >
-            {saving ? "저장 중..." : "저장"}
-          </button>
-        </div>
-      </div>
+      <h2 className="sr-only">메인 배치</h2>
+      <TabActions>
+        {toast && <span className="text-sm font-medium text-green-600">{toast}</span>}
+        {dirty && !toast && <span className="text-sm text-amber-600">저장되지 않은 변경</span>}
+        <button
+          onClick={save}
+          disabled={saving || !dirty}
+          className="min-h-9 px-5 bg-blue-600 text-white text-sm font-semibold rounded-lg hover:bg-blue-700 disabled:opacity-50 transition-colors shadow-sm"
+        >
+          {saving ? "저장 중..." : "저장"}
+        </button>
+      </TabActions>
+
+      <div className="pt-1">
 
       {/* 기본 메인 / 예약 메인 전환 */}
-      <div className="flex items-center gap-2 mb-4 max-w-2xl">
+      <div className="mb-4 inline-flex flex-wrap items-center gap-1 rounded-xl bg-slate-200/60 p-1">
         <button
           onClick={() => setView("base")}
-          className={`px-4 py-2 text-sm font-semibold rounded-lg border ${view === "base" ? "bg-slate-800 text-white border-slate-800" : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"}`}
+          className={`px-4 py-2 text-sm font-semibold rounded-lg border ${view === "base" ? "bg-white text-slate-900 border-transparent shadow-sm" : "border-transparent text-slate-500 hover:text-slate-800"}`}
         >
           기본 메인
         </button>
         {campaign ? (
           <button
             onClick={() => setView("campaign")}
-            className={`px-4 py-2 text-sm font-semibold rounded-lg border ${view === "campaign" ? "bg-orange-600 text-white border-orange-600" : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"}`}
+            className={`px-4 py-2 text-sm font-semibold rounded-lg border ${view === "campaign" ? "bg-white text-orange-600 border-transparent shadow-sm" : "border-transparent text-slate-500 hover:text-slate-800"}`}
           >
             예약 메인 {campaignReady ? "· 예약됨" : "· 시작일 미설정"}
           </button>
@@ -200,7 +196,7 @@ export default function AdminHomeSectionsPage() {
 
       {/* 예약 메인 설정: 노출 기간 + 예약 히어로 */}
       {isCampaignView && campaign && (
-        <div className="bg-white rounded-xl shadow-sm border border-orange-200 max-w-2xl mb-4 p-5 space-y-4">
+        <div className="bg-white rounded-xl shadow-sm border border-orange-200 mb-4 p-5 space-y-4">
           <div className="flex items-start justify-between gap-3">
             <p className="text-sm text-slate-600">
               아래 기간 동안만 <b>예약 메인</b>(이 탭의 섹션 배치 + 선택한 기획전)으로 메인 전체가 바뀝니다.
@@ -268,7 +264,8 @@ export default function AdminHomeSectionsPage() {
         </div>
       )}
 
-      <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden max-w-2xl">
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-stretch">
+      <div className="min-w-0 flex-1 bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
         <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
           <h2 className="text-sm font-semibold text-slate-700">
             {isCampaignView ? "예약 메인 섹션 순서" : "섹션 순서"}{" "}
@@ -304,23 +301,13 @@ export default function AdminHomeSectionsPage() {
                 </span>
 
                 {/* 순서 번호 */}
-                <span className="w-6 text-center text-xs font-bold text-slate-400 flex-shrink-0">{i + 1}</span>
+                <span className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-md bg-slate-100 text-xs font-bold text-slate-500">{i + 1}</span>
 
                 {/* 이름 + 설명 */}
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-semibold text-slate-800">{meta?.label ?? s.key}</p>
                   <p className="text-xs text-slate-400 truncate">{meta?.description}</p>
                 </div>
-
-                {/* 내용 편집 바로가기 */}
-                {meta?.editHref && (
-                  <Link
-                    href={meta.editHref}
-                    className="text-xs font-medium text-slate-500 border border-slate-200 px-2.5 py-1 rounded hover:bg-slate-100 transition-colors flex-shrink-0"
-                  >
-                    편집
-                  </Link>
-                )}
 
                 {/* 순서 ▲▼ */}
                 <div className="flex flex-col flex-shrink-0">
@@ -351,15 +338,54 @@ export default function AdminHomeSectionsPage() {
                 >
                   <span className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform ${s.visible ? "translate-x-5" : ""}`} />
                 </button>
+                <span className={`-ml-1 w-7 flex-shrink-0 text-xs font-medium ${s.visible ? "text-slate-700" : "text-slate-400"}`}>{s.visible ? "노출" : "숨김"}</span>
+
+                {/* 내용 편집 바로가기 */}
+                {meta?.editHref ? (
+                  <Link
+                    href={meta.editHref}
+                    className="text-xs font-medium text-slate-500 border border-slate-200 px-2.5 py-1 rounded hover:bg-slate-100 transition-colors flex-shrink-0"
+                  >
+                    편집
+                  </Link>
+                ) : <span className="w-[46px] flex-shrink-0" />}
+
               </li>
             );
           })}
         </ul>
       </div>
 
-      <div className="mt-4 text-xs text-slate-400 max-w-2xl space-y-1">
+      {/* 배치 미리보기 — 실제 화면이 아니라 순서·노출만 보여주는 약도. 높이는 왼쪽 목록에 맞춘다 */}
+      <aside className="flex w-full flex-shrink-0 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm lg:w-[420px]">
+        <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-5 py-3.5">
+          <h2 className="text-sm font-semibold text-slate-700">배치 미리보기</h2>
+          <span className="text-xs text-slate-400">저장 전 변경도 바로 반영</span>
+        </div>
+        <div className="flex flex-1 p-4">
+          <div className="flex flex-1 flex-col gap-1.5 rounded-[28px] border-[6px] border-slate-200 bg-slate-50 p-3">
+            <div className="flex h-8 flex-shrink-0 items-center justify-center rounded-md bg-slate-200 text-[11px] font-bold tracking-wider text-slate-500">WORKUP</div>
+            <ol className="flex flex-1 flex-col gap-1.5">
+              {list.filter((s) => s.visible).map((s, i) => (
+                <li
+                  key={s.key}
+                  className={`flex min-h-12 flex-col items-center justify-center rounded-lg border px-3 py-1 text-center ${i === 0 ? "flex-[2] border-blue-200 bg-blue-50" : "flex-1 border-slate-200 bg-white"}`}
+                >
+                  <span className={`text-sm font-semibold ${i === 0 ? "text-blue-700" : "text-slate-700"}`}>{i + 1}. {META[s.key]?.label ?? s.key}</span>
+                  <span className="line-clamp-1 text-xs text-slate-400">{META[s.key]?.description}</span>
+                </li>
+              ))}
+            </ol>
+            {visibleCount === 0 && <p className="py-10 text-center text-xs text-slate-400">노출 중인 섹션이 없습니다.</p>}
+          </div>
+        </div>
+      </aside>
+      </div>
+
+      <div className="mt-4 text-xs text-slate-400 space-y-1">
         <p>· 각 섹션의 <b className="text-slate-500">내용</b>은 “편집” 버튼이나 해당 메뉴에서 수정합니다. 이 페이지는 순서·노출만 담당합니다.</p>
         <p>· {campaign?.start ? "기본 메인은 저장 즉시 반영되고, 예약 메인은 오픈 일시가 되면 자동으로 적용됩니다." : "저장하면 메인 페이지에 즉시 반영됩니다."} (팝업 배너는 화면 위 오버레이라 배치 대상이 아닙니다.)</p>
+      </div>
       </div>
     </div>
   );

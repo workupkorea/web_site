@@ -1,5 +1,6 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import ImageZoom from "./ImageZoom";
 import { NOTICE_COVER_ASPECT, noticeCoverAspect } from "@/lib/noticeImage";
 
 // 대표 사진 한 장 + 상품명 + 설명만 보여준다 (여러 장을 모아보는 펼쳐보기 기능은 제거됨).
@@ -10,7 +11,13 @@ export default function TempProductReveal({
   name,
   tagline,
   portrait = false,
+  overlay,
+  dimmed = false,
 }: {
+  /** 사진 왼쪽 위에 올리는 상태 칩 */
+  overlay?: React.ReactNode;
+  /** 마감된 공지는 흑백으로 */
+  dimmed?: boolean;
   images: string[];
   name: string;
   tagline?: React.ReactNode;
@@ -19,25 +26,16 @@ export default function TempProductReveal({
   const cover = images[0];
   const [zoom, setZoom] = useState(false);
 
-  // 확대 화면이 열려 있는 동안 뒤 화면 스크롤을 막는다.
-  useEffect(() => {
-    if (!zoom) return;
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = prev;
-    };
-  }, [zoom]);
-
   return (
     <div>
-      <div className="mb-3">
+      <div className="relative overflow-hidden rounded-[20px] bg-[#FFFDF9]">
+        {overlay && <div className="pointer-events-none absolute left-3 top-3 z-10 flex flex-wrap items-center gap-1.5">{overlay}</div>}
         {cover ? (
           <button
             type="button"
             onClick={() => setZoom(true)}
-            className={`relative block rounded-lg overflow-hidden bg-gray-50 ${portrait ? "w-3/5 mx-auto" : "w-full"}`}
-            style={{ aspectRatio: noticeCoverAspect(portrait) }}
+            className={`relative block overflow-hidden bg-white ${portrait ? "w-3/5 mx-auto" : "w-full"} ${dimmed ? "grayscale opacity-60" : ""}`}
+            style={{ aspectRatio: portrait ? noticeCoverAspect(portrait) : "4 / 3" }}
             aria-label={`${name} 사진 크게 보기`}
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -45,7 +43,7 @@ export default function TempProductReveal({
           </button>
         ) : (
           <div
-            className="relative w-full rounded-lg overflow-hidden bg-gray-50 flex items-center justify-center text-gray-300 text-xs"
+            className="relative w-full overflow-hidden bg-gray-50 flex items-center justify-center text-gray-300 text-xs"
             style={{ aspectRatio: NOTICE_COVER_ASPECT }}
           >
             이미지 없음
@@ -53,31 +51,12 @@ export default function TempProductReveal({
         )}
       </div>
 
-      <div className="min-w-0">
-        <h2 className="font-bold text-[15.5px] text-gray-900">{name}</h2>
+      <div className="min-w-0 px-2 pt-4">
+        <h2 className={`break-keep text-[19px] font-[700] leading-snug ${dimmed ? "text-[#7A736C]" : "text-[#2D2A26]"}`}>{name}</h2>
         {tagline}
       </div>
 
-      {zoom && cover && (
-        <div className="fixed inset-0 z-50 bg-black/90 overflow-auto overscroll-contain" onClick={() => setZoom(false)}>
-          <button
-            type="button"
-            onClick={() => setZoom(false)}
-            className="fixed top-3 right-3 z-10 w-11 h-11 rounded-full bg-black/60 text-white text-2xl leading-none flex items-center justify-center"
-            aria-label="닫기"
-          >
-            ×
-          </button>
-          {/* 세로형은 화면 너비에 맞춰 세로 스크롤, 가로형은 더 크게 펼쳐 상하좌우로 스크롤 */}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={cover}
-            alt={name}
-            onClick={(e) => e.stopPropagation()}
-            className={`block h-auto max-w-none ${portrait ? "w-full" : "w-[220%]"}`}
-          />
-        </div>
-      )}
+      {zoom && cover && <ImageZoom src={cover} alt={name} portrait={portrait} onClose={() => setZoom(false)} />}
     </div>
   );
 }

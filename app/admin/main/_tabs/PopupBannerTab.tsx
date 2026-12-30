@@ -267,8 +267,7 @@ export default function PopupManagePage() {
       {/* 헤더 */}
       <div className="flex items-center justify-between mb-4">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900">팝업 배너 관리</h1>
-          <p className="mt-1 text-sm text-gray-500">메인 페이지에 표시되는 팝업 배너를 관리합니다.</p>
+          <h2 className="sr-only">팝업 배너 관리</h2>
         </div>
         <div className="flex items-center gap-3">
           {toast && <span className="text-sm font-medium text-green-600">{toast}</span>}
@@ -502,7 +501,7 @@ export default function PopupManagePage() {
                                     title={`${deg}°`}
                                     className={`w-7 h-7 text-xs flex items-center justify-center rounded border transition-colors ${
                                       editing.bg_gradient_angle === deg
-                                        ? "bg-slate-800 text-white border-slate-800"
+                                        ? "bg-slate-800 text-white border-blue-600"
                                         : "border-slate-200 text-slate-500 hover:border-slate-400 bg-white"
                                     }`}>
                                     {ANGLE_ARROWS[idx]}

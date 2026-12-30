@@ -13,5 +13,5 @@ const TABS = [
 ] as const;
 
 export default function AdminSystemPage() {
-  return <AdminTabs basePath="/admin/system" tabs={TABS} />;
+  return <AdminTabs title="시스템 관리" basePath="/admin/system" tabs={TABS} />;
 }

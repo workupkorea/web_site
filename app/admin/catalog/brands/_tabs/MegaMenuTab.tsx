@@ -162,7 +162,7 @@ export default function MegaMenuTab() {
 
       {/* ── 상단 툴바 ── */}
       <div className="flex items-center justify-between px-6 py-3 bg-white border-b border-gray-200 flex-shrink-0">
-        <h1 className="text-[15px] font-bold text-gray-800">브랜드 관리 — 메가메뉴</h1>
+        <h2 className="sr-only">운영 브랜드 — 메가메뉴</h2>
         <div className="flex items-center gap-3">
           {savedMsg && (
             <span className="text-[12px] text-green-600 font-medium">{savedMsg}</span>

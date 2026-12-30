@@ -229,7 +229,7 @@ function Field({ label, required, hint, children }: {
   );
 }
 
-const INPUT_CLS = "w-full border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:border-[#303236] rounded";
+const INPUT_CLS = "w-full border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:border-blue-600 rounded";
 const SELECT_CLS = `${INPUT_CLS} bg-white`;
 
 function SaveBar({ saving, isEdit, onCancel, onPreview, status, onStatusChange }: {
@@ -240,11 +240,11 @@ function SaveBar({ saving, isEdit, onCancel, onPreview, status, onStatusChange }
     <div className="flex items-center gap-3">
       <select value={status} onChange={(e) => onStatusChange(e.target.value)}
         title="판매 상태"
-        className="border border-gray-200 px-3 py-2.5 text-sm bg-white rounded focus:outline-none focus:border-[#303236]">
+        className="border border-gray-200 px-3 py-2.5 text-sm bg-white rounded focus:outline-none focus:border-blue-600">
         {STATUS_OPTIONS.map((s) => <option key={s} value={s}>{s}</option>)}
       </select>
       <button type="button" onClick={onPreview}
-        className="px-5 py-2.5 border border-[#303236] text-[#303236] text-sm font-semibold hover:bg-[#303236] hover:text-white transition-colors rounded">
+        className="px-5 py-2.5 border border-blue-600 text-[#303236] text-sm font-semibold hover:bg-[#303236] hover:text-white transition-colors rounded">
         미리보기
       </button>
       <button type="submit" disabled={saving}
@@ -1115,7 +1115,7 @@ export default function ProductForm({ initial, isEdit }: { initial?: Product; is
                   <label className="text-xs font-medium text-gray-500">브랜드</label>
                   <button type="button"
                     onClick={() => { setNewBrandName(""); setBrandError(""); setBrandModalOpen(true); }}
-                    className="text-[10px] font-semibold text-[#303236] border border-[#303236] rounded px-1.5 py-0.5 leading-none hover:bg-[#303236] hover:text-white transition-colors">
+                    className="text-[10px] font-semibold text-[#303236] border border-blue-600 rounded px-1.5 py-0.5 leading-none hover:bg-[#303236] hover:text-white transition-colors">
                     + 추가
                   </button>
                   <a href="/admin/brands" target="_blank" rel="noopener" className="text-[10px] text-gray-400 hover:text-[#303236]">관리 ↗</a>
@@ -1152,13 +1152,13 @@ export default function ProductForm({ initial, isEdit }: { initial?: Product; is
               {sizeGuides.map((g, i) => (
                 <button key={i} type="button" onClick={() => sgSwitchGuide(i)}
                   className={`px-3 py-1.5 text-xs rounded-lg border transition-colors ${
-                    i === gIdx ? "bg-[#303236] text-white border-[#303236]" : "bg-white text-gray-600 border-gray-200 hover:border-[#303236]"
+                    i === gIdx ? "bg-[#303236] text-white border-blue-600" : "bg-white text-gray-600 border-gray-200 hover:border-blue-600"
                   }`}>
                   {g.label?.trim() || `가이드 ${i + 1}`}
                 </button>
               ))}
               <button type="button" onClick={sgAddGuide}
-                className="px-3 py-1.5 text-xs rounded-lg border border-dashed border-gray-300 text-gray-500 hover:border-[#303236] hover:text-[#303236] transition-colors">
+                className="px-3 py-1.5 text-xs rounded-lg border border-dashed border-gray-300 text-gray-500 hover:border-blue-600 hover:text-[#303236] transition-colors">
                 + 가이드 추가
               </button>
               <span className="text-[11px] text-gray-400 ml-1">상하세트는 상의·하의를 따로 추가하세요</span>
@@ -1169,7 +1169,7 @@ export default function ProductForm({ initial, isEdit }: { initial?: Product; is
               <div className="flex items-center gap-2 flex-wrap">
                 <input value={sg.label ?? ""} onChange={(e) => sgSetLabel(e.target.value)}
                   placeholder="라벨 (예: 상의 / 하의)"
-                  className="w-32 border border-gray-200 px-2 py-1 text-xs rounded focus:outline-none focus:border-[#303236]" />
+                  className="w-32 border border-gray-200 px-2 py-1 text-xs rounded focus:outline-none focus:border-blue-600" />
               </div>
               <div className="flex items-center gap-2">
                 <div className="inline-flex rounded-lg border border-gray-200 overflow-hidden text-xs">
@@ -1201,7 +1201,7 @@ export default function ProductForm({ initial, isEdit }: { initial?: Product; is
                   {sgLines.length > 0 && <SizeGuideLinesOverlay lines={sgLines} />}
                 </div>
               ) : (
-                <label className="flex flex-col items-center justify-center w-40 h-40 border-2 border-dashed border-gray-200 rounded cursor-pointer text-gray-400 hover:border-[#303236] hover:text-[#303236] transition-colors flex-shrink-0 text-center px-2">
+                <label className="flex flex-col items-center justify-center w-40 h-40 border-2 border-dashed border-gray-200 rounded cursor-pointer text-gray-400 hover:border-blue-600 hover:text-[#303236] transition-colors flex-shrink-0 text-center px-2">
                   <input type="file" accept="image/*" className="hidden" onChange={handleSizeDiagramFile} />
                   <span className="text-xs leading-snug">{uploadingSizeDiagram ? "업로드 중…" : "＋ 측정 위치 안내 이미지"}</span>
                 </label>
@@ -1224,7 +1224,7 @@ export default function ProductForm({ initial, isEdit }: { initial?: Product; is
                   <div className="flex flex-wrap gap-1.5">
                     {SIZE_GUIDE_LINE_PRESETS.map((preset) => (
                       <button key={preset.label} type="button" onClick={() => sgAddLine(preset)}
-                        className="px-2.5 py-1 text-[11px] border border-gray-200 text-gray-600 rounded-full hover:border-[#303236] hover:text-[#303236] transition-colors">
+                        className="px-2.5 py-1 text-[11px] border border-gray-200 text-gray-600 rounded-full hover:border-blue-600 hover:text-[#303236] transition-colors">
                         + {preset.label}
                       </button>
                     ))}
@@ -1281,7 +1281,7 @@ export default function ProductForm({ initial, isEdit }: { initial?: Product; is
                       className="absolute top-1 right-1 bg-black/60 text-white w-6 h-6 rounded-full text-xs leading-none">×</button>
                   </div>
                 ) : (
-                  <label className="flex flex-col items-center justify-center w-44 h-44 border-2 border-dashed border-gray-200 rounded cursor-pointer text-gray-400 hover:border-[#303236] hover:text-[#303236] transition-colors">
+                  <label className="flex flex-col items-center justify-center w-44 h-44 border-2 border-dashed border-gray-200 rounded cursor-pointer text-gray-400 hover:border-blue-600 hover:text-[#303236] transition-colors">
                     <input type="file" accept="image/*" className="hidden" onChange={handleSizeGuideFile} />
                     <span className="text-xs">{uploadingSizeGuide ? "업로드 중…" : "＋ 이미지 등록"}</span>
                   </label>
@@ -1313,34 +1313,34 @@ export default function ProductForm({ initial, isEdit }: { initial?: Product; is
                   <span className="text-[11px] text-gray-400 mr-0.5">템플릿:</span>
                   {SIZE_GUIDE_ROW_TEMPLATES.map((t) => (
                     <button key={t.label} type="button" onClick={() => sgApplyTemplate(t)}
-                      className="px-2.5 py-1 text-[11px] border border-gray-200 text-gray-600 rounded-full hover:border-[#303236] hover:text-[#303236] transition-colors">
+                      className="px-2.5 py-1 text-[11px] border border-gray-200 text-gray-600 rounded-full hover:border-blue-600 hover:text-[#303236] transition-colors">
                       {t.label}
                     </button>
                   ))}
                 </div>
                 <div className="flex flex-wrap gap-2 mb-3 items-center">
                   <button type="button" onClick={sgAddColumn}
-                    className="px-3 py-1.5 text-xs border border-[#303236] text-[#303236] hover:bg-[#303236] hover:text-white rounded transition-colors">+ 열 추가</button>
+                    className="px-3 py-1.5 text-xs border border-blue-600 text-[#303236] hover:bg-[#303236] hover:text-white rounded transition-colors">+ 열 추가</button>
                   <button type="button" onClick={sgAddRow} disabled={sgCols.length === 0}
-                    className="px-3 py-1.5 text-xs border border-[#303236] text-[#303236] hover:bg-[#303236] hover:text-white rounded transition-colors disabled:opacity-40 disabled:cursor-not-allowed">+ 행 추가</button>
+                    className="px-3 py-1.5 text-xs border border-blue-600 text-[#303236] hover:bg-[#303236] hover:text-white rounded transition-colors disabled:opacity-40 disabled:cursor-not-allowed">+ 행 추가</button>
                   <span className="w-px h-5 bg-gray-200 mx-1" />
                   <input value={bulkColInput} onChange={(e) => setBulkColInput(e.target.value)}
                     onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); sgBulkAddColumns(); } }}
                     placeholder="XL, 2XL, 3XL (쉼표·공백 구분)"
-                    className="w-48 border border-gray-200 px-2 py-1.5 text-xs rounded focus:outline-none focus:border-[#303236]" />
+                    className="w-48 border border-gray-200 px-2 py-1.5 text-xs rounded focus:outline-none focus:border-blue-600" />
                   <button type="button" onClick={sgBulkAddColumns} disabled={!bulkColInput.trim()}
                     className="px-3 py-1.5 text-xs bg-[#303236] text-white rounded hover:bg-[#243d5e] disabled:opacity-40 disabled:cursor-not-allowed transition-colors">열 일괄 추가</button>
                   <span className="w-px h-5 bg-gray-200 mx-1" />
                   <input value={bulkRowInput} onChange={(e) => setBulkRowInput(e.target.value)}
                     onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); sgBulkAddRows(); } }}
                     placeholder="총장, 가슴, 어깨 (쉼표 구분)" disabled={sgCols.length === 0}
-                    className="w-48 border border-gray-200 px-2 py-1.5 text-xs rounded focus:outline-none focus:border-[#303236] disabled:bg-gray-50 disabled:cursor-not-allowed" />
+                    className="w-48 border border-gray-200 px-2 py-1.5 text-xs rounded focus:outline-none focus:border-blue-600 disabled:bg-gray-50 disabled:cursor-not-allowed" />
                   <button type="button" onClick={sgBulkAddRows} disabled={!bulkRowInput.trim() || sgCols.length === 0}
                     className="px-3 py-1.5 text-xs bg-[#303236] text-white rounded hover:bg-[#243d5e] disabled:opacity-40 disabled:cursor-not-allowed transition-colors">행 일괄 추가</button>
                   <span className="w-px h-5 bg-gray-200 mx-1" />
                   <button type="button" onClick={sgTranspose} disabled={sgCols.length === 0}
                     title="표의 행과 열을 서로 바꿉니다"
-                    className="px-3 py-1.5 text-xs border border-gray-300 text-gray-600 hover:border-[#303236] hover:text-[#303236] rounded transition-colors disabled:opacity-40 disabled:cursor-not-allowed">⇄ 행/열 전환</button>
+                    className="px-3 py-1.5 text-xs border border-gray-300 text-gray-600 hover:border-blue-600 hover:text-[#303236] rounded transition-colors disabled:opacity-40 disabled:cursor-not-allowed">⇄ 행/열 전환</button>
                 </div>
                 {sgCols.length === 0 ? (
                   <p className="text-xs text-gray-400">＋ 열 추가로 헤더(항목·S·M·L…)를 먼저 만들고, ＋ 행 추가로 값을 입력하세요.</p>
@@ -1354,7 +1354,7 @@ export default function ProductForm({ initial, isEdit }: { initial?: Product; is
                             <th key={ci} className="p-1.5 border-b border-r border-gray-100">
                               <div className="flex items-center gap-1">
                                 <input value={c} onChange={(e) => sgSetColumn(ci, e.target.value)} placeholder={ci === 0 ? "항목" : "S"}
-                                  className="w-20 border border-gray-200 px-1.5 py-1 rounded focus:outline-none focus:border-[#303236] font-semibold" />
+                                  className="w-20 border border-gray-200 px-1.5 py-1 rounded focus:outline-none focus:border-blue-600 font-semibold" />
                                 <button type="button" onClick={() => sgRemoveColumn(ci)} className="text-gray-300 hover:text-red-500">×</button>
                               </div>
                             </th>
@@ -1371,7 +1371,7 @@ export default function ProductForm({ initial, isEdit }: { initial?: Product; is
                               <td key={ci} className="p-1.5 border-r border-b border-gray-100">
                                 <input value={r.cells[ci] ?? ""} onChange={(e) => sgSetCell(ri, ci, e.target.value)}
                                   onBlur={(e) => sgCellBlur(ri, ci, e.target.value)} placeholder={ci === 0 ? "총장" : "69cm"}
-                                  className="w-20 border border-gray-200 px-1.5 py-1 rounded focus:outline-none focus:border-[#303236]" />
+                                  className="w-20 border border-gray-200 px-1.5 py-1 rounded focus:outline-none focus:border-blue-600" />
                               </td>
                             ))}
                           </tr>
@@ -1383,7 +1383,7 @@ export default function ProductForm({ initial, isEdit }: { initial?: Product; is
                 <div className="mt-3">
                   <label className="block text-xs font-medium text-gray-500 mb-1">안내 문구 <span className="text-red-400">*</span> <span className="text-gray-400 font-normal">비우면 기본 문구로 저장됩니다</span></label>
                   <input value={sg.note ?? ""} onChange={(e) => setSG({ note: e.target.value })} placeholder={SIZE_NOTE_DEFAULT}
-                    className="w-full border border-gray-200 px-3 py-2 text-sm rounded focus:outline-none focus:border-[#303236]" />
+                    className="w-full border border-gray-200 px-3 py-2 text-sm rounded focus:outline-none focus:border-blue-600" />
                 </div>
               </div>
             )}
@@ -1405,11 +1405,11 @@ export default function ProductForm({ initial, isEdit }: { initial?: Product; is
               <div className="flex items-center justify-end mb-5 gap-2 flex-wrap">
                 <div className="flex items-center gap-2">
                   <button type="button" onClick={diLoadDefaults}
-                    className="px-3 py-1.5 text-xs border border-gray-300 text-gray-500 hover:border-[#303236] hover:text-[#303236] rounded transition-colors">기본 항목 불러오기</button>
+                    className="px-3 py-1.5 text-xs border border-gray-300 text-gray-500 hover:border-blue-600 hover:text-[#303236] rounded transition-colors">기본 항목 불러오기</button>
                   <button type="button" onClick={diClearAll} disabled={form.detailInfo.length === 0}
                     className="px-3 py-1.5 text-[11px] border border-gray-300 text-gray-500 hover:border-red-300 hover:text-red-500 rounded transition-colors disabled:opacity-40 disabled:cursor-not-allowed">전체 삭제</button>
                   <button type="button" onClick={diAdd}
-                    className="px-3 py-1.5 text-xs border border-[#303236] text-[#303236] hover:bg-[#303236] hover:text-white rounded transition-colors">+ 항목 추가</button>
+                    className="px-3 py-1.5 text-xs border border-blue-600 text-[#303236] hover:bg-[#303236] hover:text-white rounded transition-colors">+ 항목 추가</button>
                 </div>
               </div>
               {form.detailInfo.length === 0 ? (
@@ -1419,9 +1419,9 @@ export default function ProductForm({ initial, isEdit }: { initial?: Product; is
                   {form.detailInfo.map((it, i) => (
                     <div key={i} className="flex gap-2 items-start">
                       <input value={it.label} onChange={(e) => diSet(i, "label", e.target.value)} placeholder="항목명 (예: 소재)"
-                        className="w-44 flex-shrink-0 border border-gray-200 px-3 py-2 text-sm rounded focus:outline-none focus:border-[#303236] font-medium" />
+                        className="w-44 flex-shrink-0 border border-gray-200 px-3 py-2 text-sm rounded focus:outline-none focus:border-blue-600 font-medium" />
                       <textarea value={it.value} onChange={(e) => diSet(i, "value", e.target.value)} rows={1} placeholder="내용"
-                        className="flex-1 border border-gray-200 px-3 py-2 text-sm rounded focus:outline-none focus:border-[#303236] resize-y" />
+                        className="flex-1 border border-gray-200 px-3 py-2 text-sm rounded focus:outline-none focus:border-blue-600 resize-y" />
                       <button type="button" onClick={() => diRemove(i)}
                         className="flex-shrink-0 w-9 h-9 flex items-center justify-center text-gray-300 hover:text-red-500 border border-gray-200 rounded">×</button>
                     </div>
@@ -1568,7 +1568,7 @@ export default function ProductForm({ initial, isEdit }: { initial?: Product; is
             <div className="mt-4 pt-4 border-t border-gray-100">
               <div className="flex justify-end mb-4">
                 <button type="button" onClick={() => setRelatedModalOpen(true)}
-                  className="px-3 py-1.5 text-xs font-semibold border border-[#303236] text-[#303236] hover:bg-[#303236] hover:text-white rounded transition-colors">
+                  className="px-3 py-1.5 text-xs font-semibold border border-blue-600 text-[#303236] hover:bg-[#303236] hover:text-white rounded transition-colors">
                   + 연관 상품 추가
                 </button>
               </div>
@@ -1630,16 +1630,16 @@ export default function ProductForm({ initial, isEdit }: { initial?: Product; is
                       onChange={(e) => setRelatedSearch(e.target.value)}
                       onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }}
                       placeholder="상품명 검색..."
-                      className="w-full border border-gray-200 pl-8 pr-3 py-2 text-sm focus:outline-none focus:border-[#303236] rounded" />
+                      className="w-full border border-gray-200 pl-8 pr-3 py-2 text-sm focus:outline-none focus:border-blue-600 rounded" />
                   </div>
                   <div className="flex flex-wrap gap-1.5">
                     <button type="button" onClick={() => setRelatedCatFilter("")}
-                      className={`px-3 py-1 text-xs rounded-full border transition-colors ${relatedCatFilter === "" ? "bg-[#303236] text-white border-[#303236]" : "bg-white text-gray-600 border-gray-200 hover:border-[#303236]"}`}>
+                      className={`px-3 py-1 text-xs rounded-full border transition-colors ${relatedCatFilter === "" ? "bg-[#303236] text-white border-blue-600" : "bg-white text-gray-600 border-gray-200 hover:border-blue-600"}`}>
                       전체
                     </button>
                     {dynMainCats.map((c) => (
                       <button key={c} type="button" onClick={() => setRelatedCatFilter(c)}
-                        className={`px-3 py-1 text-xs rounded-full border transition-colors ${relatedCatFilter === c ? "bg-[#303236] text-white border-[#303236]" : "bg-white text-gray-600 border-gray-200 hover:border-[#303236]"}`}>
+                        className={`px-3 py-1 text-xs rounded-full border transition-colors ${relatedCatFilter === c ? "bg-[#303236] text-white border-blue-600" : "bg-white text-gray-600 border-gray-200 hover:border-blue-600"}`}>
                         {c}
                       </button>
                     ))}
@@ -1694,7 +1694,7 @@ export default function ProductForm({ initial, isEdit }: { initial?: Product; is
             <div className="mt-4 pt-4 border-t border-gray-100">
               <div className="flex items-center justify-end mb-5">
                 <button type="button" onClick={autoGenSeo}
-                  className="flex items-center gap-1.5 px-3 py-1.5 text-xs border border-[#303236] text-[#303236] hover:bg-[#303236] hover:text-white transition-colors rounded">
+                  className="flex items-center gap-1.5 px-3 py-1.5 text-xs border border-blue-600 text-[#303236] hover:bg-[#303236] hover:text-white transition-colors rounded">
                   <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
                   </svg>
@@ -1713,7 +1713,7 @@ export default function ProductForm({ initial, isEdit }: { initial?: Product; is
                 </Field>
                 <Field label="메타 설명" hint="권장 80~160자.">
                   <textarea value={form.metaDesc} onChange={(e) => set("metaDesc", e.target.value)}
-                    rows={3} className="w-full border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:border-[#303236] resize-none rounded"
+                    rows={3} className="w-full border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:border-blue-600 resize-none rounded"
                     placeholder="예: 현장 작업자를 위한 스트레치 카고 팬츠. 11개 포켓, 무릎 이중 보강..." />
                   <div className="flex justify-end">
                     <span className={`text-xs ${form.metaDesc.length > 160 ? "text-red-400" : form.metaDesc.length < 80 && form.metaDesc.length > 0 ? "text-amber-400" : "text-gray-400"}`}>
@@ -1770,9 +1770,9 @@ export default function ProductForm({ initial, isEdit }: { initial?: Product; is
                     <input ref={mainInputRef} type="file" accept="image/*" onChange={handleMainFile} className="hidden" id="main-img-r" />
                     <label htmlFor="main-img-r"
                       className={`inline-flex items-center gap-2 px-4 py-2 border text-sm cursor-pointer transition-colors rounded ${
-                        uploadingMain ? "border-gray-200 text-gray-400 cursor-not-allowed" : "border-[#303236] text-[#303236] hover:bg-[#303236] hover:text-white"
+                        uploadingMain ? "border-gray-200 text-gray-400 cursor-not-allowed" : "border-blue-600 text-[#303236] hover:bg-[#303236] hover:text-white"
                       }`}>
-                      {uploadingMain ? <><span className="w-4 h-4 border-2 border-gray-300 border-t-[#303236] rounded-full animate-spin" />업로드 중...</> : "이미지 업로드"}
+                      {uploadingMain ? <><span className="w-4 h-4 border-2 border-gray-300 border-t-blue-600 rounded-full animate-spin" />업로드 중...</> : "이미지 업로드"}
                     </label>
 
                     <input
@@ -1785,14 +1785,14 @@ export default function ProductForm({ initial, isEdit }: { initial?: Product; is
                     />
                     <label htmlFor="folder-upload"
                       className={`inline-flex items-center gap-2 px-4 py-2 border text-sm cursor-pointer transition-colors rounded ${
-                        uploadingFolder ? "border-gray-200 text-gray-400 cursor-not-allowed" : "border-[#303236] text-[#303236] hover:bg-[#303236] hover:text-white"
+                        uploadingFolder ? "border-gray-200 text-gray-400 cursor-not-allowed" : "border-blue-600 text-[#303236] hover:bg-[#303236] hover:text-white"
                       }`}>
                       {uploadingFolder ? <><span className="w-4 h-4 border-2 border-gray-300 border-t-gray-500 rounded-full animate-spin" />업로드 중...</> : "폴더에서 일괄 업로드"}
                     </label>
 
                     <div className="relative">
                       <button type="button" onClick={() => setFolderHelpOpen((v) => !v)}
-                        className="w-5 h-5 flex items-center justify-center rounded-full border border-gray-300 text-gray-400 text-[11px] font-bold hover:border-[#303236] hover:text-[#303236] transition-colors"
+                        className="w-5 h-5 flex items-center justify-center rounded-full border border-gray-300 text-gray-400 text-[11px] font-bold hover:border-blue-600 hover:text-[#303236] transition-colors"
                         aria-label="폴더 일괄 업로드 규칙 안내">?</button>
                       {folderHelpOpen && (
                         <div className="absolute z-20 top-full left-0 mt-1.5 w-64 bg-white border border-gray-200 rounded shadow-lg p-3">
@@ -1809,7 +1809,7 @@ export default function ProductForm({ initial, isEdit }: { initial?: Product; is
                   {uploadError?.zone === "folder" && <p className="text-xs text-red-500">{uploadError.message}</p>}
                   <input type="url" value={form.imageUrl} onChange={(e) => set("imageUrl", e.target.value)}
                     placeholder="또는 URL 직접 입력 (https://...)"
-                    className="w-full border border-gray-200 px-3 py-2 text-xs focus:outline-none focus:border-[#303236] rounded" />
+                    className="w-full border border-gray-200 px-3 py-2 text-xs focus:outline-none focus:border-blue-600 rounded" />
                 </div>
               </div>
             </div>
@@ -1831,10 +1831,10 @@ export default function ProductForm({ initial, isEdit }: { initial?: Product; is
                     className={`inline-flex items-center gap-1.5 px-3 py-1.5 border text-xs transition-colors rounded cursor-pointer ${
                       uploadingMulti || form.subImages.filter(Boolean).length >= 9
                         ? "border-gray-200 text-gray-400 cursor-not-allowed pointer-events-none"
-                        : "border-[#303236] text-[#303236] hover:bg-[#303236] hover:text-white"
+                        : "border-blue-600 text-[#303236] hover:bg-[#303236] hover:text-white"
                     }`}>
                     {uploadingMulti ? (
-                      <><span className="w-3 h-3 border-2 border-gray-300 border-t-[#303236] rounded-full animate-spin" />업로드 중...</>
+                      <><span className="w-3 h-3 border-2 border-gray-300 border-t-blue-600 rounded-full animate-spin" />업로드 중...</>
                     ) : (
                       <>
                         <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
@@ -1889,7 +1889,7 @@ export default function ProductForm({ initial, isEdit }: { initial?: Product; is
                           </>
                         ) : isUploading ? (
                           <div className="w-full h-full flex items-center justify-center bg-gray-50">
-                            <span className="w-4 h-4 border-2 border-gray-300 border-t-[#303236] rounded-full animate-spin" />
+                            <span className="w-4 h-4 border-2 border-gray-300 border-t-blue-600 rounded-full animate-spin" />
                           </div>
                         ) : (
                           <label htmlFor={`sub-img-r-${idx}`}
@@ -1921,7 +1921,7 @@ export default function ProductForm({ initial, isEdit }: { initial?: Product; is
                   <p className="text-xs font-semibold text-gray-700">동영상 URL (선택)</p>
                   <div className="relative">
                     <button type="button" onClick={() => setVideoHelpOpen((v) => !v)}
-                      className="w-5 h-5 flex items-center justify-center rounded-full border border-gray-300 text-gray-400 text-[11px] font-bold hover:border-[#303236] hover:text-[#303236] transition-colors"
+                      className="w-5 h-5 flex items-center justify-center rounded-full border border-gray-300 text-gray-400 text-[11px] font-bold hover:border-blue-600 hover:text-[#303236] transition-colors"
                       aria-label="동영상 URL 안내">?</button>
                     {videoHelpOpen && (
                       <div className="absolute z-20 top-full left-0 mt-1.5 w-64 bg-white border border-gray-200 rounded shadow-lg p-3">
@@ -1936,7 +1936,7 @@ export default function ProductForm({ initial, isEdit }: { initial?: Product; is
               </div>
               <input type="url" value={form.videoUrl} onChange={(e) => set("videoUrl", e.target.value)}
                 placeholder="예: https://youtu.be/abc123 또는 https://….mp4"
-                className="w-full border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:border-[#303236] rounded" />
+                className="w-full border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:border-blue-600 rounded" />
             </div>
 
           </section>
@@ -1959,7 +1959,7 @@ export default function ProductForm({ initial, isEdit }: { initial?: Product; is
                     return (
                       <button key={size} type="button" onClick={() => toggleArr("sizes", size)}
                         className={`min-w-[48px] px-3 py-1.5 text-sm border font-semibold transition-colors rounded ${
-                          active ? "bg-[#303236] text-white border-[#303236]" : "bg-white text-gray-300 border-gray-200 line-through"
+                          active ? "bg-[#303236] text-white border-blue-600" : "bg-white text-gray-300 border-gray-200 line-through"
                         }`}>
                         {size}
                       </button>
@@ -1972,7 +1972,7 @@ export default function ProductForm({ initial, isEdit }: { initial?: Product; is
                   <input value={form.customSizeInput} onChange={(e) => set("customSizeInput", e.target.value)}
                     onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addCustomSize(); } }}
                     placeholder="사이즈 입력 후 Enter 또는 추가 (예: 30,32,34,36,38,40)"
-                    className="flex-1 border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:border-[#303236] rounded" />
+                    className="flex-1 border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:border-blue-600 rounded" />
                   {/* 빠른 템플릿 — 선택 시 해당 사이즈 세트로 교체 */}
                   <select
                     value=""
@@ -1980,7 +1980,7 @@ export default function ProductForm({ initial, isEdit }: { initial?: Product; is
                       const t = SIZE_TEMPLATES.find((t) => t.label === e.target.value);
                       if (t) set("sizes", sortSizes(t.sizes));
                     }}
-                    className="border border-gray-200 rounded px-2 py-2 text-sm text-gray-600 bg-white focus:outline-none focus:border-[#303236]">
+                    className="border border-gray-200 rounded px-2 py-2 text-sm text-gray-600 bg-white focus:outline-none focus:border-blue-600">
                     <option value="">템플릿 선택</option>
                     {SIZE_TEMPLATES.map((t) => (
                       <option key={t.label} value={t.label}>{t.label}</option>
@@ -2053,7 +2053,7 @@ export default function ProductForm({ initial, isEdit }: { initial?: Product; is
                 <input value={form.colorName} onChange={(e) => set("colorName", e.target.value)}
                   onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); addCustomColor(); } }}
                   placeholder="커스텀 색상명 (예: 형광그린)"
-                  className="flex-1 border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:border-[#303236] rounded" />
+                  className="flex-1 border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:border-blue-600 rounded" />
                 <input type="color" value={form.colorHex} onChange={(e) => set("colorHex", e.target.value)}
                   className="w-10 h-9 border border-gray-200 cursor-pointer rounded p-0.5" />
                 <button type="button" onClick={addCustomColor}
@@ -2084,7 +2084,7 @@ export default function ProductForm({ initial, isEdit }: { initial?: Product; is
                 <h2 className="text-xs font-bold text-[#303236] uppercase tracking-widest">상세 설명</h2>
                 <div className="relative">
                   <button type="button" onClick={() => setDetailBlocksHelpOpen((v) => !v)}
-                    className="w-5 h-5 flex items-center justify-center rounded-full border border-gray-300 text-gray-400 text-[11px] font-bold hover:border-[#303236] hover:text-[#303236] transition-colors"
+                    className="w-5 h-5 flex items-center justify-center rounded-full border border-gray-300 text-gray-400 text-[11px] font-bold hover:border-blue-600 hover:text-[#303236] transition-colors"
                     aria-label="상세 설명 안내">?</button>
                   {detailBlocksHelpOpen && (
                     <div className="absolute z-20 top-full left-0 mt-1.5 w-64 bg-white border border-gray-200 rounded shadow-lg p-3">
@@ -2119,7 +2119,7 @@ export default function ProductForm({ initial, isEdit }: { initial?: Product; is
                     <Image src={block.imageUrl} alt={`상세 ${idx + 1}`} fill className="object-cover pointer-events-none" sizes="160px" />
                   ) : uploadingBlockIdx === idx ? (
                     <div className="w-full h-full flex items-center justify-center bg-gray-50">
-                      <span className="w-5 h-5 border-2 border-gray-300 border-t-[#303236] rounded-full animate-spin" />
+                      <span className="w-5 h-5 border-2 border-gray-300 border-t-blue-600 rounded-full animate-spin" />
                     </div>
                   ) : (
                     <label htmlFor={`block-img-r-${idx}`}
@@ -2136,7 +2136,7 @@ export default function ProductForm({ initial, isEdit }: { initial?: Product; is
                 </div>
               ))}
               {/* 이미지 추가 카드 (여러 장 선택) */}
-              <label className="aspect-[3/5] rounded-lg border-2 border-dashed border-gray-200 flex flex-col items-center justify-center cursor-pointer text-gray-300 hover:text-[#303236] hover:border-[#303236] transition-colors">
+              <label className="aspect-[3/5] rounded-lg border-2 border-dashed border-gray-200 flex flex-col items-center justify-center cursor-pointer text-gray-300 hover:text-[#303236] hover:border-blue-600 transition-colors">
                 <input type="file" accept="image/*" multiple className="hidden" onChange={handleBlocksMultiUpload} disabled={uploadingBlocksMulti} />
                 <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 4v16m8-8H4" /></svg>
                 <span className="text-[10px] mt-1">이미지 추가</span>
@@ -2159,7 +2159,7 @@ export default function ProductForm({ initial, isEdit }: { initial?: Product; is
               onChange={(e) => { setNewBrandName(e.target.value); setBrandError(""); }}
               onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); createBrand(); } }}
               placeholder="브랜드명 (예: 워크업)"
-              className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-[#303236]" />
+              className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-blue-600" />
             {brandError && <p className="text-xs text-red-500 mt-2">{brandError}</p>}
             <div className="flex justify-end gap-2 mt-5">
               <button type="button" onClick={() => setBrandModalOpen(false)}

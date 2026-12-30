@@ -51,7 +51,7 @@ type Row = {
   tally?: { assigned: number; joined: number; declined: number };
 };
 
-export default function MateApplicantsTable({ rows: allRows, round, title, quotas, filter, children, selectedView = false }: {
+export default function MateApplicantsTable({ rows: allRows, round, title, quotas, filter, children, selectedView = false, alwaysOpen = false }: {
   rows: Row[];
   round: number;
   title: string;
@@ -60,6 +60,8 @@ export default function MateApplicantsTable({ rows: allRows, round, title, quota
   children?: ReactNode;
   /** 운영 중 탭: 선정 메이트만 보여주고 개인 링크·선정 관리 열을 더한다. */
   selectedView?: boolean;
+  /** 탭 안에 넣을 때는 접지 않는다. */
+  alwaysOpen?: boolean;
 }) {
   const pick = useRoundPick();
   // 활동 회차에 인원을 추가하는 중에는 이미 들어 있는 메이트를 표시하고 고르지 못하게 한다.
@@ -70,7 +72,7 @@ export default function MateApplicantsTable({ rows: allRows, round, title, quota
   // 열린 회차에 인원이 이미 선정돼 있으면 목록을 접어 둔다. 직접 펼치거나 접은 값은 회차·선택 모드가 바뀌기 전까지만 유지한다.
   const foldKey = `${pick.target?.activity ?? ""}:${picking}`;
   const [fold, setFold] = useState<{ key: string; folded: boolean } | null>(null);
-  const folded = fold?.key === foldKey ? fold.folded : !picking && selectedView && assigned.size > 0;
+  const folded = alwaysOpen ? false : fold?.key === foldKey ? fold.folded : !picking && selectedView && assigned.size > 0;
   // 선택 컬럼 머리글은 "N회차"와 대상 스타일 아이콘만 둬서 표가 가로로 길어지지 않게 한다. 전체 이름은 title로 보여준다.
   const pickHead = `${pick.target?.label?.split(" · ")[0] ?? `${pick.target?.activity}회차`}`;
   const columns = selectedView ? [...applicantColumns, progressColumn, ...(picking ? [pickHead] : []), "개인 링크"] : applicantColumns;
@@ -135,10 +137,10 @@ export default function MateApplicantsTable({ rows: allRows, round, title, quota
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <div className="flex items-center gap-2">
           <h2 className="text-lg font-bold">{title}</h2>
-            <button type="button" aria-expanded={!folded} onClick={() => setFold({ key: foldKey, folded: !folded })}
+            {!alwaysOpen && <button type="button" aria-expanded={!folded} onClick={() => setFold({ key: foldKey, folded: !folded })}
             className="inline-flex min-h-11 items-center rounded-md border border-slate-300 bg-white px-3 text-sm font-bold text-slate-800 hover:bg-slate-50 md:min-h-9">
             {folded ? "목록 펼치기" : "목록 접기"}
-          </button>
+          </button>}
         </div>
         <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
           {filter}

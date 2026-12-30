@@ -30,7 +30,7 @@ export default async function MateOverviewPage({ searchParams }: { searchParams:
   return (
     <main className="mx-auto w-full min-w-0 max-w-[100rem] space-y-4 p-4 text-slate-900 sm:p-6">
       <header className="flex flex-wrap items-center justify-between gap-x-5 gap-y-3">
-        <h1 className="text-2xl font-black tracking-tight">회차 통합 통계</h1>
+        <h1 className="text-xl font-bold text-slate-900">회차 통합 통계</h1>
         <div className="flex flex-wrap gap-2">
           <Link href={management} className={control + " border-slate-300 bg-white hover:bg-slate-50"}>메이트 관리</Link>
           {selected && <Link href={results} className={control + " border-emerald-200 bg-emerald-50 text-emerald-900 hover:bg-emerald-100"}>콘텐츠 취합</Link>}

@@ -14,11 +14,15 @@ function fmtTime(iso: string | null) {
   return `${m}/${day} ${h}:${min}`;
 }
 
-export default function PassEntriesTable({ noticeId, noticeDate }: { noticeId: string; noticeDate: string }) {
+// header: 상태·상품명 줄 — 같은 카드 맨 위에 붙여 그 아래에 전체/출고/패스를 둔다.
+// query: 바깥(상단 줄)에서 지점 검색을 하는 화면은 넘긴다. 없으면 카드 안에 검색칸을 둔다.
+export default function PassEntriesTable({ noticeId, noticeDate, header, query: outerQuery }: { noticeId: string; noticeDate: string; header?: React.ReactNode; query?: string }) {
   const [rows, setRows] = useState<PassRow[]>([]);
   const [loading, setLoading] = useState(true);
-  const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState<"전체" | "출고" | "패스">("전체");
+  const [innerQuery, setQuery] = useState("");
+  const query = outerQuery ?? innerQuery;
+  const [searchOpen, setSearchOpen] = useState(false); // 검색칸은 기본 닫힘
+  const [filter, setFilter] = useState<"전체" | "출고" | "패스">("출고");
   // 제목줄 클릭 시 택배 기준 이름(W지점명)으로 전환 — 지점코드로 지점.xlsx 가맹점명과 매칭
   const { showShip, toggle, displayName: dn } = useShipNameMode();
   const displayName = useCallback((r: PassRow) => dn(r.store_name, r.store_code, r.ship_name), [dn]);
@@ -59,56 +63,68 @@ export default function PassEntriesTable({ noticeId, noticeDate }: { noticeId: s
     });
   }, [rows, filter, query, displayName]);
 
-  if (loading) return <div className="py-16 text-center text-sm text-gray-400">불러오는 중...</div>;
-
   return (
     <div className="bg-white border border-gray-200 rounded-xl shadow-sm">
-      <div className="px-5 py-3 border-b border-gray-100">
-        <div className="flex items-center gap-2 flex-wrap">
-          {(["전체", "출고", "패스"] as const).map((f) => {
-            const count = f === "전체" ? stats.total : stats[f];
-            const active = filter === f;
-            const colorCls =
-              f === "출고"
-                ? active ? "bg-emerald-600 text-white border-emerald-600" : "text-emerald-600 border-emerald-200 hover:bg-emerald-50"
-                : f === "패스"
-                ? active ? "bg-amber-500 text-white border-amber-500" : "text-amber-600 border-amber-200 hover:bg-amber-50"
-                : active ? "bg-[#303236] text-white border-[#303236]" : "text-gray-600 border-gray-200 hover:bg-gray-50";
-            return (
+      {header && <div className="px-4 pt-4 pb-1">{header}</div>}
+      {loading ? (
+        <div className="py-16 text-center text-sm text-gray-400">불러오는 중...</div>
+      ) : (
+        <>
+      <div className={`border-b border-gray-100 px-4 pb-1 ${header ? "" : "pt-1"}`}>
+        <div className="flex w-full items-center flex-wrap">
+          {(["전체", "출고", "패스"] as const).map((f, i) => (
+            <div key={f} className="flex items-center">
+              {i > 0 && <span className="mx-3 text-gray-300" aria-hidden>|</span>}
               <button
-                key={f}
+                type="button"
                 onClick={() => setFilter(f)}
-                className={`flex-shrink-0 flex items-center gap-1.5 px-3 py-1.5 text-sm font-semibold rounded-full border transition-colors ${colorCls}`}
+                aria-pressed={filter === f}
+                className={`min-h-[44px] text-sm whitespace-nowrap lg:min-h-9 ${filter === f ? "font-bold text-blue-600" : "font-medium text-slate-500 hover:text-slate-900"}`}
               >
-                <span>{f}</span>
-                <span className={`text-[11px] font-bold ${active ? "opacity-80" : ""}`}>{count}</span>
+                {f} {f === "전체" ? stats.total : stats[f]}
               </button>
-            );
-          })}
-          <input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="지점명 검색"
-            className="flex-1 min-w-[120px] border border-gray-200 rounded-full px-3 py-1.5 text-sm focus:outline-none focus:border-[#303236]"
-          />
+            </div>
+          ))}
+          {outerQuery === undefined && (
+            <>
+              <button
+                type="button"
+                onClick={() => { setSearchOpen((v) => !v); setQuery(""); }}
+                aria-expanded={searchOpen}
+                className="ml-auto min-h-[44px] flex-shrink-0 px-1 text-[13px] font-semibold text-slate-500 hover:text-slate-900 lg:min-h-9"
+              >
+                {searchOpen ? "검색 닫기" : "지점 검색"}
+              </button>
+              {searchOpen && (
+                <input
+                  autoFocus
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="지점명 검색"
+                  aria-label="지점명 검색"
+                  className="mb-2 w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-[var(--admin-accent)]"
+                />
+              )}
+            </>
+          )}
         </div>
       </div>
       <div className="overflow-y-auto overflow-x-hidden max-h-[calc(100vh-420px)]">
         <table className="w-full">
           <thead className="bg-gray-50 border-b border-gray-200 sticky top-0">
             <tr>
-              <th className="px-2 lg:px-3 py-3 text-left whitespace-nowrap text-[12px] font-bold text-gray-500 uppercase">
+              <th className="px-2 lg:px-3 py-2 text-left whitespace-nowrap text-[12px] font-bold text-gray-500 uppercase">
                 <ShipNameToggleButton showShip={showShip} onToggle={toggle} />
               </th>
-              <th className="px-2 lg:px-3 py-3 text-left whitespace-nowrap text-[12px] font-bold text-gray-500 uppercase">상태</th>
-              <th className="px-2 lg:px-3 py-3 text-left whitespace-nowrap text-[12px] font-bold text-gray-500 uppercase">변경 시각</th>
+              <th className="px-2 lg:px-3 py-2 text-left whitespace-nowrap text-[12px] font-bold text-gray-500 uppercase">상태</th>
+              <th className="px-2 lg:px-3 py-2 text-left whitespace-nowrap text-[12px] font-bold text-gray-500 uppercase">변경 시각</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-100">
             {filteredRows.map((r) => (
               <tr key={r.store_id}>
-                <td className="px-2 lg:px-3 py-3 text-sm text-gray-900 break-keep">{displayName(r)}</td>
-                <td className="px-2 lg:px-3 py-3 whitespace-nowrap">
+                <td className="px-2 lg:px-3 py-1.5 text-[13px] text-gray-900 break-keep">{displayName(r)}</td>
+                <td className="px-2 lg:px-3 py-1.5 whitespace-nowrap">
                   <span
                     className={`inline-block whitespace-nowrap px-2.5 py-0.5 text-[12px] font-semibold rounded-full ${
                       r.status === "패스" ? "bg-amber-100 text-amber-700" : "bg-emerald-100 text-emerald-700"
@@ -117,12 +133,14 @@ export default function PassEntriesTable({ noticeId, noticeDate }: { noticeId: s
                     {r.status}
                   </span>
                 </td>
-                <td className="px-2 lg:px-3 py-3 text-[12px] lg:text-sm text-gray-400 font-mono whitespace-nowrap">{fmtTime(r.updated_at)}</td>
+                <td className="px-2 lg:px-3 py-1.5 text-[12px] text-gray-400 font-mono whitespace-nowrap">{fmtTime(r.updated_at)}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
+        </>
+      )}
     </div>
   );
 }

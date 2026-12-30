@@ -55,9 +55,8 @@ async function loadState(eventId: string) {
 type State = Awaited<ReturnType<typeof loadState>>;
 export const eventRounds = (event: PromotionEvent) => buildRounds(event.start, event.end, event.quotas);
 
-// test: 직원 테스트 영역은 날짜와 관계없이 모든 테스트 응모로 바로 추첨해 볼 수 있다.
-function roundStatus(round: DrawRound, { winners, excluded, entries }: State, now: Date, test = false) {
-  const inRound = test ? entries : entries.filter((entry) => {
+function roundStatus(round: DrawRound, { winners, excluded, entries }: State, now: Date) {
+  const inRound = entries.filter((entry) => {
     const day = KOREA_DAY.format(new Date(entry.created_at));
     // 하한 없음: 이전 주차 응모 중 미당첨자도 다음 주차 추첨 대상이다(당첨자는 blockedPhones 가 제외).
     return day <= round.to;
@@ -71,7 +70,7 @@ function roundStatus(round: DrawRound, { winners, excluded, entries }: State, no
     remaining: Math.max(0, round.quota - drawn),
     candidates: new Set(eligible.filter((entry) => !blocked.has(entry.phone)).map((entry) => entry.phone)).size,
     pending: inRound.filter((entry) => entry.status === "pending").length,
-    open: test || KOREA_DAY.format(now) > round.to, // 응모 기간이 끝난 다음 날부터 추첨
+    open: KOREA_DAY.format(now) > round.to, // 응모 기간이 끝난 다음 날부터 추첨
   };
 }
 
@@ -82,7 +81,7 @@ export async function drawOverview(event: PromotionEvent, now = new Date()) {
   const reviews = new Map(state.entries.map((entry) => [entry.id, entry.status]));
   return {
     rounds: eventRounds(event).map((round) => {
-      const { drawn, remaining, candidates, pending, open } = roundStatus(round, state, now, event.test);
+      const { drawn, remaining, candidates, pending, open } = roundStatus(round, state, now);
       return { ...round, drawn, remaining, candidates, pending, open };
     }),
     winners: state.winners.map((row) => ({ ...row, review: reviews.get(row.entry_id) ?? "rejected", excluded: !row.canceled_at && excluded.has(row.phone) })),
@@ -116,7 +115,7 @@ async function drawInto(event: PromotionEvent, round: DrawRound, status: ReturnT
 }
 
 export async function runDraw(event: PromotionEvent, round: DrawRound, now = new Date()) {
-  const status = roundStatus(round, await loadState(event.id), now, event.test);
+  const status = roundStatus(round, await loadState(event.id), now);
   if (!status.open) throw new DrawError("응모 기간이 끝난 다음 날부터 추첨할 수 있어요.");
   if (!status.remaining) throw new DrawError("이미 정원을 모두 추첨했어요.");
   const picked = await drawInto(event, round, status, status.remaining);
@@ -134,7 +133,7 @@ export async function cancelWinner(event: PromotionEvent, id: string, now = new 
   if (!round) return { replacement: null };
   // 취소는 이미 반영됐으므로, 대체 추첨이 실패하면 빈자리로 남겨 [추가 추첨]으로 채울 수 있게 알린다.
   try {
-    const status = roundStatus(round, await loadState(event.id), now, event.test);
+    const status = roundStatus(round, await loadState(event.id), now);
     const [picked] = status.open && status.remaining ? await drawInto(event, round, status, 1) : [];
     return { replacement: picked ? { name: picked.name, phone: picked.phone } : null };
   } catch (drawError) {
@@ -190,5 +189,5 @@ export async function eventResults(event: PromotionEvent) {
     .order("prize").order("round").order("id").range(a, b));
   const entries = await fetchAll<Entry>((a, b) => sb.from(ENTRIES)
     .select("id,phone,name,store,status,created_at").eq("event_id", event.id).order("id").range(a, b));
-  return { name: event.name, test: Boolean(event.test), start: event.start, end: event.end, ...summarizeEntries(entries), winners };
+  return { name: event.name, start: event.start, end: event.end, ...summarizeEntries(entries), winners };
 }

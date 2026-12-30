@@ -19,21 +19,9 @@ export type PromotionEvent = {
   /** 영수증 응모(고객 /goldenbell)를 받는 이벤트 */
   entry?: boolean;
   override?: EventOverride;
-  /** 테스트 모드를 켠 시각. 있으면 직원용 테스트 링크가 열린다. */
-  testSince?: string;
-  /** 당첨기별 추첨 인원. 없으면 기본값. 테스트 영역에서 바꾼 값은 testQuotas 에 따로 둔다. */
+  /** 당첨기별 추첨 인원. 없으면 기본값. */
   quotas?: DrawQuotas;
-  testQuotas?: DrawQuotas;
-  /** 테스트 응모 영역(저장하지 않는 값) */
-  test?: boolean;
 };
-
-const TEST_SUFFIX = ":test";
-/** 테스트 응모·당첨은 별도 이벤트 id 로 저장해 실제 통계·추첨과 섞이지 않는다. */
-export const testEventOf = (event: PromotionEvent): PromotionEvent =>
-  ({ ...event, id: event.id + TEST_SUFFIX, test: true, quotas: { ...event.quotas, ...event.testQuotas } });
-export const isTestId = (id: string) => id.endsWith(TEST_SUFFIX);
-export const baseEventId = (id: string) => isTestId(id) ? id.slice(0, -TEST_SUFFIX.length) : id;
 
 export const goldenbellEvent: PromotionEvent = {
   id: "goldenbell",

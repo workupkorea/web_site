@@ -114,14 +114,14 @@ function Section({
             value={newName}
             onChange={e => setNewName(e.target.value)}
             placeholder={addPlaceholder}
-            className="flex-1 border border-gray-200 px-4 py-2.5 text-[15px] rounded focus:outline-none focus:border-[#303236]"
+            className="flex-1 border border-gray-200 px-4 py-2.5 text-[15px] rounded focus:outline-none focus:border-blue-600"
           />
           {withAlias && (
             <input
               value={newNameKo}
               onChange={e => setNewNameKo(e.target.value)}
               placeholder="한글 검색명 (선택, 예: 펜들턴)"
-              className="flex-1 border border-gray-200 px-4 py-2.5 text-[15px] rounded focus:outline-none focus:border-[#303236]"
+              className="flex-1 border border-gray-200 px-4 py-2.5 text-[15px] rounded focus:outline-none focus:border-blue-600"
             />
           )}
           <button
@@ -348,8 +348,7 @@ export default function AdminCatalogPage() {
   return (
     <div className="space-y-6 h-full">
       <div>
-        <h1 className="text-3xl font-bold text-gray-900">브랜드 목록</h1>
-        <p className="text-base text-gray-400 mt-1">제품 등록 시 선택할 브랜드 목록을 관리합니다.</p>
+        <h1 className="text-xl font-bold text-slate-900">브랜드 목록</h1>
       </div>
 
       <div style={{ height: "calc(100vh - 200px)" }}>

@@ -11,8 +11,7 @@ export default async function IHBranchMarketingPage() {
       <div className="mb-6 flex items-start justify-between gap-4">
         <div>
           <nav className="text-[12.5px] text-slate-500 mb-1.5">Influencer Hub · 지점 마케팅</nav>
-          <h1 className="text-[20px] font-bold text-slate-900 tracking-tight">지점 마케팅</h1>
-          <p className="mt-1 text-[14px] text-slate-600">지점별 마케팅 집행 현황 · 등록 · 성과 확인</p>
+          <h1 className="text-xl font-bold text-slate-900">지점 마케팅</h1>
         </div>
         <div className="flex-shrink-0 flex items-center gap-2">
           <IHBranchMarketingExportButton />

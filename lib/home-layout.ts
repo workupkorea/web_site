@@ -48,7 +48,7 @@ export const HOME_SECTIONS: HomeSectionMeta[] = [
   { key: "youtube", label: "유튜브 롱폼", description: "@WorkUp_official 채널 최신 롱폼 영상(쇼츠 제외)" },
   // 저장본이 이미 있는 환경에선 normalizeHomeLayout 이 끝에 붙인다.
   // 공개 OFF·커버 미입력이면 렌더되지 않으므로 배포 직후 메인에는 변화가 없다.
-  { key: "magazine", label: "캠페인 매거진", description: "배우 캠페인 매거진(커버·인터뷰·챕터·비하인드)", editHref: "/admin/main/home?tab=magazine" },
+  { key: "magazine", label: "캠페인 매거진", description: "배우 캠페인 매거진(커버·인터뷰·챕터·비하인드)", editHref: "/admin/main/contents?tab=magazine" },
 ];
 
 export type HomeSectionLayout = { key: HomeSectionKey; visible: boolean };

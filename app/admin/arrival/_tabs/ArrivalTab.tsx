@@ -360,16 +360,16 @@ function EditModal({
                   {key === "brand" ? (
                     <div className="flex-1">
                       <BrandSelect value={info.brand} options={brands} onChange={v => setI("brand", v)}
-                        className="w-full border border-gray-200 px-3 py-1.5 text-[13px] rounded-lg bg-white focus:outline-none focus:border-[#1a1a1a]" />
+                        className="w-full border border-gray-200 px-3 py-1.5 text-[13px] rounded-lg bg-white focus:outline-none focus:border-blue-600" />
                     </div>
                   ) : key === "category" ? (
                     <CategorySelect value={info.category} options={categories} onChange={v => setI("category", v)}
-                      className="flex-1 border border-gray-200 px-3 py-1.5 text-[13px] rounded-lg bg-white focus:outline-none focus:border-[#1a1a1a]" />
+                      className="flex-1 border border-gray-200 px-3 py-1.5 text-[13px] rounded-lg bg-white focus:outline-none focus:border-blue-600" />
                   ) : key === "productCode" ? (
                     <div className="flex-1">
                       <input type="text" value={noCodeEdit ? "" : info.productCode} disabled={noCodeEdit} placeholder={noCodeEdit ? "품번 없음" : ""}
                         onChange={e => setI("productCode", e.target.value)}
-                        className="w-full border border-gray-200 px-3 py-1.5 text-[13px] rounded-lg focus:outline-none focus:border-[#1a1a1a] disabled:bg-gray-100 disabled:text-gray-300" />
+                        className="w-full border border-gray-200 px-3 py-1.5 text-[13px] rounded-lg focus:outline-none focus:border-blue-600 disabled:bg-gray-100 disabled:text-gray-300" />
                       <label className="mt-1 flex items-center gap-1.5 text-[12px] text-gray-600 cursor-pointer">
                         <input type="checkbox" checked={noCodeEdit} onChange={e => setNoCodeEdit(e.target.checked)} />
                         품번 없음
@@ -377,16 +377,16 @@ function EditModal({
                     </div>
                   ) : type === "number" ? (
                     <MoneyInput value={Number(info[key]) || 0} onChange={n => setI(key, n)}
-                      className="flex-1 border border-gray-200 px-3 py-1.5 text-[13px] rounded-lg focus:outline-none focus:border-[#1a1a1a]" />
+                      className="flex-1 border border-gray-200 px-3 py-1.5 text-[13px] rounded-lg focus:outline-none focus:border-blue-600" />
                   ) : (
                     <input type={type} value={String(info[key] ?? "")}
                       onChange={e => setI(key, e.target.value)}
-                      className="flex-1 border border-gray-200 px-3 py-1.5 text-[13px] rounded-lg focus:outline-none focus:border-[#1a1a1a]" />
+                      className="flex-1 border border-gray-200 px-3 py-1.5 text-[13px] rounded-lg focus:outline-none focus:border-blue-600" />
                   )}
                 </div>
               ))}
               <textarea value={info.description} onChange={e => setI("description", e.target.value)} rows={2} placeholder="설명"
-                className="w-full border border-gray-200 px-3 py-1.5 text-[13px] rounded-lg focus:outline-none focus:border-[#1a1a1a] resize-none" />
+                className="w-full border border-gray-200 px-3 py-1.5 text-[13px] rounded-lg focus:outline-none focus:border-blue-600 resize-none" />
             </div>
           )}
           {!isInternal && (
@@ -401,7 +401,7 @@ function EditModal({
                 value={date}
                 disabled={!forceEdit}
                 onChange={e => setDate(e.target.value)}
-                className="flex-1 min-w-0 h-[44px] md:h-[32px] border border-gray-200 px-3 text-[13px] rounded-lg focus:outline-none focus:border-[#1a1a1a] disabled:bg-gray-50 disabled:text-gray-500"
+                className="flex-1 min-w-0 h-[44px] md:h-[32px] border border-gray-200 px-3 text-[13px] rounded-lg focus:outline-none focus:border-blue-600 disabled:bg-gray-50 disabled:text-gray-500"
               />
               <button
                 type="button"
@@ -511,7 +511,7 @@ function EditModal({
               type="button"
               onClick={() => fileRef.current?.click()}
               disabled={uploading}
-              className="w-full border-2 border-dashed border-gray-200 hover:border-[#1a1a1a] rounded-lg py-3 text-[13px] text-gray-400 hover:text-[#1a1a1a] transition-colors disabled:opacity-40"
+              className="w-full border-2 border-dashed border-gray-200 hover:border-blue-600 rounded-lg py-3 text-[13px] text-gray-400 hover:text-[#1a1a1a] transition-colors disabled:opacity-40"
             >
               {uploading
                 ? `업로드 중... (${uploadProgress.done}/${uploadProgress.total})`
@@ -618,12 +618,12 @@ function BulkPanel({
         <div className="flex-1">
           <p className="text-[11px] text-gray-400 mb-1">매장입고일 변경</p>
           <input type="date" value={date} onChange={e => setDate(e.target.value)}
-            className="w-full border border-gray-200 px-3 py-2 text-[14px] rounded-lg focus:outline-none focus:border-[#1a1a1a]" />
+            className="w-full border border-gray-200 px-3 py-2 text-[14px] rounded-lg focus:outline-none focus:border-blue-600" />
         </div>
         <div className="flex-1">
           <p className="text-[11px] text-gray-400 mb-1">상태 변경</p>
           <select value={status} onChange={e => setStatus(e.target.value as ArrivalStatus | "")}
-            className="w-full border border-gray-200 px-3 py-2 text-[14px] rounded-lg bg-white focus:outline-none focus:border-[#1a1a1a]">
+            className="w-full border border-gray-200 px-3 py-2 text-[14px] rounded-lg bg-white focus:outline-none focus:border-blue-600">
             <option value="">변경 안 함</option>
             {STATUS_OPTIONS.map(s => <option key={s} value={s}>{statusLabel(s)}</option>)}
           </select>
@@ -760,7 +760,7 @@ function AddProductModal({
         value={String(form[key] ?? "")}
         onChange={e => set(key, type === "number" ? Number(e.target.value) : e.target.value)}
         placeholder={placeholder}
-        className="w-full border border-gray-200 px-3 py-2 text-[13px] rounded-lg focus:outline-none focus:border-[#1a1a1a]"
+        className="w-full border border-gray-200 px-3 py-2 text-[13px] rounded-lg focus:outline-none focus:border-blue-600"
       />
     </div>
   );
@@ -784,21 +784,21 @@ function AddProductModal({
             <label className="text-[11px] tracking-widest text-gray-500 uppercase block mb-1">상품코드 *</label>
             <input type="text" value={noCode ? "" : form.productCode} disabled={noCode} placeholder={noCode ? "품번 없음" : "EX-001"}
               onChange={e => set("productCode", e.target.value)}
-              className="w-full border border-gray-200 px-3 py-2 text-[13px] rounded-lg focus:outline-none focus:border-[#1a1a1a] disabled:bg-gray-100 disabled:text-gray-300" />
+              className="w-full border border-gray-200 px-3 py-2 text-[13px] rounded-lg focus:outline-none focus:border-blue-600 disabled:bg-gray-100 disabled:text-gray-300" />
             <label className="mt-1.5 flex items-center gap-1.5 text-[12px] text-gray-600 cursor-pointer">
               <input type="checkbox" checked={noCode}
                 onChange={e => { setNoCode(e.target.checked); if (e.target.checked) set("productCode", ""); }} />
               상품코드 없음
             </label>
             <button type="button" onClick={loadFromWjumun} disabled={wjLoading}
-              className="mt-1.5 w-full py-1.5 text-[12px] font-bold border border-[#1a1a1a] rounded-lg hover:bg-gray-50 disabled:opacity-50">
+              className="mt-1.5 w-full py-1.5 text-[12px] font-bold border border-blue-600 rounded-lg hover:bg-gray-50 disabled:opacity-50">
               {wjLoading ? "불러오는 중..." : "W주문에서 불러오기"}
             </button>
           </div>
           <div>
             <label className="text-[11px] tracking-widest text-gray-500 uppercase block mb-1">브랜드 *</label>
             <BrandSelect value={form.brand} options={brands} onChange={v => set("brand", v)}
-              className="w-full border border-gray-200 px-3 py-2 text-[13px] rounded-lg bg-white focus:outline-none focus:border-[#1a1a1a]" />
+              className="w-full border border-gray-200 px-3 py-2 text-[13px] rounded-lg bg-white focus:outline-none focus:border-blue-600" />
           </div>
           <div className="col-span-2">
             {field("상품명 *", "productName", "text", "상품명 입력")}
@@ -806,20 +806,20 @@ function AddProductModal({
           <div>
             <label className="text-[11px] tracking-widest text-gray-500 uppercase block mb-1">카테고리</label>
             <CategorySelect value={form.category} options={categories} onChange={v => set("category", v)}
-              className="w-full border border-gray-200 px-3 py-2 text-[13px] rounded-lg bg-white focus:outline-none focus:border-[#1a1a1a]" />
+              className="w-full border border-gray-200 px-3 py-2 text-[13px] rounded-lg bg-white focus:outline-none focus:border-blue-600" />
           </div>
           {field("컬러", "color", "text", "블랙")}
           {field("사이즈", "size", "text", "S - 4XL")}
           <div>
             <label className="text-[11px] tracking-widest text-gray-500 uppercase block mb-1">가격</label>
             <MoneyInput value={form.price} onChange={n => set("price", n)} placeholder="50,000"
-              className="w-full border border-gray-200 px-3 py-2 text-[13px] rounded-lg focus:outline-none focus:border-[#1a1a1a]" />
+              className="w-full border border-gray-200 px-3 py-2 text-[13px] rounded-lg focus:outline-none focus:border-blue-600" />
           </div>
           <div>
             <label className="text-[11px] tracking-widest text-gray-500 uppercase block mb-1">매장입고일</label>
             <input type="date" value={internalUse ? "" : form.arrivalDate} disabled={internalUse}
               onChange={e => set("arrivalDate", e.target.value)}
-              className="w-full border border-gray-200 px-3 py-2 text-[13px] rounded-lg focus:outline-none focus:border-[#1a1a1a] disabled:bg-gray-100 disabled:text-gray-300" />
+              className="w-full border border-gray-200 px-3 py-2 text-[13px] rounded-lg focus:outline-none focus:border-blue-600 disabled:bg-gray-100 disabled:text-gray-300" />
             <label className="mt-1.5 flex items-center gap-1.5 text-[12px] text-gray-600 cursor-pointer">
               <input type="checkbox" checked={internalUse}
                 onChange={e => { setInternalUse(e.target.checked); if (e.target.checked) set("arrivalDate", ""); }} />
@@ -855,7 +855,7 @@ function AddProductModal({
               value={form.description}
               onChange={e => set("description", e.target.value)}
               rows={2}
-              className="w-full border border-gray-200 px-3 py-2 text-[13px] rounded-lg focus:outline-none focus:border-[#1a1a1a] resize-none"
+              className="w-full border border-gray-200 px-3 py-2 text-[13px] rounded-lg focus:outline-none focus:border-blue-600 resize-none"
             />
           </div>
           <div>
@@ -864,7 +864,7 @@ function AddProductModal({
               type="text"
               value={form.note}
               onChange={e => set("note", e.target.value)}
-              className="w-full border border-gray-200 px-3 py-2 text-[13px] rounded-lg focus:outline-none focus:border-[#1a1a1a]"
+              className="w-full border border-gray-200 px-3 py-2 text-[13px] rounded-lg focus:outline-none focus:border-blue-600"
             />
           </div>
         </div>
@@ -1353,6 +1353,7 @@ export default function ArrivalTab({ seasonPicker, syncClosedSeason }: { seasonP
   const [showAddProduct, setShowAddProduct] = useState(false);
   const [selected,       setSelected]       = useState<Set<string>>(new Set());
   const [showBulk,       setShowBulk]       = useState(false);
+  const [sort,           setSort]           = useState<{ key: string; asc: boolean }>({ key: "arrivalDate", asc: false });
 
   // 목록 테이블 열 표시 여부 (기기별 localStorage)
   const [hiddenCols, setHiddenCols] = useState<Set<string>>(new Set(ARRIVAL_DEFAULT_HIDDEN_COLS));
@@ -1464,11 +1465,11 @@ export default function ArrivalTab({ seasonPicker, syncClosedSeason }: { seasonP
 
   useEffect(() => { load(); }, [load]);
 
-  const brands       = Array.from(new Set(products.map(p => p.brand))).sort();
-  const categories   = Array.from(new Set(products.map(p => p.category).filter(Boolean))).sort();
+  const brands       = Array.from(new Set(products.map(p => p.brand).filter(b => b?.trim()))).sort();
+  const categories   = Array.from(new Set(products.map(p => p.category).filter(c => c?.trim()))).sort();
   const brandList    = Array.from(new Set(products.map(p => p.brand).filter(Boolean))).sort();
-  const productTypes = Array.from(new Set(products.map(p => p.productType).filter(Boolean))).sort() as string[];
-  const newArrivalTypes = Array.from(new Set(products.map(p => p.newArrivalType).filter(Boolean))).sort() as string[];
+  const productTypes = Array.from(new Set(products.map(p => p.productType).filter(t => t?.trim()))).sort() as string[];
+  const newArrivalTypes = Array.from(new Set(products.map(p => p.newArrivalType).filter(t => t?.trim()))).sort() as string[];
 
   // 내부활용용은 일반 목록·카운트에서 제외하고, '내부활용용만' 필터를 골랐을 때만 보여준다.
   const isInternalProduct = (p: ArrivalProduct) => (p.note ?? "").includes("내부활용");
@@ -1640,22 +1641,22 @@ export default function ArrivalTab({ seasonPicker, syncClosedSeason }: { seasonP
     // 시즌(26FW 등)은 입고일 기준 자동 분류 — 목록 맨 앞 열
     { key: "season", label: "시즌", tdCls: "whitespace-nowrap", render: p => {
       const s = resolveSeason(p);
-      return <span className="inline-block text-[11px] font-bold px-2 py-0.5 rounded-md bg-gray-100 text-gray-600">{s}</span>;
+      return <span className="text-[12px] text-gray-500">{s}</span>;
     } },
-    { key: "arrivalDate", label: "매장입고", essential: true, tdCls: "text-[13px] font-mono text-gray-600 whitespace-nowrap", render: p => fmtArrivalShort(p.arrivalDate) },
+    { key: "arrivalDate", label: "매장입고", essential: true, tdCls: "text-[12px] text-gray-700 whitespace-nowrap tabular-nums", render: p => /^\d{4}-\d{2}-\d{2}/.test(p.arrivalDate ?? "") ? p.arrivalDate!.slice(5, 10).replace("-", "/") : fmtArrivalShort(p.arrivalDate) },
     { key: "productCode", label: "상품코드", tdCls: "text-[11px] font-mono text-gray-500 break-all",
       render: p => codeLabel(p.productCode) },
-    { key: "name", label: "상품명", essential: true, tdCls: "min-w-[180px] !p-0", render: p => (
-      // 셀 패딩을 없애 썸네일이 행 높이를 꽉 채우게 한다 (박스·테두리 없이)
-      <div className="relative flex items-center gap-2 pr-5">
+    { key: "name", label: "상품", essential: true, tdCls: "min-w-[180px]", render: p => (
+      // 작은 둥근 썸네일 + 상품명
+      <div className="flex items-center gap-2.5">
         <label className="cursor-pointer shrink-0 relative group">
           <input type="file" accept="image/*" className="sr-only" onChange={e => handleInlineImageUpload(e, p)} />
           {uploadingCode === p.productCode ? (
-            <div className="w-14 h-14 bg-gray-100 flex items-center justify-center animate-pulse">
+            <div className="w-9 h-9 rounded-md bg-gray-100 flex items-center justify-center animate-pulse">
               <span className="text-[10px] text-gray-400">...</span>
             </div>
           ) : p.image ? (
-            <div className="w-14 h-14 overflow-hidden bg-[#edebe8] relative">
+            <div className="w-9 h-9 overflow-hidden rounded-md bg-[#edebe8] relative">
               <img src={p.image.split(",")[0].trim()} alt={p.productName} className="w-full h-full object-cover"
                 onError={e => { (e.currentTarget as HTMLImageElement).style.display = "none"; }} />
               <div className="absolute inset-0 bg-black/0 group-hover:bg-black/30 transition-colors flex items-center justify-center">
@@ -1663,10 +1664,24 @@ export default function ArrivalTab({ seasonPicker, syncClosedSeason }: { seasonP
               </div>
             </div>
           ) : (
-            <div className="w-14 h-14 bg-gray-50 group-hover:bg-gray-100 transition-colors flex items-center justify-center">
+            <div className="w-9 h-9 rounded-md bg-gray-50 group-hover:bg-gray-100 transition-colors flex items-center justify-center">
               <span className="text-[18px] text-gray-300 group-hover:text-[#1a1a1a] leading-none">+</span>
             </div>
           )}
+        {/* 등록된 사진 수 (image는 콤마 구분 URL 목록) */}
+        {(() => {
+          const n = (p.image || "").split(",").filter(s => s.trim()).length;
+          return (
+            <span
+              title={`등록된 사진 ${n}장`}
+              className={`absolute -bottom-1 -right-1 min-w-4 h-4 rounded-full flex items-center justify-center text-[9px] leading-none font-bold tabular-nums border ${
+                n > 0 ? "border-gray-200 bg-white text-gray-600" : "border-gray-200 bg-white text-gray-300"
+              }`}
+            >
+              {n}
+            </span>
+          );
+        })()}
         </label>
         <button
           type="button"
@@ -1675,20 +1690,6 @@ export default function ArrivalTab({ seasonPicker, syncClosedSeason }: { seasonP
         >
           {p.productName}
         </button>
-        {/* 등록된 사진 수 (image는 콤마 구분 URL 목록) */}
-        {(() => {
-          const n = (p.image || "").split(",").filter(s => s.trim()).length;
-          return (
-            <span
-              title={`등록된 사진 ${n}장`}
-              className={`absolute bottom-0 right-0 w-5 h-5 flex items-center justify-center text-[10px] leading-none font-bold tabular-nums border-t border-l ${
-                n > 0 ? "border-gray-300 bg-gray-100 text-gray-600" : "border-gray-200 bg-gray-50 text-gray-300"
-              }`}
-            >
-              {n}
-            </span>
-          );
-        })()}
       </div>
     ) },
     { key: "brand", label: "브랜드", tdCls: "text-[12px] text-gray-600", render: p => p.brand },
@@ -1697,7 +1698,7 @@ export default function ArrivalTab({ seasonPicker, syncClosedSeason }: { seasonP
       render: p => [p.productType, p.newArrivalType].filter(Boolean).join(" / ") || "—" },
     { key: "costPrice", label: "원가", tdCls: "text-[12px] text-gray-500 whitespace-nowrap tabular-nums", render: p => p.costPrice && p.costPrice > 0 ? p.costPrice.toLocaleString("ko-KR") : "—" },
     { key: "supplyPrice", label: "공급가", tdCls: "text-[12px] text-gray-500 whitespace-nowrap tabular-nums", render: p => p.supplyPrice && p.supplyPrice > 0 ? p.supplyPrice.toLocaleString("ko-KR") : "—" },
-    { key: "price", label: "판매가", tdCls: "text-[12px] text-gray-600 whitespace-nowrap tabular-nums", render: p => p.price > 0 ? p.price.toLocaleString("ko-KR") : "—" },
+    { key: "price", label: "판매가", tdCls: "text-[12px] font-bold text-gray-900 whitespace-nowrap tabular-nums", render: p => p.price > 0 ? p.price.toLocaleString("ko-KR") : "—" },
     { key: "quantity", label: "입고수량", tdCls: "text-[12px] text-gray-600 whitespace-nowrap tabular-nums", render: p => p.quantity != null && p.quantity > 0 ? p.quantity.toLocaleString("ko-KR") : "—" },
     { key: "orderQty", label: "총주문", tdCls: "text-[12px] text-gray-500 whitespace-nowrap tabular-nums", render: p => p.orderQuantity != null && p.orderQuantity > 0 ? p.orderQuantity.toLocaleString("ko-KR") : "—" },
     { key: "salesQty", label: "총판매", tdCls: "text-[12px] text-gray-500 whitespace-nowrap tabular-nums", render: p => p.salesQuantity != null && p.salesQuantity > 0 ? p.salesQuantity.toLocaleString("ko-KR") : "—" },
@@ -1715,15 +1716,41 @@ export default function ArrivalTab({ seasonPicker, syncClosedSeason }: { seasonP
   ];
   const visibleColumns = columns.filter(c => c.essential || !hiddenCols.has(c.key));
   const toggleableColumns = columns.filter(c => !c.essential);
+  // 열 제목 정렬 — 값이 비어 있는 행은 방향과 상관없이 뒤로 보낸다
+  const sortValue = (p: ArrivalProduct, key: string): string | number => {
+    switch (key) {
+      case "season": return resolveSeason(p);
+      case "arrivalDate": return p.arrivalDate ?? "";
+      case "name": return p.productName;
+      case "division": return [p.productType, p.newArrivalType].filter(Boolean).join(" / ");
+      case "orderQty": return p.orderQuantity ?? 0;
+      case "salesQty": return p.salesQuantity ?? 0;
+      case "stockQty": return p.stockQuantity ?? 0;
+      case "status": return statusLabel(p.status);
+      default: return (p[key as keyof ArrivalProduct] as string | number | undefined) ?? "";
+    }
+  };
+  const rows = [...filtered].sort((a, b) => {
+    const x = sortValue(a, sort.key), y = sortValue(b, sort.key);
+    const xEmpty = x === "" || x === 0, yEmpty = y === "" || y === 0;
+    if (xEmpty || yEmpty) return Number(xEmpty) - Number(yEmpty);
+    const diff = typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y), "ko", { numeric: true });
+    return sort.asc ? diff : -diff;
+  });
+  const toggleSort = (key: string) => setSort(prev => ({ key, asc: prev.key === key ? !prev.asc : true }));
+  // 금액 묶음(원가·공급가·판매가) 양옆의 세로선 — 숨긴 열이 있어도 보이는 첫·끝 열에 긋는다
+  const moneyKeys = visibleColumns.map(c => c.key).filter(k => ["costPrice", "supplyPrice", "price"].includes(k));
+  const moneyEdgeCls = (key: string) =>
+    `${key === moneyKeys[0] ? "!border-l !border-l-slate-200" : ""} ${key === moneyKeys[moneyKeys.length - 1] ? "!border-r !border-r-slate-200" : ""}`;
 
   return (
     /* PC에서는 화면 높이에 맞춰 바깥 스크롤 없이 표 안에서만 스크롤한다 (모바일은 페이지 스크롤 유지) */
     <div data-fit-screen className="space-y-3 md:flex md:flex-col">
 
       {/* 헤더 (스크롤 시 상단 고정) */}
-      <div className="sticky top-0 z-30 -mx-3 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--admin-line)] bg-[var(--admin-canvas)] px-3 py-1.5 sm:-mx-5 sm:px-5 lg:-mx-6 lg:px-6">
+      <div className="sticky top-0 z-30 -mx-3 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--admin-line)] bg-[var(--admin-canvas)] px-3 sm:-mx-5 sm:px-5 lg:-mx-6 lg:px-6">
         <div className="flex items-center gap-3">
-          <h1 className="text-xl font-black text-[#1a1a1a]">입고 스케쥴</h1>
+          <h1 className="text-xl font-bold text-slate-900">입고 스케쥴</h1>
           {seasonPicker}
         </div>
 
@@ -1759,34 +1786,27 @@ export default function ArrivalTab({ seasonPicker, syncClosedSeason }: { seasonP
               onClick={handleSyncFromSheet}
               disabled={syncing}
               aria-label="구글 시트 동기화"
-              className="min-h-11 shrink-0 px-4 py-2 border border-green-300 bg-green-50 text-green-700 text-[13px] font-bold rounded-lg hover:bg-green-100 disabled:opacity-50 flex items-center gap-1.5 transition-colors whitespace-nowrap md:min-h-0"
+              className="min-h-11 shrink-0 px-4 py-2 border border-gray-300 bg-white text-gray-700 text-[13px] font-bold rounded-lg hover:bg-gray-50 disabled:opacity-50 flex items-center gap-1.5 transition-colors whitespace-nowrap md:min-h-0"
             >
-              {/* 구글 로고 */}
-              <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true">
-                <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.27-4.74 3.27-8.1z" />
-                <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84A11 11 0 0 0 12 23z" />
-                <path fill="#FBBC05" d="M5.84 14.1a6.6 6.6 0 0 1 0-4.2V7.06H2.18a11 11 0 0 0 0 9.88l3.66-2.84z" />
-                <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1A11 11 0 0 0 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z" />
-              </svg>
               {syncing ? "동기화 중…" : "동기화"}
             </button>
           </div>
 
-          <button
-            onClick={() => setShowAddProduct(true)}
-            className="flex min-h-11 items-center gap-1.5 whitespace-nowrap bg-[var(--admin-accent)] px-3 py-2 text-[13px] font-bold text-white hover:bg-[var(--admin-accent-hover)] md:min-h-0"
-          >
-            <span>＋</span> 개별 등록
-          </button>
           <UploadPanel
             products={products}
             onImageMatched={handleImageMatched}
             onImported={handleCSVImported}
           />
+          <button
+            onClick={() => setShowAddProduct(true)}
+            className="flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-lg bg-[var(--admin-accent)] px-3 py-2 text-[13px] font-bold text-white hover:bg-[var(--admin-accent-hover)] md:min-h-0"
+          >
+            + 개별 등록
+          </button>
           {selected.size > 0 && (
             <button
               onClick={() => setShowBulk(true)}
-              className="px-4 py-2 border border-[#1a1a1a] text-[#1a1a1a] text-[13px] font-bold rounded-lg hover:bg-gray-50"
+              className="px-4 py-2 border border-blue-600 text-[#1a1a1a] text-[13px] font-bold rounded-lg hover:bg-gray-50"
             >
               {selected.size}개 일괄 수정
             </button>
@@ -1796,19 +1816,19 @@ export default function ArrivalTab({ seasonPicker, syncClosedSeason }: { seasonP
 
       {/* 통계 — 상단 */}
       {!loading && (
-        <div className="grid grid-cols-5 !mb-0 overflow-hidden rounded-t-2xl border border-b-0 border-gray-200 bg-white">
+        <div className="grid grid-cols-5 gap-1 rounded-xl border border-gray-200 bg-white p-1">
           {stats.map(s => {
             const active = filterStatus === s.filter;
             return (
               <button
                 key={s.label}
                 onClick={() => setFilterStatus(active ? "all" : s.filter)}
-                className={`bg-white !rounded-none border-r border-gray-200 last:border-r-0 px-3 py-1.5 w-full flex items-baseline justify-center gap-2 transition-all ${
-                  active ? "ring-2 ring-inset ring-[#1a1a1a]" : "hover:bg-gray-50"
+                aria-pressed={active}
+                className={`w-full min-h-11 md:min-h-[32px] rounded-lg px-3 text-[13px] font-semibold transition-colors ${
+                  active ? "bg-blue-50 text-blue-600" : "text-slate-600 hover:bg-gray-50"
                 }`}
               >
-                <p className={`text-lg font-black leading-none ${s.cls}`}>{s.value}</p>
-                <p className="text-[12px] text-gray-400">{s.label}</p>
+                {s.label} {s.value}
               </button>
             );
           })}
@@ -1816,35 +1836,36 @@ export default function ArrivalTab({ seasonPicker, syncClosedSeason }: { seasonP
       )}
 
       {/* 필터 */}
-      <div className="bg-gray-100 border border-gray-200 border-b-0 px-4 py-2 !mt-0 !mb-0 flex gap-3 flex-wrap items-center">
+      <div className="rounded-xl border border-gray-200 bg-white p-2.5 flex gap-2 flex-wrap items-center">
         <input
           value={q}
           onChange={e => setQ(e.target.value)}
-          placeholder="상품명 / 코드 / 브랜드 / 사이즈 검색"
-          className="border border-gray-200 bg-white px-3 py-2 text-[13px] rounded-lg focus:outline-none focus:border-[#1a1a1a] w-52"
+          placeholder="상품명 / 코드 / 브랜드 / 사이즈"
+          aria-label="상품 검색"
+          className="border border-gray-200 bg-white px-3 py-2 text-[13px] rounded-lg focus:outline-none focus:border-blue-600 w-36"
         />
         <select value={filterBrand} onChange={e => setFilterBrand(e.target.value)}
-          className="border border-gray-200 px-3 py-2 text-[13px] rounded-lg bg-white focus:outline-none">
+          className="border border-gray-200 px-2.5 py-2 text-[13px] rounded-lg bg-white focus:outline-none">
           <option value="all">전체 브랜드</option>
           {brands.map(b => <option key={b} value={b}>{b}</option>)}
         </select>
         <select value={filterCategory} onChange={e => setFilterCat(e.target.value)}
-          className="border border-gray-200 px-3 py-2 text-[13px] rounded-lg bg-white focus:outline-none">
+          className="border border-gray-200 px-2.5 py-2 text-[13px] rounded-lg bg-white focus:outline-none">
           <option value="all">전체 카테고리</option>
           {categories.map(c => <option key={c} value={c}>{c}</option>)}
         </select>
         <select value={filterProductType} onChange={e => setFilterProductType(e.target.value)}
-          className="border border-gray-200 px-3 py-2 text-[13px] rounded-lg bg-white focus:outline-none">
+          className="border border-gray-200 px-2.5 py-2 text-[13px] rounded-lg bg-white focus:outline-none">
           <option value="all">전체 상품구분</option>
           {productTypes.map(t => <option key={t} value={t}>{t}</option>)}
         </select>
         <select value={filterNewArrival} onChange={e => setFilterNewArrival(e.target.value)}
-          className="border border-gray-200 px-3 py-2 text-[13px] rounded-lg bg-white focus:outline-none">
+          className="border border-gray-200 px-2.5 py-2 text-[13px] rounded-lg bg-white focus:outline-none">
           <option value="all">전체 신상구분</option>
           {newArrivalTypes.map(t => <option key={t} value={t}>{t}</option>)}
         </select>
         <select value={filterStatus} onChange={e => setFilterStatus(e.target.value)}
-          className="border border-gray-200 px-3 py-2 text-[13px] rounded-lg bg-white focus:outline-none">
+          className="border border-gray-200 px-2.5 py-2 text-[13px] rounded-lg bg-white focus:outline-none">
           <option value="all">전체 상태</option>
           {STATUS_OPTIONS.map(s => <option key={s} value={s}>{statusLabel(s)}</option>)}
           <option value="__internal__">내부활용용만</option>
@@ -1853,12 +1874,12 @@ export default function ArrivalTab({ seasonPicker, syncClosedSeason }: { seasonP
           type="date"
           value={filterDate}
           onChange={e => setFilterDate(e.target.value)}
-          className="border border-gray-200 bg-white px-3 py-2 text-[13px] rounded-lg focus:outline-none focus:border-[#1a1a1a]"
+          className="border border-gray-200 bg-white px-3 py-2 text-[13px] rounded-lg focus:outline-none focus:border-blue-600"
         />
         {(q || filterBrand !== "all" || filterCategory !== "all" || filterProductType !== "all" || filterNewArrival !== "all" || filterStatus !== "all" || filterDate) ? (
           <div className="flex items-center gap-2">
             <span className="text-[12px] font-semibold text-[#1a1a1a] bg-white px-2.5 py-1 rounded-full">
-              {filtered.length.toLocaleString("ko-KR")}개
+              {filtered.length.toLocaleString("ko-KR")}건
             </span>
             <button onClick={() => { setQ(""); setFilterBrand("all"); setFilterCat("all"); setFilterProductType("all"); setFilterNewArrival("all"); setFilterStatus("all"); setFilterDate(""); }}
               className="text-[12px] text-gray-400 hover:text-[#1a1a1a] underline">
@@ -1866,7 +1887,7 @@ export default function ArrivalTab({ seasonPicker, syncClosedSeason }: { seasonP
             </button>
           </div>
         ) : (
-          <span className="text-[12px] text-gray-400">{products.length.toLocaleString("ko-KR")}개</span>
+          <span className="text-[12px] text-gray-400">{products.length.toLocaleString("ko-KR")}건</span>
         )}
 
         {/* 열 표시 토글 */}
@@ -1892,31 +1913,40 @@ export default function ArrivalTab({ seasonPicker, syncClosedSeason }: { seasonP
       </div>
 
       {/* 테이블 */}
-      <div className="bg-white border border-gray-200 rounded-b-2xl shadow-sm !mt-0 overflow-hidden md:min-h-0 md:flex-1">
+      <div className="bg-white border border-gray-200 rounded-xl overflow-hidden md:min-h-0 md:flex-1">
         {loading ? (
           <div className="flex items-center gap-3 py-20 px-6 text-[14px] text-gray-400">
-            <span className="w-5 h-5 border-2 border-[#1a1a1a] border-t-transparent rounded-full animate-spin" />
+            <span className="w-5 h-5 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />
             불러오는 중...
           </div>
         ) : (
           /* 표 안에서 세로 스크롤해 머리글 줄을 고정 (가로 스크롤 컨테이너 안이라 페이지 기준 sticky는 불가) */
           <div className="overflow-auto max-h-[calc(100dvh-8rem)] md:h-full md:max-h-none">
-            <table className="w-full [&_th]:!px-1.5 [&_td:not([data-align-start])]:!px-1.5 break-keep">
+            <table className="w-full [&_th]:!px-1.5 [&_td]:!px-1.5 break-keep">
               <thead className="sticky top-0 z-20 shadow-[0_1px_0_#e5e7eb]">
-                <tr className="bg-[#303236]">
+                <tr className="bg-slate-50">
                   <th className="px-3 py-1 w-10">
                     <input type="checkbox" checked={allSelected} onChange={toggleAll}
                       className="w-4 h-4 accent-[#1a1a1a]" />
                   </th>
                   {visibleColumns.map(c => (
-                    <th key={c.key} className="px-3 py-1 text-left text-[12px] font-bold text-white uppercase whitespace-nowrap">
-                      {c.label}
+                    <th key={c.key} className={`py-2.5 text-[12px] font-bold text-slate-500 whitespace-nowrap !text-center ${moneyEdgeCls(c.key)}`}
+                      aria-sort={sort.key === c.key ? (sort.asc ? "ascending" : "descending") : undefined}>
+                      <button type="button" onClick={() => toggleSort(c.key)} className="inline-flex min-h-6 items-center gap-1 font-bold hover:text-blue-600">
+                        {c.label}
+                        {/* 정렬 중인 열에만 방향 화살표 */}
+                        {sort.key === c.key && (
+                          <svg width="8" height="5" viewBox="0 0 8 5" fill="currentColor" aria-hidden="true" className="shrink-0 text-blue-600">
+                            <path d={sort.asc ? "M4 0 8 5H0z" : "M4 5 0 0h8z"} />
+                          </svg>
+                        )}
+                      </button>
                     </th>
                   ))}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-300">
-                {filtered.map((p, i) => {
+              <tbody className="divide-y divide-gray-100">
+                {rows.map((p, i) => {
                   return (
                     <tr key={`${p.productCode}_${p.arrivalDate || "none"}_${i}`} className={`${
                       selected.has(p.productCode) ? "bg-blue-50/30 hover:bg-gray-50/70"
@@ -1929,7 +1959,7 @@ export default function ArrivalTab({ seasonPicker, syncClosedSeason }: { seasonP
                           className="w-4 h-4 accent-[#1a1a1a]" />
                       </td>
                       {visibleColumns.map(c => (
-                        <td key={c.key} data-align-start={c.key === "name" || undefined} className={`px-3 py-1.5 align-middle ${c.tdCls ?? ""}`}>{c.render(p)}</td>
+                        <td key={c.key} data-align-start={c.key === "name" || undefined} className={`py-1 align-middle ${c.key === "name" ? "!text-left" : "!text-center"} ${moneyEdgeCls(c.key)} ${c.tdCls ?? ""}`}>{c.render(p)}</td>
                       ))}
                     </tr>
                   );
@@ -2165,7 +2195,7 @@ export default function ArrivalTab({ seasonPicker, syncClosedSeason }: { seasonP
                 value={selectedMonth}
                 onChange={e => setHistoryMonth(e.target.value)}
                 aria-label="월 선택"
-                className="flex-1 min-w-0 min-h-[36px] px-3 rounded-lg border border-gray-200 bg-white text-[13px] font-semibold text-[#1a1a1a] focus:outline-none focus:ring-2 focus:ring-[#1a1a1a]"
+                className="flex-1 min-w-0 min-h-[36px] px-3 rounded-lg border border-gray-200 bg-white text-[13px] font-semibold text-[#1a1a1a] focus:outline-none focus:ring-2 focus:ring-blue-600"
               >
                 {months.map(m => (
                   <option key={m} value={m}>{m.replace("-", ".")} ({monthCounts[m]}건)</option>

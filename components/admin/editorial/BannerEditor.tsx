@@ -277,7 +277,7 @@ export function ImageField({
           className={`relative rounded-xl overflow-hidden border-2 transition-all cursor-pointer ${
             dragging ? "border-[#E5541B] bg-orange-50" :
             value ? "border-gray-200 hover:border-gray-300" :
-                    "border-dashed border-gray-300 hover:border-[#303236]"
+                    "border-dashed border-gray-300 hover:border-blue-600"
           }`}
           style={{ aspectRatio: aspectRatio ?? "3/4" }}
         >
@@ -326,7 +326,7 @@ export function ImageField({
         className={`relative rounded-xl border-2 transition-all cursor-pointer ${
           dragging ? "border-[#E5541B] bg-orange-50 scale-[1.01]" :
           value     ? "border-gray-200 hover:border-gray-300" :
-                      "border-dashed border-gray-300 hover:border-[#303236]"
+                      "border-dashed border-gray-300 hover:border-blue-600"
         }`}
       >
         <input ref={ref} type="file" accept="image/*" className="hidden"
@@ -480,7 +480,7 @@ export function ColorImageNumbers({ indexes, total, onChange }: {
             type="button"
             onClick={() => toggle(idx)}
             className={`w-7 h-7 flex-shrink-0 rounded text-xs font-semibold border transition-colors ${
-              checked ? "bg-[#303236] text-white border-[#303236]" : "bg-white text-gray-400 border-gray-300 hover:border-gray-400"
+              checked ? "bg-[#303236] text-white border-blue-600" : "bg-white text-gray-400 border-gray-300 hover:border-gray-400"
             }`}
             title={`이미지 ${idx + 1}`}
           >
@@ -593,7 +593,7 @@ export function CardDetailEditor({ detail, onChange }: {
                     className="absolute -top-1.5 -right-1.5 w-4 h-4 bg-red-500 text-white rounded-full text-[10px] leading-none flex items-center justify-center">×</button>
                 </div>
               ))}
-              <label className="w-16 h-16 flex-shrink-0 border-2 border-dashed border-gray-300 rounded flex items-center justify-center cursor-pointer hover:border-[#303236] text-gray-400 text-xl">
+              <label className="w-16 h-16 flex-shrink-0 border-2 border-dashed border-gray-300 rounded flex items-center justify-center cursor-pointer hover:border-blue-600 text-gray-400 text-xl">
                 +
                 <input type="file" accept="image/*" multiple className="hidden"
                   onChange={(e) => { const fs = Array.from(e.target.files ?? []); if (fs.length) addImages(fs); e.target.value = ""; }} />
@@ -810,7 +810,7 @@ export function SlotItemEditor({ item, onChange }: {
         </ul>
       )}
     </div>
-    <div className="flex gap-4 items-start">
+    <div className="flex flex-wrap gap-4 items-start">
       {/* 좌: 대표 사진 — 기획전 상세 카드에 노출(첫 번째 이미지). 비우면 상품 기본 이미지 사용.
           사이즈·컬러·상세정보는 카드에 쓰이지 않아 입력란을 두지 않는다(기존 저장값은 보존). */}
       <div className="w-32 flex-shrink-0">
@@ -829,8 +829,8 @@ export function SlotItemEditor({ item, onChange }: {
       </div>
 
       {/* 우: 브랜드 + 품번 + 상품명 / 스마트스토어 링크 */}
-      <div className="flex-1 min-w-0 space-y-3">
-        <div className="flex gap-3 items-end">
+      <div className="flex-1 min-w-[15rem] space-y-3">
+        <div className="flex flex-wrap gap-3 items-end">
           <div className="w-32 flex-shrink-0">
             <label className="block text-xs font-medium text-gray-600 mb-1.5">브랜드</label>
             <select
@@ -843,7 +843,7 @@ export function SlotItemEditor({ item, onChange }: {
               {currentBrand && !brandNames.includes(currentBrand) && <option value={currentBrand}>{currentBrand}</option>}
             </select>
           </div>
-          <div className="flex-1 min-w-0">
+          <div className="flex-1 min-w-[12rem]">
             <Field label="상품명" value={item.name} onChange={(v) => onChange({ name: v })} placeholder="쿨링 반팔 티셔츠" />
           </div>
         </div>
@@ -855,7 +855,7 @@ export function SlotItemEditor({ item, onChange }: {
           </button>
           {fillMsg && <span className="text-[11px] text-gray-500">{fillMsg}</span>}
         </div>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(10rem,1fr))] gap-3">
           <CsvField
             label="컬러 (콤마로 구분)"
             value={(item.card_detail?.colors ?? []).map((c) => c.name)}
@@ -898,6 +898,7 @@ export function BannerEditor({ banner, label, onChange, products, productsOnly =
   productsOnly?: boolean;
 }) {
   const [itemTab, setItemTab] = useState(0);
+  const [openRow, setOpenRow] = useState<"random" | "spin" | "blink" | null>(null);
 
   // 앞 3개는 메인 카드 슬롯(고정), 4번째부터는 상세페이지 전용 추가 상품(detail_items)
   const items3: ProductItem[] = [0, 1, 2].map((i) => banner.items[i] ?? emptyItem());
@@ -963,34 +964,35 @@ export function BannerEditor({ banner, label, onChange, products, productsOnly =
         </div>
       ) : (
       <>
-      {/* 상단 라벨 (상세페이지 상단 기획전명 — 배너별로 개별 노출) */}
-      {/* 라벨 + 타이틀 + 설명 한 줄 (single-line inputs) */}
+      {/* 섹션 정보 — 상단 라벨은 상세페이지 상단 기획전명(배너별) */}
       {!productsOnly && (
-      <div className="flex gap-3 items-end">
-        <div className="flex-shrink-0" style={{ width: "200px" }}>
+      <div className="space-y-3 border-b border-slate-100 pb-4">
+        <p className="text-sm font-semibold text-slate-800">섹션 정보</p>
+        <div className="grid gap-3 md:grid-cols-2">
           <Field
             label="상단 라벨 (관리용 · 미노출)"
             value={banner.label ?? ""}
             onChange={(v) => onChange({ label: v })}
             placeholder="그대 이름은 바람 바람 바람"
           />
-        </div>
-        <div className="flex-shrink-0" style={{ width: "200px" }}>
           <Field label="타이틀" value={banner.title} onChange={(v) => onChange({ title: v })}
             placeholder="자외선을 막는 기능성 상의" />
         </div>
-        <div className="flex-1 min-w-0">
-          <Field label="설명" value={banner.desc} onChange={(v) => onChange({ desc: v })}
-            placeholder="섹션 설명을 입력하세요" showCount />
-        </div>
+        <label className="block">
+          <span className="mb-1 flex justify-between text-[11px] font-semibold text-gray-700">
+            설명 <span className="font-normal text-gray-400">{banner.desc.length}자 (공백 포함)</span>
+          </span>
+          <textarea rows={2} value={banner.desc} onChange={(e) => onChange({ desc: e.target.value })}
+            placeholder="섹션 설명을 입력하세요"
+            className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none" />
+        </label>
       </div>
       )}
 
-      {/* 섹션 이미지 + 연결상품 탭 — 한 줄 배치 */}
-      <div className="flex gap-4 items-start">
+      <div className="flex flex-col gap-4 xl:flex-row xl:items-start">
         {/* 좌: 섹션 이미지 — 8:9 비율. 태블릿·PC 등 큰 화면에서도 흐려지지 않도록 실제 노출 크기(440×495px)의 2배 이상 권장 */}
         {!productsOnly && (
-        <div className="flex-shrink-0" style={{ width: "160px" }}>
+        <div className="w-full flex-shrink-0 space-y-2 rounded-xl border border-slate-200 bg-white p-3 xl:w-64">
           <ImageField
             label="섹션 이미지"
             hint="880 × 990px 이상 권장"
@@ -999,11 +1001,15 @@ export function BannerEditor({ banner, label, onChange, products, productsOnly =
             compact
             aspectRatio="8/9"
           />
-          {/* 랜덤 로테이션 — 추가 이미지를 등록하면 대표 이미지와 함께 접속할 때마다 랜덤·8초 간격으로 교체 노출 */}
-          <div className="mt-3 pt-3 border-t border-gray-200 space-y-2">
-            <p className="text-[11px] font-semibold text-gray-700">
-              랜덤 이미지 ({1 + (banner.image_urls?.length ?? 0)}장) <span className="font-normal text-gray-400">· 2장 이상이면 번갈아 노출</span>
-            </p>
+          <div className="rounded-lg border border-slate-200">
+            <button type="button" aria-expanded={openRow === "random"} onClick={() => setOpenRow(openRow === "random" ? null : "random")}
+              className="flex min-h-11 w-full items-center justify-between px-3 text-left">
+              <span className="text-xs font-semibold text-slate-700">랜덤 이미지 <span className="text-slate-400">{1 + (banner.image_urls?.length ?? 0)}장</span></span>
+              <span className="text-[11px] text-slate-500">{openRow === "random" ? "접기" : "펼치기"}</span>
+            </button>
+            {openRow === "random" && (
+              <div className="space-y-2 border-t border-slate-100 p-3">
+                <p className="text-[11px] text-slate-400">2장 이상이면 대표 이미지와 번갈아 노출합니다.</p>
             <div className="grid grid-cols-3 gap-1.5">
               {(banner.image_urls ?? []).map((url, i) => (
                 <div key={`${url}-${i}`} className="relative rounded-md overflow-hidden border border-gray-200" style={{ aspectRatio: "8/9" }}>
@@ -1027,17 +1033,21 @@ export function BannerEditor({ banner, label, onChange, products, productsOnly =
                 aspectRatio="8/9"
               />
             </div>
+              </div>
+            )}
           </div>
-          {/* 회전 이미지 — 한 바퀴 돌린 사진을 순서대로 올리면(여러 장 한 번에 선택) 사용자가 드래그로 돌려볼 수 있다 */}
-          <div className="mt-3 pt-3 border-t border-gray-200 space-y-2">
-            <div className="flex items-center justify-between">
-              <p className="text-[11px] font-semibold text-gray-700">
-                회전 이미지 ({banner.spin_frames?.length ?? 0}장) <span className="font-normal text-gray-400">· 24~36장 권장, 파일명 순서대로</span>
-              </p>
-              {(banner.spin_frames?.length ?? 0) > 0 && (
-                <button type="button" onClick={() => onChange({ spin_frames: [] })} className="text-[10px] text-red-500 hover:underline">전체 삭제</button>
-              )}
-            </div>
+          <div className="rounded-lg border border-slate-200">
+            <button type="button" aria-expanded={openRow === "spin"} onClick={() => setOpenRow(openRow === "spin" ? null : "spin")}
+              className="flex min-h-11 w-full items-center justify-between px-3 text-left">
+              <span className="text-xs font-semibold text-slate-700">회전 이미지 <span className="text-slate-400">{banner.spin_frames?.length ?? 0}장</span></span>
+              <span className="text-[11px] text-slate-500">{openRow === "spin" ? "접기" : "펼치기"}</span>
+            </button>
+            {openRow === "spin" && (
+              <div className="space-y-2 border-t border-slate-100 p-3">
+                <p className="text-[11px] text-slate-400">24~36장 권장, 파일명 순서대로 올리면 드래그로 돌려볼 수 있습니다.</p>
+            {(banner.spin_frames?.length ?? 0) > 0 && (
+              <button type="button" onClick={() => onChange({ spin_frames: [] })} className="min-h-8 text-[11px] text-red-500 hover:underline">전체 삭제</button>
+            )}
             <div className="grid grid-cols-6 gap-1">
               {(banner.spin_frames ?? []).map((url, i) => (
                 <div key={`${url}-${i}`} className="relative rounded overflow-hidden border border-gray-200" style={{ aspectRatio: "1/1" }}>
@@ -1063,15 +1073,21 @@ export function BannerEditor({ banner, label, onChange, products, productsOnly =
               compact
               aspectRatio="5/1"
             />
-            {/* 반짝임 사진 — 정면(1번 프레임)과 같은 구도에서 불빛 색만 바꾼 사진 */}
-            <div className="flex items-center justify-between pt-1">
-              <p className="text-[11px] font-semibold text-gray-700">
-                반짝임 사진 ({banner.spin_blink?.length ?? 0}장) <span className="font-normal text-gray-400">· 선택, 정면에서 1번 사진과 번갈아 표시</span>
-              </p>
-              {(banner.spin_blink?.length ?? 0) > 0 && (
-                <button type="button" onClick={() => onChange({ spin_blink: [] })} className="text-[10px] text-red-500 hover:underline">전체 삭제</button>
-              )}
-            </div>
+              </div>
+            )}
+          </div>
+          <div className="rounded-lg border border-slate-200">
+            <button type="button" aria-expanded={openRow === "blink"} onClick={() => setOpenRow(openRow === "blink" ? null : "blink")}
+              className="flex min-h-11 w-full items-center justify-between px-3 text-left">
+              <span className="text-xs font-semibold text-slate-700">반짝임 사진 <span className="text-slate-400">{banner.spin_blink?.length ?? 0}장</span></span>
+              <span className="text-[11px] text-slate-500">{openRow === "blink" ? "접기" : "펼치기"}</span>
+            </button>
+            {openRow === "blink" && (
+              <div className="space-y-2 border-t border-slate-100 p-3">
+                <p className="text-[11px] text-slate-400">선택. 정면에서 1번 회전 사진과 번갈아 표시합니다.</p>
+            {(banner.spin_blink?.length ?? 0) > 0 && (
+              <button type="button" onClick={() => onChange({ spin_blink: [] })} className="min-h-8 text-[11px] text-red-500 hover:underline">전체 삭제</button>
+            )}
             <div className="grid grid-cols-6 gap-1">
               {(banner.spin_blink ?? []).map((url, i) => (
                 <div key={`${url}-${i}`} className="relative rounded overflow-hidden border border-gray-200" style={{ aspectRatio: "1/1" }}>
@@ -1088,72 +1104,73 @@ export function BannerEditor({ banner, label, onChange, products, productsOnly =
               compact
               aspectRatio="5/1"
             />
+              </div>
+            )}
           </div>
         </div>
         )}
 
-        {/* 우: 연결상품 3개 탭 */}
-        <div className="flex-1 min-w-0">
-          {/* 탭 바 — 좌측 정렬, 자연 너비 */}
-          <div className="flex flex-wrap border border-gray-200 rounded-t-xl overflow-hidden">
-            {allItems.map((_, i) => (
-              <div
-                key={i}
-                className="relative flex border-r border-b border-gray-200"
-                draggable
-                onDragStart={(e) => e.dataTransfer.setData("text/plain", `item:${i}`)}
-                onDragOver={(e) => e.preventDefault()}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  const raw = e.dataTransfer.getData("text/plain");
-                  if (raw.startsWith("item:")) moveItem(Number(raw.slice(5)), i);
-                }}
-              >
-                <button
-                  type="button"
-                  onClick={() => setItemTab(i)}
-                  className={`px-5 py-2.5 text-sm font-semibold transition-colors text-left whitespace-nowrap cursor-grab ${
-                    itemTab === i
-                      ? "bg-[#303236] text-white pr-14"
-                      : "bg-gray-50 text-gray-500 hover:bg-gray-100"
-                  }`}
-                >
-                  {i + 1}
-                  {allItems[i].name && (
-                    <span className={`ml-1.5 text-xs font-normal ${itemTab === i ? "text-white/70" : "text-gray-400"}`}>
-                      · {allItems[i].name}
-                    </span>
-                  )}
+        {/* 우: 상품 — 세로 목록 + 선택한 상품 편집 */}
+        <div className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-white p-3">
+          <p className="mb-2 text-sm font-semibold text-slate-800">상품 {allItems.length}개</p>
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-start">
+            <ul className="w-full flex-shrink-0 space-y-1.5 lg:w-48">
+              {allItems.map((it, i) => {
+                const thumb = it.image_url || it.card_detail?.images?.[0];
+                return (
+                  <li
+                    key={i}
+                    draggable
+                    onDragStart={(e) => e.dataTransfer.setData("text/plain", `item:${i}`)}
+                    onDragOver={(e) => e.preventDefault()}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      const raw = e.dataTransfer.getData("text/plain");
+                      if (raw.startsWith("item:")) moveItem(Number(raw.slice(5)), i);
+                    }}
+                    className={`rounded-lg border ${itemTab === i ? "border-blue-600 bg-blue-50" : "border-slate-200 bg-white hover:bg-slate-50"}`}
+                  >
+                    <button type="button" onClick={() => setItemTab(i)} aria-current={itemTab === i ? "true" : undefined}
+                      className="flex min-h-12 w-full cursor-grab items-center gap-2 px-2 text-left">
+                      <span aria-hidden="true" className="text-slate-300">⠿</span>
+                      <span className="text-xs font-semibold text-slate-500">{i + 1}</span>
+                      <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center overflow-hidden rounded-md border border-slate-200 bg-slate-50">
+                        {thumb && <img src={thumb} alt="" className="h-full w-full object-cover" />}
+                      </span>
+                      <span className={`min-w-0 flex-1 truncate text-xs font-medium ${itemTab === i ? "text-blue-700" : "text-slate-600"}`}>{it.name || "이름 없음"}</span>
+                    </button>
+                    {itemTab === i && (
+                      <div className="flex gap-1 px-2 pb-2">
+                        <button type="button" disabled={i === 0} onClick={() => moveItem(i, i - 1)}
+                          className="min-h-8 flex-1 rounded-md border border-slate-200 bg-white text-[11px] text-slate-600 disabled:opacity-30">위로</button>
+                        <button type="button" disabled={i === allItems.length - 1} onClick={() => moveItem(i, i + 1)}
+                          className="min-h-8 flex-1 rounded-md border border-slate-200 bg-white text-[11px] text-slate-600 disabled:opacity-30">아래로</button>
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+              <li>
+                <button type="button" onClick={addExtraItem}
+                  className="min-h-11 w-full rounded-lg border border-dashed border-slate-300 text-xs font-semibold text-blue-600 hover:bg-blue-50">
+                  상품 추가
                 </button>
-                {itemTab === i && (
-                  <div className="absolute right-1 top-1/2 -translate-y-1/2 flex gap-0.5">
-                    <button type="button" title="앞으로" disabled={i === 0} onClick={() => moveItem(i, i - 1)}
-                      className="w-5 h-5 rounded bg-white/20 hover:bg-white/40 text-white text-[10px] leading-none disabled:opacity-30">◀</button>
-                    <button type="button" title="뒤로" disabled={i === allItems.length - 1} onClick={() => moveItem(i, i + 1)}
-                      className="w-5 h-5 rounded bg-white/20 hover:bg-white/40 text-white text-[10px] leading-none disabled:opacity-30">▶</button>
-                  </div>
-                )}
-              </div>
-            ))}
-            <button type="button" onClick={addExtraItem}
-              className="px-4 py-2.5 text-sm font-semibold text-[#303236] bg-white hover:bg-gray-50 whitespace-nowrap">
-              + 상품 추가
-            </button>
-          </div>
-          {/* 탭 콘텐츠 */}
-          <div className="border border-t-0 border-gray-200 rounded-b-xl p-4">
-            {itemTab >= 3 && (
-              <div className="flex justify-between items-center mb-3">
-                <span className="text-[11px] text-gray-400">상세페이지 전용 상품 (메인 카드에는 노출되지 않음)</span>
-                <button type="button" onClick={() => removeExtraItem(itemTab)}
-                  className="text-[11px] text-red-500 hover:text-red-700 font-medium">이 상품 삭제</button>
-              </div>
-            )}
-            <SlotItemEditor
-              key={itemTab}
-              item={allItems[itemTab] ?? allItems[0]}
-              onChange={(patch) => updateItem(itemTab, patch)}
-            />
+              </li>
+            </ul>
+            <div className="min-w-0 flex-1 rounded-lg border border-slate-200 bg-slate-50/50 p-3">
+              {itemTab >= 3 && (
+                <div className="flex justify-between items-center mb-3">
+                  <span className="text-[11px] text-gray-400">상세페이지 전용 상품 (메인 카드에는 노출되지 않음)</span>
+                  <button type="button" onClick={() => removeExtraItem(itemTab)}
+                    className="min-h-8 text-[11px] text-red-500 hover:text-red-700 font-medium">이 상품 삭제</button>
+                </div>
+              )}
+              <SlotItemEditor
+                key={itemTab}
+                item={allItems[itemTab] ?? allItems[0]}
+                onChange={(patch) => updateItem(itemTab, patch)}
+              />
+            </div>
           </div>
         </div>
       </div>

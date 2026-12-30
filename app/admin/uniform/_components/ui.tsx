@@ -131,7 +131,7 @@ export function ImageField({ label, value, onChange }: { label: string; value: s
           ? <img src={value} alt="" className="h-full w-full object-cover" />
           : "사진 없음"}
       </div>
-      <label className={`${BUTTON} w-full cursor-pointer focus-within:border-slate-900`}>
+      <label className={`${BUTTON} w-full cursor-pointer focus-within:border-blue-600`}>
         {state.busy ? "올리는 중…" : value ? "사진 바꾸기" : "사진 올리기"}
         <input
           type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={state.busy}

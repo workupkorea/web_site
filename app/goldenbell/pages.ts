@@ -265,19 +265,24 @@ ${preview ? "" : `<dialog id="lookup-dialog" class="popup" aria-labelledby="look
 // 프로모션 관리자 화면의 당첨기·제외번호 (동작은 public/goldenbell/admin-draw.js)
 const drawCard = (prize: string, title: string, rule: string) => `
       <div class="draw-card" data-prize="${prize}">
-        <div class="draw-card-head"><h3>${title}</h3><p>${rule}</p></div>
-        <label class="draw-round">추첨 회차 <select data-role="round"></select></label>
-        <form class="draw-quota" data-role="quota-form">
-          <label>${prize === "coffee" ? "주당 추첨 인원" : "추첨 인원"} <input data-role="quota" type="number" inputmode="numeric" min="1" max="10000" step="1" required></label>
-          <span aria-hidden="true">명</span><button type="submit">인원 저장</button>
-        </form>
-        <dl class="draw-stats" data-role="info"></dl>
-        <p class="draw-notice" data-role="notice" hidden></p>
-        <div class="draw-actions">
-          <button type="button" class="draw-run" data-role="run" disabled>추첨하기</button>
-          <button type="button" data-role="export" disabled>당첨자 엑셀</button>
+        <nav class="draw-rail" data-role="rail" aria-label="${title} 추첨 회차"></nav>
+        <div class="draw-main">
+          <div class="draw-card-head"><h3>${title}</h3><h4 data-role="heading"></h4><p>${rule}</p></div>
+          <select data-role="round" hidden></select>
+          <dl class="draw-stats" data-role="info"></dl>
+          <p class="draw-notice" data-role="notice" hidden></p>
+          <div class="draw-controls">
+            <form class="draw-quota" data-role="quota-form">
+              <label>추첨 인원 <input data-role="quota" type="number" inputmode="numeric" min="1" max="10000" step="1" required></label>
+              <span aria-hidden="true">명</span><button type="submit">저장</button>
+            </form>
+            <div class="draw-actions">
+              <button type="button" data-role="export" disabled>당첨자 엑셀</button>
+              <button type="button" class="draw-run" data-role="run" disabled>추첨하기</button>
+            </div>
+          </div>
+          <div class="draw-winners" data-role="winners" tabindex="0" role="region" aria-label="${title} 당첨자 목록"></div>
         </div>
-        <div class="draw-winners" data-role="winners" tabindex="0" role="region" aria-label="${title} 당첨자 목록"></div>
       </div>`;
 const drawDialog = (name: string, title: string, body: string) => `
     <dialog class="draw-dialog" data-dialog="${name}" aria-labelledby="p-${name}">
@@ -290,9 +295,10 @@ const renderDrawPanels = (event: string) => `
   <goldenbell-draw data-draw-api="/goldenbell/api/admin/draw" data-event="${event}">
     <section class="panel draw-view" data-view="draw" aria-labelledby="p-draw" tabindex="-1" hidden>
       <div class="draw-view-head"><h2 id="p-draw">이벤트 추첨</h2><div>
-        <button type="button" data-draw-open="excluded" aria-haspopup="dialog">추첨 제외번호</button>
-        <button type="button" data-role="refresh">새로고침</button>
         <button type="button" data-view-close>응모 목록 보기</button>
+        <button type="button" data-draw-open="excluded" aria-haspopup="dialog">추첨 제외번호</button>
+        <button type="button" data-draw-open="results" aria-haspopup="dialog">이벤트 결과</button>
+        <button type="button" data-role="refresh">새로고침</button>
       </div></div>
       <div class="draw-tabs" role="group" aria-label="당첨기 선택">
         <button type="button" data-tab="coffee" aria-pressed="true">중복제외 주간 당첨기</button>
@@ -347,11 +353,10 @@ const filterFields = `
       <div class="date-range"><input id="from" type="date" aria-label="시작일"><span aria-hidden="true">~</span><input id="to" type="date" aria-label="종료일"></div>`;
 const exportButton = '<button type="button" id="export">엑셀 다운로드</button>';
 const stats = '<div class="stat-row" id="stats" aria-label="검수 현황"></div>';
-const groupColumns = '<div><span>응모자</span><span>응모 지점</span><span>검수 현황</span></div>';
 return `
   ${compact ? renderDrawPanels(event) : ""}
   ${compact ? `<section class="panel filter-bar" aria-labelledby="p-filter">
-    <h2 id="p-filter">검색·필터</h2>
+    <h2 id="p-filter" class="sr-only">검색·필터</h2>
     <div class="filters">${filterFields}</div>
     ${exportButton}
   </section>` : ""}
@@ -391,11 +396,10 @@ return `
     </div>
   </section>` : ""}
 
-  <section class="panel" aria-labelledby="p-list">
-    <div class="panel-head"><h2 id="p-list">응모 목록</h2><div class="list-actions">
-      ${compact ? '<button type="button" id="toggle-groups" aria-controls="groups" disabled>모두 펼치기</button>' : ""}
+  <section class="panel list-panel" aria-labelledby="p-list">
+    <div class="panel-head"><h2 id="p-list">응모 목록</h2>
       <label class="select-all"><input type="checkbox" id="select-all"> 이 페이지 전체 선택</label>
-    </div></div>
+    </div>
     <div class="bulk-bar" id="bulk-bar" hidden>
       <strong id="bulk-count">0건 선택</strong>
       <button type="button" id="bulk-approve">승인</button>
@@ -404,9 +408,18 @@ return `
       <button type="button" id="bulk-clear">선택 해제</button>
     </div>
     <p id="admin-message" role="status"></p>
-    ${compact ? `<div id="group-list-head" class="group-list-head" aria-hidden="true" hidden>${groupColumns}${groupColumns}</div>` : ""}
-    <div id="groups"></div>
-    <div class="pager list-more"><span id="page-label" role="status"></span><button type="button" id="load-more" hidden>더 보기</button></div>
+    <div class="review-split" id="review-split">
+      <div class="review-list">
+        <div class="entry-scroll">
+          <table class="entry-table" id="entry-table" hidden>
+            <thead><tr><th scope="col">선택</th><th scope="col">응모자</th><th scope="col">휴대폰 번호</th><th scope="col">응모 지점</th><th scope="col">응모 일시</th><th scope="col">검수 상태</th></tr></thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+        <div class="pager list-more"><span id="page-label" role="status"></span><button type="button" id="load-more" hidden>더 보기</button></div>
+      </div>
+      <aside class="detail" id="detail" aria-label="응모 상세" hidden></aside>
+    </div>
   </section>
 <dialog id="lightbox" aria-label="영수증 크게 보기"><button type="button" id="lightbox-close">닫기</button><img id="lightbox-img" alt="영수증 사진"></dialog>
 `;

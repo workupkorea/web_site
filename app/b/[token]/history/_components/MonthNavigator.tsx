@@ -28,18 +28,20 @@ export default function MonthNavigator({
       <button
         type="button"
         onClick={() => go(prevMonth.y, prevMonth.m)}
-        className="w-8 h-8 flex items-center justify-center text-gray-400 hover:text-gray-700 rounded-lg hover:bg-gray-100 text-lg"
+        aria-label="이전 달"
+        className="w-11 h-11 flex items-center justify-center text-[#7A736C] rounded-full hover:bg-[#FFF0EC] text-2xl leading-none"
       >
         ‹
       </button>
-      <span className="text-[14px] font-bold text-[#303236]">
+      <span className="text-[15px] font-[700] text-[#2D2A26]">
         {year}년 {month}월
       </span>
       <button
         type="button"
         onClick={() => go(nextMonth.y, nextMonth.m)}
+        aria-label="다음 달"
         disabled={isMax}
-        className="w-8 h-8 flex items-center justify-center text-gray-400 hover:text-gray-700 rounded-lg hover:bg-gray-100 disabled:opacity-30 disabled:hover:bg-transparent text-lg"
+        className="w-11 h-11 flex items-center justify-center text-[#7A736C] rounded-full hover:bg-[#FFF0EC] disabled:opacity-30 disabled:hover:bg-transparent text-2xl leading-none"
       >
         ›
       </button>

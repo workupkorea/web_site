@@ -150,7 +150,7 @@ export default function IHMobileBrandedPplListPanel({ items }: { items: IHBrande
             type="button"
             onClick={() => setFiltersOpen((v) => !v)}
             className={`flex-shrink-0 rounded-md border px-2.5 py-1.5 text-[13px] font-semibold ${
-              filtersOpen || hasLocalFilters ? "border-slate-900 bg-slate-900 text-white" : "border-slate-200 text-slate-700"
+              filtersOpen || hasLocalFilters ? "border-blue-600 bg-slate-900 text-white" : "border-slate-200 text-slate-700"
             }`}
           >
             필터

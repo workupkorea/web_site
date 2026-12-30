@@ -58,7 +58,7 @@ export default function ArrivalProductSearchModal({
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder="브랜드 · 품번 · 제품명"
-            className="flex-1 min-w-0 border border-gray-200 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:border-[#303236]"
+            className="flex-1 min-w-0 border border-gray-200 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:border-blue-600"
           />
           <button onClick={onClose} className="px-3 py-1.5 text-sm font-semibold border border-gray-200 rounded-lg hover:border-gray-300">
             닫기

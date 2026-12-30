@@ -1,6 +1,3 @@
-// 직원 테스트 링크(?test=키)로 들어오면 모든 응모 요청에 같은 키를 붙인다.
-const testKey = new URLSearchParams(location.search).get('test');
-const apiUrl = path => testKey === null ? path : `${path}?test=${encodeURIComponent(testKey)}`;
 const form = document.querySelector('#apply');
 const entryIntro = document.querySelector('#entry-intro');
 const activity = document.querySelector('#activity-text');
@@ -142,7 +139,7 @@ async function refreshActivity() {
   if (!activityToggle || activityLoading || document.hidden) return;
   activityLoading = true;
   try {
-    const response = await fetch(apiUrl('/goldenbell/api/entries/activity'));
+    const response = await fetch('/goldenbell/api/entries/activity');
     if (!response.ok) return;
     const {activity: rows} = await response.json();
     const currentStore = rollingItems()[activityIndex]?.store;
@@ -406,7 +403,7 @@ if (!isInstantPreview) {
       const request = new AbortController();
       phoneCheckRequest = request;
       try {
-        const response = await fetch(apiUrl('/goldenbell/api/entries/check-phone'), {
+        const response = await fetch('/goldenbell/api/entries/check-phone', {
           method: 'POST', headers: {'Content-Type': 'application/json'},
           body: JSON.stringify({phone}), signal: request.signal
         });
@@ -702,7 +699,7 @@ form.addEventListener('submit', async event => {
       openScratchTicket(result.outcome, store.value);
       return;
     }
-    const response = await fetch(apiUrl('/goldenbell/api/entries'), {method: 'POST', body: data});
+    const response = await fetch('/goldenbell/api/entries', {method: 'POST', body: data});
     const result = await response.json();
     if (response.status === 409 && (result.field === 'phone' || result.field === 'receipt')) {
       if (result.field === 'phone') markTakenPhone(data.get('phone'), result.error);
@@ -750,7 +747,7 @@ lookupForm?.addEventListener('submit', async event => {
   if (!/^\d{4}-\d{4}$/.test(lookupPhone.value)) { setError('lookup', '휴대폰 번호 뒤 8자리를 입력해 주세요.'); return; }
   setError('lookup', '');
   try {
-    const response = await fetch(apiUrl('/goldenbell/api/entries/lookup'), {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({phone: fullPhone(lookupPhone)})});
+    const response = await fetch('/goldenbell/api/entries/lookup', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({phone: fullPhone(lookupPhone)})});
     const data = await response.json();
     if (!response.ok) { setError('lookup', data.error || '조회하지 못했어요.'); return; }
     if (!data.entries.length) { setError('lookup', '이 번호로 접수된 응모가 없어요.'); return; }

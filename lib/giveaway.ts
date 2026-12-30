@@ -526,7 +526,7 @@ export function parseChoices(text: string): GwChoice[] {
  * 댓글에 키워드가 들어 있는지. 숫자만으로 된 키워드("1")는 독립된 숫자로만 찾고 앞의 0은 무시한다.
  * → "1", "01", "1번"은 일치, "10"·"12"·"21"은 불일치.
  */
-function keyMatches(text: string, key: string): boolean {
+export function keyMatches(text: string, key: string): boolean {
   if (/^\d+$/.test(key)) {
     const num = key.replace(/^0+/, "") || "0";
     return new RegExp(String.raw`(?<!\d)0*${num}(?!\d)`).test(text);
@@ -567,3 +567,19 @@ export function analyzeChoices(rows: GwComment[], choices: GwChoice[], exclude: 
 }
 
 export type GwChoiceAnalysis = ReturnType<typeof analyzeChoices>;
+
+/** 여러 줄 상품 입력: 한 줄에 "상품명 인원 : 대상 키워드" (인원 생략 시 1명, 키워드 생략 시 전체) */
+export function parsePrizeLines(text: string): { name: string; count: number; keys: string }[] {
+  return text
+    .split(/\r?\n/)
+    .map((raw) => {
+      const [head, ...rest] = raw.split(/[:：]/);
+      const m = head.trim().match(/^(.*?)[\s,x×*]+(\d+)\s*명?$/);
+      return {
+        name: (m ? m[1] : head).trim(),
+        count: m ? Math.min(100, Number(m[2])) : 1,
+        keys: rest.join(":").trim(),
+      };
+    })
+    .filter((x) => x.name);
+}

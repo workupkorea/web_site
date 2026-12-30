@@ -14,7 +14,7 @@ export default function AdminLogoutButton() {
   return (
     <button
       onClick={handleLogout}
-      className="text-xs text-slate-400 hover:text-white border border-slate-600 hover:border-white px-4 py-1.5 rounded transition-colors"
+      className="whitespace-nowrap text-xs font-semibold text-slate-600 border border-slate-200 bg-white px-3 py-1.5 rounded-lg transition-colors hover:border-slate-400 hover:text-slate-900"
     >
       로그아웃
     </button>

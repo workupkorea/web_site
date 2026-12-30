@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
-import { assignMateProducts } from "@/app/admin/mate/activities/actions";
+import { useEffect, useId, useRef, useState, useTransition } from "react";
+import { assignMateProducts, removeMateFromActivity } from "@/app/admin/mate/activities/actions";
 import { MATE_STYLES } from "@/lib/mate";
 import MateFeedStyleIcon from "./MateFeedStyleIcon";
 import { useRoundPick } from "./MateRoundPick";
@@ -93,23 +93,50 @@ export function MateRoundAddPanel({ round, activity, assigned, everyone, product
   );
 }
 
-export function MateRoundRemove({ round, activity, id, name, activityLabel = `${activity}회차` }: { round: number; activity: number; id: string; name: string; activityLabel?: string }) {
+export function MateRoundRemove({ round, activity, id, name, activityLabel = `${activity}회차`, label = "제외" }: { round: number; activity: number; id: string; name: string; activityLabel?: string; label?: string }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+  const [reason, setReason] = useState("");
   const [message, setMessage] = useState("");
   const [pending, startTransition] = useTransition();
 
+  function open() {
+    setReason("");
+    setMessage("");
+    dialog.current?.showModal();
+  }
+
   function remove() {
-    if (!window.confirm(`${name}님을 ${activityLabel}에서 제외하시겠습니까?\n저장된 응답은 지워집니다.`)) return;
     startTransition(async () => {
-      const result = await assignMateProducts(round, activity, [id], []);
-      setMessage(result.error ?? "");
+      try {
+        const result = await removeMateFromActivity(round, activity, id, reason);
+        setMessage(result.error ?? "");
+        if (!result.error) dialog.current?.close();
+      } catch {
+        setMessage("제외 여부를 확인하지 못했습니다. 새로고침해 주세요.");
+      }
     });
   }
 
   return (
     <>
-      <button type="button" disabled={pending} onClick={remove} aria-label={`${name} 회차에서 제외`}
-        className="min-h-11 rounded-md border border-slate-300 px-2 text-xs font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-40 md:min-h-7">제외</button>
-      {message && <p role="alert" className="text-xs text-red-700">{message}</p>}
+      <button type="button" onClick={open} aria-label={`${name} 회차에서 제외`}
+        className="min-h-11 rounded-md border border-slate-300 px-2 text-xs font-bold text-slate-700 hover:bg-slate-100 md:min-h-7">{label}</button>
+      <dialog ref={dialog} aria-labelledby={titleId} className="fixed inset-0 m-auto w-[min(24rem,calc(100vw-2rem))] rounded-lg border border-slate-200 p-4 text-left text-slate-900 shadow-xl backdrop:bg-slate-900/40">
+        <h3 id={titleId} className="text-sm font-bold">{name}님을 {activityLabel}에서 제외</h3>
+        <p className="mt-1 text-xs text-slate-600">저장된 응답은 지워집니다. 사유는 수정 히스토리에 남습니다.</p>
+        <label className="mt-3 block text-xs font-bold">제외 사유
+          <textarea value={reason} onChange={(event) => setReason(event.target.value)} maxLength={200} rows={3} autoFocus
+            className="mt-1 w-full rounded-md border border-slate-300 p-2 text-sm font-normal" />
+        </label>
+        {message && <p role="alert" className="mt-1 text-xs text-red-700">{message}</p>}
+        <div className="mt-3 flex justify-end gap-2">
+          <button type="button" onClick={() => dialog.current?.close()} className={chip + " border-slate-300 bg-white text-slate-700"}>취소</button>
+          <button type="button" disabled={pending || !reason.trim()} onClick={remove} className={chip + " border-red-700 bg-red-700 text-white disabled:opacity-40"}>
+            {pending ? "제외 중…" : "제외"}
+          </button>
+        </div>
+      </dialog>
     </>
   );
 }

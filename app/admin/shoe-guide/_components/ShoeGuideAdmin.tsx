@@ -202,7 +202,7 @@ export default function ShoeGuideAdmin({ embedded = false, logoSrc = DEFAULT_LOG
   return (
     <div className={`flex flex-col ${embedded ? "h-dvh" : "h-[calc(100dvh-3rem)]"}`}>
       <div className="flex flex-wrap items-center gap-3 border-b border-slate-200 bg-white px-4 py-2.5">
-        <h1 className="text-base font-bold text-slate-900">안전화 가이드</h1>
+        <h1 className="text-xl font-bold text-slate-900">안전화 가이드</h1>
         <span className="text-sm text-slate-500">제품 {counts.total}개 · A3 {pages}페이지{dirty ? " · 저장 안 됨" : ""}</span>
         <div className="ml-auto flex items-center gap-2">
           {message && <span className="text-sm text-emerald-600">{message}</span>}

@@ -115,8 +115,7 @@ export default function SearchManagePage() {
       {/* 헤더 */}
       <div className="flex items-center justify-between mb-4">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900">검색 관리</h1>
-          <p className="mt-1 text-sm text-gray-500">헤더 검색의 노출 여부·입력창에 순환 노출될 안내 문구를 관리합니다.</p>
+          <h1 className="text-xl font-bold text-slate-900">검색 관리</h1>
         </div>
         <div className="flex items-center gap-3">
           {toast && <span className="text-sm font-medium text-green-600">{toast}</span>}
@@ -177,7 +176,7 @@ export default function SearchManagePage() {
                   onClick={() => set("rotationSource", value)}
                   className={`px-3.5 py-2 rounded-lg text-sm font-medium border transition-colors ${
                     cfg.rotationSource === value
-                      ? "bg-slate-800 text-white border-slate-800"
+                      ? "bg-slate-800 text-white border-blue-600"
                       : "border-gray-200 text-gray-600 hover:border-slate-400"
                   }`}
                 >

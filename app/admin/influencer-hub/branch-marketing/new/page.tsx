@@ -13,7 +13,7 @@ export default async function IHBranchMarketingNewPage({ searchParams }: { searc
         </svg>
         지점 마케팅
       </Link>
-      <h1 className="text-[19px] font-bold text-slate-900 tracking-tight mb-4">마케팅 등록</h1>
+      <h1 className="text-xl font-bold text-slate-900 mb-4">마케팅 등록</h1>
       <IHBranchMarketingForm mode="create" initialInfluencerId={Number.isFinite(initialInfluencerId) ? initialInfluencerId : undefined} />
     </div>
   );

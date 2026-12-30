@@ -231,8 +231,7 @@ export default function ArrivalTimelinePage() {
     <div className="space-y-5 w-full">
       <div className="flex items-end justify-between gap-3 flex-wrap">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">시기 · 속도 분석</h1>
-          <p className="text-base text-gray-400 mt-1">언제 어떤 제품이 주문·판매됐는지, 입고 후 얼마만에 반응이 왔는지 봅니다. (시트 주차별 데이터, 월~일 기준)</p>
+          <h1 className="text-xl font-bold text-slate-900">시기 · 속도 분석</h1>
         </div>
         <Link href="/admin/arrival/stats" className="px-4 py-2.5 border border-gray-300 text-[15px] font-semibold text-gray-700 rounded hover:bg-gray-50">
           ← 시즌별 판매 통계
@@ -262,7 +261,7 @@ export default function ArrivalTimelinePage() {
 
           <div className="flex gap-1 border-b border-gray-200">
             {([["period", "시기별 (언제)"], ["speed", "입고 후 속도 (얼마만에)"]] as [Tab, string][]).map(([k, l]) => (
-              <button key={k} onClick={() => setTab(k)} className={`px-5 min-h-[44px] text-[15px] font-semibold border-b-2 -mb-px ${tab === k ? "border-[#303236] text-gray-900" : "border-transparent text-gray-400 hover:text-gray-700"}`}>{l}</button>
+              <button key={k} onClick={() => setTab(k)} className={`px-5 min-h-[44px] text-[15px] font-semibold border-b-2 -mb-px ${tab === k ? "border-blue-600 text-gray-900" : "border-transparent text-gray-400 hover:text-gray-700"}`}>{l}</button>
             ))}
           </div>
 

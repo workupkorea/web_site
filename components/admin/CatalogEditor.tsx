@@ -7,7 +7,7 @@ import {
 import CatalogPageView from "@/components/CatalogPageView";
 
 const PAGE_TYPES: CatalogPageType[] = ["image", "split", "cover", "contents", "divider"];
-const INPUT = "w-full border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:border-[#303236] rounded";
+const INPUT = "w-full border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:border-blue-600 rounded";
 
 export default function CatalogEditor({ brandId }: { brandId: string }) {
   const [pages, setPages] = useState<CatalogPage[]>([]);
@@ -944,7 +944,7 @@ function CColorField({ label, value, onChange }: { label: string; value: string;
       <label className="block text-sm font-medium text-slate-700 mb-1.5">{label}</label>
       <div className="flex items-center gap-2">
         <input type="color" value={value} onChange={(e) => onChange(e.target.value)} className="w-10 h-9 rounded border border-gray-200 cursor-pointer p-0.5" />
-        <input type="text" value={value} onChange={(e) => onChange(e.target.value)} className="w-24 border border-gray-200 rounded px-2 py-2 text-sm font-mono focus:outline-none focus:border-[#303236]" />
+        <input type="text" value={value} onChange={(e) => onChange(e.target.value)} className="w-24 border border-gray-200 rounded px-2 py-2 text-sm font-mono focus:outline-none focus:border-blue-600" />
       </div>
     </div>
   );

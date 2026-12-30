@@ -126,8 +126,7 @@ export default function HeaderMenuManagePage() {
       {/* 헤더 */}
       <div className="flex items-center justify-between mb-4">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900">헤더 메뉴 관리</h1>
-          <p className="mt-1 text-sm text-gray-500">탑바 아래 헤더 내비게이션(PC 가로 메뉴 · 모바일 메뉴 시트)의 항목·순서·링크를 관리합니다.</p>
+          <h2 className="sr-only">헤더 메뉴 관리</h2>
         </div>
         <div className="flex items-center gap-3">
           {toast && <span className="text-sm font-medium text-green-600">{toast}</span>}

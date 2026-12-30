@@ -10,7 +10,7 @@ export default function IHBrandedPplNewPage() {
         </svg>
         브랜디드/PPL
       </Link>
-      <h1 className="text-[19px] font-bold text-slate-900 tracking-tight mb-4">PPL 등록</h1>
+      <h1 className="text-xl font-bold text-slate-900 mb-4">PPL 등록</h1>
       <IHBrandedPplForm mode="create" />
     </div>
   );

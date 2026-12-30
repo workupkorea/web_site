@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import Icon from "./Icon";
 
 function urlBase64ToUint8Array(base64String: string) {
   const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
@@ -173,9 +174,10 @@ export default function PushSubscribeButton({ token }: { token: string }) {
       <>
         <button
           onClick={() => setShowUnsupportedModal(true)}
-          className="px-2.5 py-1.5 text-[12px] font-semibold text-gray-400 border border-gray-200 rounded-lg whitespace-nowrap hover:bg-gray-50"
+          className="flex min-h-[44px] items-center gap-1.5 whitespace-nowrap rounded-full border border-[#F2ECE4] bg-white shadow-[0_8px_24px_-6px_rgba(45,42,38,0.06),0_2px_8px_-2px_rgba(45,42,38,0.03)] px-4 text-[13px] font-[600] text-[#2D2A26] disabled:opacity-50"
         >
-          🔔 알림 미지원 — 받는 방법 ›
+          <Icon name="bell" className="text-[#FF6B4A]" />
+          알림 받는 방법
         </button>
         {showUnsupportedModal && <UnsupportedModal onClose={() => setShowUnsupportedModal(false)} />}
       </>
@@ -188,17 +190,19 @@ export default function PushSubscribeButton({ token }: { token: string }) {
         <button
           onClick={unsubscribe}
           disabled={busy}
-          className="px-2.5 py-1.5 text-[12px] font-semibold text-gray-500 border border-gray-200 rounded-lg hover:bg-gray-50 disabled:opacity-50 whitespace-nowrap"
+          className="flex min-h-[44px] items-center gap-1.5 whitespace-nowrap rounded-full border border-[#F2ECE4] bg-white shadow-[0_8px_24px_-6px_rgba(45,42,38,0.06),0_2px_8px_-2px_rgba(45,42,38,0.03)] px-4 text-[13px] font-[600] text-[#2D2A26] disabled:opacity-50"
         >
-          🔔 알림 켜짐
+          <Icon name="bell" className="text-[#FF6B4A]" />
+          알림 켜짐
         </button>
       ) : (
         <button
           onClick={subscribe}
           disabled={busy}
-          className="px-2.5 py-1.5 text-[12px] font-bold text-white bg-[#303236] rounded-lg hover:bg-[#1f2124] disabled:opacity-50 whitespace-nowrap"
+          className="flex min-h-[44px] items-center gap-1.5 whitespace-nowrap rounded-full border border-[#F2ECE4] bg-white shadow-[0_8px_24px_-6px_rgba(45,42,38,0.06),0_2px_8px_-2px_rgba(45,42,38,0.03)] px-4 text-[13px] font-[600] text-[#2D2A26] disabled:opacity-50"
         >
-          {busy ? "설정 중..." : "🔔 알림받기"}
+          <Icon name="bell" className="text-[#FF6B4A]" />
+          {busy ? "설정 중..." : "알림받기"}
         </button>
       )}
       {error && <p className="mt-1 text-[11px] text-red-500 max-w-[160px]">{error}</p>}

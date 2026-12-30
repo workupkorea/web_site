@@ -38,11 +38,32 @@ export async function GET() {
       .lte("arrival_date", weekLaterStr),
   ]);
 
-  const { data: recentInquiries } = await sb
+  const { data: inquiryRows } = await sb
     .from("inquiries")
-    .select("id, name, type, created_at, status")
+    .select("id, type, created_at, payload")
     .order("created_at", { ascending: false })
     .limit(5);
+
+  // 이름 컬럼이 따로 없어 접수 내용(payload)에서 이름만 뽑아 보낸다.
+  const recentInquiries = (inquiryRows ?? []).map(({ payload, ...row }) => {
+    const p = (payload ?? {}) as Record<string, unknown>;
+    // 제목이 없는 접수는 문의 관리 화면과 같이 본문 첫 줄을 제목으로 쓴다.
+    const firstLine = String(p.message ?? p.content ?? "").split("\n").map((l) => l.trim()).find(Boolean) ?? "";
+    return {
+      ...row,
+      name: String(p.name || p.manager || p.organization_name || p.brand || "이름 없음"),
+      title: String(p.title ?? "").trim() || firstLine.slice(0, 80) || "(제목 없음)",
+    };
+  });
+
+  const { data: arrivalList } = await sb
+    .from("arrival_products")
+    .select("product_name, brand, arrival_date")
+    .eq("status", "입고예정")
+    .gte("arrival_date", todayStr)
+    .lte("arrival_date", weekLaterStr)
+    .order("arrival_date")
+    .limit(6);
 
   return NextResponse.json({
     ok: true,
@@ -50,7 +71,7 @@ export async function GET() {
     members:   { total: totalMembers ?? 0, week: weekMembers ?? 0 },
     inquiries: { total: totalInquiries ?? 0, week: weekInquiries ?? 0 },
     stores:    { active: activeStores ?? 0 },
-    arrival:   { weekCount: weekArrival ?? 0 },
-    recentInquiries: recentInquiries ?? [],
+    arrival:   { weekCount: weekArrival ?? 0, list: arrivalList ?? [] },
+    recentInquiries,
   });
 }

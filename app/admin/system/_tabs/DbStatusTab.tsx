@@ -226,12 +226,7 @@ export default function DbStatusTab() {
       {/* 헤더 */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-black text-[#1a1a1a]">DB 상태</h1>
-          {data && (
-            <p className="text-[12px] text-gray-400 mt-1">
-              마지막 조회 {new Date(data.fetchedAt).toLocaleTimeString("ko-KR", { hour12: false })}
-            </p>
-          )}
+          <h2 className="sr-only">DB 상태</h2>
         </div>
         <button
           onClick={fetch_}

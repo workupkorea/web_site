@@ -760,7 +760,7 @@ export default function AdminProductsPage() {
       {/* ── 헤더 ─────────────────────────────────────────────────────────── */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900">제품 관리</h1>
+          <h1 className="text-xl font-bold text-slate-900">제품 관리</h1>
         </div>
         <div className="flex flex-wrap items-center justify-end gap-3">
           {products.length === 0 && !loading && !tableError && (
@@ -770,35 +770,35 @@ export default function AdminProductsPage() {
             </button>
           )}
           <button onClick={() => setCatalogModalOpen(true)}
-            className="flex items-center gap-1.5 px-4 py-2.5 text-sm font-medium text-gray-700 border border-gray-200 rounded-lg hover:border-[#303236] hover:text-[#303236] transition-colors">
+            className="flex items-center gap-1.5 px-4 py-2.5 text-sm font-medium text-gray-700 border border-gray-200 rounded-lg hover:border-blue-600 hover:text-[#303236] transition-colors">
             <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z" />
             </svg>
             브랜드
           </button>
           <button onClick={() => setFilterModalOpen(true)}
-            className="flex items-center gap-1.5 px-4 py-2.5 text-sm font-medium text-gray-700 border border-gray-200 rounded-lg hover:border-[#303236] hover:text-[#303236] transition-colors">
+            className="flex items-center gap-1.5 px-4 py-2.5 text-sm font-medium text-gray-700 border border-gray-200 rounded-lg hover:border-blue-600 hover:text-[#303236] transition-colors">
             <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2a1 1 0 01-.293.707L14 13.414V19a1 1 0 01-1.447.894l-4-2A1 1 0 018 17v-3.586L3.293 6.707A1 1 0 013 6V4z" />
             </svg>
             필터 관리
           </button>
           <Link href="/admin/products/import"
-            className="flex items-center gap-1.5 px-4 py-2.5 text-sm font-medium text-gray-700 border border-gray-200 rounded-lg hover:border-[#303236] hover:text-[#303236] transition-colors">
+            className="flex items-center gap-1.5 px-4 py-2.5 text-sm font-medium text-gray-700 border border-gray-200 rounded-lg hover:border-blue-600 hover:text-[#303236] transition-colors">
             <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
             </svg>
             Excel 업로드
           </Link>
           <button onClick={handleDownloadExcel}
-            className="flex items-center gap-1.5 px-4 py-2.5 text-sm font-medium text-gray-700 border border-gray-200 rounded-lg hover:border-[#303236] hover:text-[#303236] transition-colors">
+            className="flex items-center gap-1.5 px-4 py-2.5 text-sm font-medium text-gray-700 border border-gray-200 rounded-lg hover:border-blue-600 hover:text-[#303236] transition-colors">
             <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" d="M12 3v12m0 0l-4-4m4 4l4-4M5 21h14" />
             </svg>
             Excel 다운로드
           </button>
           <button onClick={handleBackupAll} disabled={backingUp}
-            className="flex items-center gap-1.5 px-4 py-2.5 text-sm font-medium text-gray-700 border border-gray-200 rounded-lg hover:border-[#303236] hover:text-[#303236] transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
+            className="flex items-center gap-1.5 px-4 py-2.5 text-sm font-medium text-gray-700 border border-gray-200 rounded-lg hover:border-blue-600 hover:text-[#303236] transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
             {backingUp ? (
               <>
                 <span className="w-4 h-4 border-2 border-gray-300 border-t-gray-600 rounded-full animate-spin" />
@@ -836,14 +836,14 @@ export default function AdminProductsPage() {
           <span className="text-[15px] font-semibold text-gray-600 w-24 shrink-0">검색 분류</span>
           <div className="flex gap-2 shrink-0">
             <select value={searchType} onChange={e => setSearchType(e.target.value as SearchType)}
-              className="border border-gray-200 px-3 py-2 text-[15px] bg-white rounded w-32 focus:outline-none focus:border-[#303236]">
+              className="border border-gray-200 px-3 py-2 text-[15px] bg-white rounded w-32 focus:outline-none focus:border-blue-600">
               {SEARCH_TYPES.map(t => <option key={t}>{t}</option>)}
             </select>
             <input value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
               onKeyDown={e => e.key === "Enter" && handleSearch()}
               placeholder={`${searchType}으로 검색...`}
-              className="w-80 border border-gray-200 px-4 py-2 text-[15px] focus:outline-none focus:border-[#303236] rounded"
+              className="w-80 border border-gray-200 px-4 py-2 text-[15px] focus:outline-none focus:border-blue-600 rounded"
             />
             <button onClick={handleSearch}
               className="px-6 py-2 bg-[#303236] text-white text-[15px] font-semibold hover:bg-[#243d5e] rounded">검색</button>
@@ -858,14 +858,14 @@ export default function AdminProductsPage() {
             <span className="text-[15px] font-semibold text-gray-600">카테고리</span>
             <select value={categoryFilter}
               onChange={e => { setCategoryFilter(e.target.value); setSubCategoryFilter("전체"); setPage(1); }}
-              className="w-40 border border-gray-200 px-3 py-2 text-[15px] bg-white rounded focus:outline-none focus:border-[#303236]">
+              className="w-40 border border-gray-200 px-3 py-2 text-[15px] bg-white rounded focus:outline-none focus:border-blue-600">
               <option value="전체">전체</option>
               {catList.map(c => <option key={c.name} value={c.name}>{c.name}</option>)}
             </select>
             <select value={subCategoryFilter}
               onChange={e => { setSubCategoryFilter(e.target.value); setPage(1); }}
               disabled={categoryFilter === "전체"}
-              className="w-40 border border-gray-200 px-3 py-2 text-[15px] bg-white rounded focus:outline-none focus:border-[#303236] disabled:bg-gray-50 disabled:text-gray-300">
+              className="w-40 border border-gray-200 px-3 py-2 text-[15px] bg-white rounded focus:outline-none focus:border-blue-600 disabled:bg-gray-50 disabled:text-gray-300">
               <option value="전체">전체</option>
               {(catList.find(c => c.name === categoryFilter)?.subs ?? []).map(s => <option key={s} value={s}>{s}</option>)}
             </select>
@@ -881,15 +881,15 @@ export default function AdminProductsPage() {
                 onClick={() => { setDatePreset(preset); setDateStart(""); setDateEnd(""); setDateRangeOpen(false); setPage(1); }}
                 className={`px-3.5 py-1.5 text-sm border rounded transition-colors ${
                   datePreset === preset
-                    ? "bg-[#303236] text-white border-[#303236]"
-                    : "bg-white text-gray-600 border-gray-200 hover:border-[#303236]"
+                    ? "bg-[#303236] text-white border-blue-600"
+                    : "bg-white text-gray-600 border-gray-200 hover:border-blue-600"
                 }`}>{preset}</button>
             ))}
             <button type="button" onClick={() => setDateRangeOpen(v => !v)}
               className={`flex items-center gap-1.5 px-3.5 py-1.5 text-sm border rounded transition-colors ${
                 dateRangeOpen || dateStart || dateEnd
-                  ? "bg-[#303236] text-white border-[#303236]"
-                  : "bg-white text-gray-600 border-gray-200 hover:border-[#303236]"
+                  ? "bg-[#303236] text-white border-blue-600"
+                  : "bg-white text-gray-600 border-gray-200 hover:border-blue-600"
               }`}>
               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
@@ -902,17 +902,17 @@ export default function AdminProductsPage() {
             <div className="flex items-center gap-2">
               <input type="date" value={dateStart}
                 onChange={e => { setDateStart(e.target.value); setDatePreset("전체"); setPage(1); }}
-                className="border border-gray-200 px-2.5 py-1.5 text-[14px] rounded focus:outline-none focus:border-[#303236]" />
+                className="border border-gray-200 px-2.5 py-1.5 text-[14px] rounded focus:outline-none focus:border-blue-600" />
               <span className="text-gray-400 text-sm">~</span>
               <input type="date" value={dateEnd}
                 onChange={e => { setDateEnd(e.target.value); setDatePreset("전체"); setPage(1); }}
-                className="border border-gray-200 px-2.5 py-1.5 text-[14px] rounded focus:outline-none focus:border-[#303236]" />
+                className="border border-gray-200 px-2.5 py-1.5 text-[14px] rounded focus:outline-none focus:border-blue-600" />
             </div>
           )}
           <div className="flex items-center gap-3 ml-2">
             <span className="text-[15px] font-semibold text-gray-600">브랜드</span>
             <select value={brandFilter} onChange={e => { setBrandFilter(e.target.value); setPage(1); }}
-              className="border border-gray-200 px-3 py-1.5 text-[15px] bg-white rounded focus:outline-none focus:border-[#303236]">
+              className="border border-gray-200 px-3 py-1.5 text-[15px] bg-white rounded focus:outline-none focus:border-blue-600">
               <option value="전체">전체</option>
               {brandList.map(b => <option key={b} value={b}>{b}</option>)}
             </select>
@@ -920,7 +920,7 @@ export default function AdminProductsPage() {
           <div className="flex items-center gap-3">
             <span className="text-[15px] font-semibold text-gray-600">사이즈</span>
             <select value={sizeFilter} onChange={e => { setSizeFilter(e.target.value); setPage(1); }}
-              className="border border-gray-200 px-3 py-1.5 text-[15px] bg-white rounded focus:outline-none focus:border-[#303236]">
+              className="border border-gray-200 px-3 py-1.5 text-[15px] bg-white rounded focus:outline-none focus:border-blue-600">
               <option value="전체">전체</option>
               {sizeList.map(s => <option key={s} value={s}>{s}</option>)}
             </select>
@@ -1009,7 +1009,7 @@ export default function AdminProductsPage() {
               <div className="w-px h-5 bg-gray-300 mx-1" />
               {singleSelected ? (
                 <Link href={`/admin/products/${singleSelected.id}/edit`} onClick={goEdit}
-                  className="px-3 py-1.5 text-[14px] border border-[#303236] bg-white text-[#303236] hover:bg-[#303236] hover:text-white rounded font-semibold">
+                  className="px-3 py-1.5 text-[14px] border border-blue-600 bg-white text-[#303236] hover:bg-[#303236] hover:text-white rounded font-semibold">
                   수정
                 </Link>
               ) : (
@@ -1172,7 +1172,7 @@ export default function AdminProductsPage() {
                             </span>
                           )}
                           <button type="button" onClick={() => openQuickEdit(p)}
-                            className="flex-shrink-0 px-2.5 py-1 text-xs font-semibold border border-[#303236] text-[#303236] hover:bg-[#303236] hover:text-white rounded transition-colors whitespace-nowrap">
+                            className="flex-shrink-0 px-2.5 py-1 text-xs font-semibold border border-blue-600 text-[#303236] hover:bg-[#303236] hover:text-white rounded transition-colors whitespace-nowrap">
                             퀵수정
                           </button>
                         </div>
@@ -1210,11 +1210,11 @@ export default function AdminProductsPage() {
                         {catRowId === p.id ? (
                           <span className="inline-flex items-center gap-1">
                             <select value={rowMain} onChange={e => { setRowMain(e.target.value); setRowSub(""); }}
-                              className="border border-gray-200 rounded px-1.5 py-0.5 text-[12px] bg-white focus:outline-none focus:border-[#303236]">
+                              className="border border-gray-200 rounded px-1.5 py-0.5 text-[12px] bg-white focus:outline-none focus:border-blue-600">
                               {catList.map(c => <option key={c.name}>{c.name}</option>)}
                             </select>
                             <select value={rowSub} onChange={e => setRowSub(e.target.value)}
-                              className="border border-gray-200 rounded px-1.5 py-0.5 text-[12px] bg-white focus:outline-none focus:border-[#303236]">
+                              className="border border-gray-200 rounded px-1.5 py-0.5 text-[12px] bg-white focus:outline-none focus:border-blue-600">
                               <option value="">서브 없음</option>
                               {(catList.find(c => c.name === rowMain)?.subs ?? []).map(s => <option key={s}>{s}</option>)}
                             </select>
@@ -1223,7 +1223,7 @@ export default function AdminProductsPage() {
                           </span>
                         ) : (
                           <button onClick={() => openRowCat(p)} title="카테고리 추가"
-                            className="inline-flex items-center justify-center w-5 h-5 text-[14px] leading-none text-gray-400 border border-dashed border-gray-300 rounded hover:border-[#303236] hover:text-[#303236]">+</button>
+                            className="inline-flex items-center justify-center w-5 h-5 text-[14px] leading-none text-gray-400 border border-dashed border-gray-300 rounded hover:border-blue-600 hover:text-[#303236]">+</button>
                         )}
                       </div>
                     </td>
@@ -1283,7 +1283,7 @@ export default function AdminProductsPage() {
                 const n = Math.max(1, Math.min(page - 3, totalPages - 6)) + i;
                 return n <= totalPages ? (
                   <button key={n} onClick={() => setPage(n)}
-                    className={`px-3 py-1.5 text-[14px] border rounded ${page === n ? "bg-[#303236] text-white border-[#303236]" : "border-gray-200 bg-white text-gray-600 hover:bg-gray-50"}`}>
+                    className={`px-3 py-1.5 text-[14px] border rounded ${page === n ? "bg-[#303236] text-white border-blue-600" : "border-gray-200 bg-white text-gray-600 hover:bg-gray-50"}`}>
                     {n}
                   </button>
                 ) : null;
@@ -1328,18 +1328,18 @@ export default function AdminProductsPage() {
                 <div className="flex gap-2">
                   <select value={catAddMain}
                     onChange={e => { setCatAddMain(e.target.value); setCatAddSub(""); }}
-                    className="flex-1 border border-gray-200 px-3 py-2 text-[14px] bg-white rounded focus:outline-none focus:border-[#303236]">
+                    className="flex-1 border border-gray-200 px-3 py-2 text-[14px] bg-white rounded focus:outline-none focus:border-blue-600">
                     {catList.map(c => <option key={c.name}>{c.name}</option>)}
                   </select>
                   <select value={catAddSub} onChange={e => setCatAddSub(e.target.value)}
-                    className="flex-1 border border-gray-200 px-3 py-2 text-[14px] bg-white rounded focus:outline-none focus:border-[#303236]">
+                    className="flex-1 border border-gray-200 px-3 py-2 text-[14px] bg-white rounded focus:outline-none focus:border-blue-600">
                     <option value="">서브 없음</option>
                     {(catList.find(c => c.name === catAddMain)?.subs ?? []).map(s => (
                       <option key={s}>{s}</option>
                     ))}
                   </select>
                   <button onClick={addModalCat}
-                    className="px-4 py-2 text-[14px] border border-[#303236] text-[#303236] rounded hover:bg-[#303236] hover:text-white font-bold transition-colors">
+                    className="px-4 py-2 text-[14px] border border-blue-600 text-[#303236] rounded hover:bg-[#303236] hover:text-white font-bold transition-colors">
                     + 추가
                   </button>
                 </div>
@@ -1370,7 +1370,7 @@ export default function AdminProductsPage() {
               <div>
                 <p className="text-[15px] font-semibold text-gray-600 mb-2.5">변경할 브랜드</p>
                 <select value={brandModalValue} onChange={e => setBrandModalValue(e.target.value)}
-                  className="w-full border border-gray-200 px-3 py-2 text-[14px] bg-white rounded focus:outline-none focus:border-[#303236]">
+                  className="w-full border border-gray-200 px-3 py-2 text-[14px] bg-white rounded focus:outline-none focus:border-blue-600">
                   <option value="">브랜드 선택</option>
                   {brandList.map(b => <option key={b} value={b}>{b}</option>)}
                 </select>
@@ -1452,7 +1452,7 @@ export default function AdminProductsPage() {
               <div>
                 <label className="block text-[13px] font-semibold text-gray-600 mb-1.5">브랜드</label>
                 <select value={quickEditBrand} onChange={(e) => setQuickEditBrand(e.target.value)}
-                  className="w-full border border-gray-200 px-3 py-2 text-sm bg-white rounded focus:outline-none focus:border-[#303236]">
+                  className="w-full border border-gray-200 px-3 py-2 text-sm bg-white rounded focus:outline-none focus:border-blue-600">
                   <option value="">선택 안 함</option>
                   {brandList.map((b) => <option key={b} value={b}>{b}</option>)}
                   {quickEditBrand && !brandList.includes(quickEditBrand) && <option value={quickEditBrand}>{quickEditBrand}</option>}
@@ -1467,7 +1467,7 @@ export default function AdminProductsPage() {
                     return (
                       <button key={size} type="button" onClick={() => qeToggleSize(size)}
                         className={`min-w-[40px] px-2.5 py-1 text-xs border font-semibold rounded transition-colors ${
-                          active ? "bg-[#303236] text-white border-[#303236]" : "bg-white text-gray-300 border-gray-200 line-through"
+                          active ? "bg-[#303236] text-white border-blue-600" : "bg-white text-gray-300 border-gray-200 line-through"
                         }`}>
                         {size}
                       </button>
@@ -1478,7 +1478,7 @@ export default function AdminProductsPage() {
                   <input value={quickEditSizeInput} onChange={(e) => setQuickEditSizeInput(e.target.value)}
                     onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); qeAddCustomSize(); } }}
                     placeholder="직접 입력 후 Enter (예: 230,240)"
-                    className="flex-1 border border-gray-200 px-3 py-2 text-sm rounded focus:outline-none focus:border-[#303236]" />
+                    className="flex-1 border border-gray-200 px-3 py-2 text-sm rounded focus:outline-none focus:border-blue-600" />
                   <button type="button" onClick={qeAddCustomSize}
                     className="px-3 py-2 bg-[#303236] text-white text-xs rounded hover:bg-[#243d5e] transition-colors">추가</button>
                 </div>
@@ -1506,7 +1506,7 @@ export default function AdminProductsPage() {
                   {qeColorDropdownOptions.length > 0 && (
                     <div className="relative">
                       <button type="button" onClick={() => setQeColorDropdownOpen((v) => !v)}
-                        className="flex items-center gap-1.5 px-2.5 py-1.5 border border-[#303236] text-[#303236] text-xs rounded hover:border-[#E5541B] hover:text-[#E5541B] transition-colors">
+                        className="flex items-center gap-1.5 px-2.5 py-1.5 border border-blue-600 text-[#303236] text-xs rounded hover:border-[#E5541B] hover:text-[#E5541B] transition-colors">
                         자주 쓴 색상
                         <span className="text-gray-400">{qeColorDropdownOpen ? "▲" : "▼"}</span>
                       </button>
@@ -1534,7 +1534,7 @@ export default function AdminProductsPage() {
                   <input value={quickEditColorName} onChange={(e) => setQuickEditColorName(e.target.value)}
                     onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); qeAddCustomColor(); } }}
                     placeholder="커스텀 색상명 (예: 형광그린)"
-                    className="flex-1 border border-gray-200 px-3 py-2 text-sm rounded focus:outline-none focus:border-[#303236]" />
+                    className="flex-1 border border-gray-200 px-3 py-2 text-sm rounded focus:outline-none focus:border-blue-600" />
                   <input type="color" value={quickEditColorHex} onChange={(e) => setQuickEditColorHex(e.target.value)}
                     className="w-10 h-9 border border-gray-200 cursor-pointer rounded p-0.5" />
                   <button type="button" onClick={qeAddCustomColor}

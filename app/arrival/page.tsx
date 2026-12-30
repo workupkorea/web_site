@@ -14,6 +14,7 @@ export async function generateMetadata(): Promise<Metadata> {
   });
 }
 
-export default function ArrivalPage() {
-  return <ArrivalTimeline />;
+export default async function ArrivalPage() {
+  const { dataSeason } = await getSeasonConfigOrDefault();
+  return <ArrivalTimeline season={dataSeason} />;
 }

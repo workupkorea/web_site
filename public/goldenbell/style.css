@@ -185,7 +185,6 @@ footer a{display:inline-block;margin-top:10px;padding:10px 0;color:var(--muted)}
 .consent-check{display:flex;align-items:center;gap:10px;min-height:44px;font-size:14px;font-weight:700;cursor:pointer}
 .consent-check input{width:22px;height:22px;min-height:0;flex:none;padding:0;accent-color:var(--ink)}
 .event-closed :is(#apply,#entry-intro .intro,.activity){display:none}
-.test-banner{position:sticky;top:0;z-index:20;margin:0;padding:10px 12px;text-align:center;background:#16130f;color:#ffd873;font-size:13px;font-weight:800;word-break:keep-all}
 .closed-notice{margin-bottom:20px;padding:20px 16px;text-align:center;background:var(--gold-soft);border:1.5px solid var(--gold);word-break:keep-all}
 .closed-notice strong{display:block;font-size:19px}
 .closed-notice p{margin:6px 0 0;font-size:14px}

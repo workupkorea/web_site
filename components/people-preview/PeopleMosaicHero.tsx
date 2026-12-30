@@ -11,7 +11,7 @@ const photos = [
 const desktopOrder = [0, 12, 5, 17, 8, 14, 3, 19, 10, 6, 16, 1, 13, 9, 18, 4, 15, 7, 11, 2];
 const mobileOrder = [0, 11, 5, 14, 2, 16, 7, 12, 4, 17, 1, 9, 15, 6, 13, 3, 10, 8];
 
-export default function PeopleMosaicHero() {
+export default function PeopleMosaicHero({ label, title, intro }: { label: string; title: string; intro: string }) {
   return (
     <div className={styles.hero}>
       <div className={styles.grid} aria-hidden="true">
@@ -25,9 +25,9 @@ export default function PeopleMosaicHero() {
       <div className={styles.shade} />
       <div className={styles.copy}>
         <span className={styles.rule} aria-hidden="true" />
-        <p className={styles.eyebrow}>STREET PROJECT 01. 대구 북성로</p>
-        <h1>일하는 사람은 멋있다.</h1>
-        <p className={styles.description}>대구 북성로에서 자신의 자리를 지켜온 사람들.<br />그들의 일과 일터를 기록합니다.</p>
+        <p className={styles.eyebrow}>{label}</p>
+        <h1>{title}</h1>
+        <p className={`${styles.description} whitespace-pre-line`}>{intro}</p>
       </div>
     </div>
   );

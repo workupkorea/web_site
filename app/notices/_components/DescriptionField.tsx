@@ -25,8 +25,6 @@ export default function DescriptionField({
   const [templates, setTemplates] = useState<string[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [saving, setSaving] = useState(false);
-  // 제목 줄에서 서식 도구가 들어갈 자리(label을 줄 때만 사용)
-  const [toolbarHost, setToolbarHost] = useState<HTMLElement | null>(null);
 
   useEffect(() => {
     fetch(`/api/admin/site-settings/${SECTION}`)
@@ -60,20 +58,19 @@ export default function DescriptionField({
   return (
     <div className={grow ? "flex flex-col flex-1 min-h-0" : ""}>
       {label !== undefined && (
-        <div className="flex items-stretch mb-1.5 flex-shrink-0 border border-gray-200 rounded-lg bg-gray-50 divide-x divide-gray-200 overflow-hidden">
-          <span className="flex items-center px-3 py-1.5 text-sm font-semibold text-gray-700 flex-shrink-0">{label}</span>
-          <div ref={setToolbarHost} className="flex-1 min-w-0 flex items-center" />
+        <div className="flex flex-shrink-0 items-center justify-between gap-2 mb-1.5">
+          <span className="text-sm font-semibold text-gray-700">{label}</span>
           <button
             type="button"
             onClick={saveCurrentAsTemplate}
             disabled={!value.trim() || saving}
-            className="flex-shrink-0 px-3 text-[12px] font-semibold text-[#303236] hover:bg-gray-100 disabled:opacity-40"
+            className="whitespace-nowrap text-[12px] font-semibold text-[#303236] hover:underline disabled:opacity-40 disabled:hover:no-underline"
           >
             + 현재 문구 저장
           </button>
         </div>
       )}
-      <RichTextEditor value={value} onChange={onChange} grow={grow} toolbarHost={label !== undefined ? toolbarHost : null} externalToolbar={label !== undefined} />
+      <RichTextEditor value={value} onChange={onChange} grow={grow} />
       {label === undefined && (
         <div className="flex items-center justify-end mt-1.5">
           <button

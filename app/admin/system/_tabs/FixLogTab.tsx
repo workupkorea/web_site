@@ -110,17 +110,14 @@ export default function FixLogTab() {
     load();
   };
 
-  const inputCls = "w-full border border-gray-200 px-3 py-2 text-[15px] rounded focus:outline-none focus:border-[#303236]";
+  const inputCls = "w-full border border-gray-200 px-3 py-2 text-[15px] rounded focus:outline-none focus:border-blue-600";
   const areaCls = `${inputCls} min-h-[80px] resize-y`;
 
   return (
     <div className="space-y-5 max-w-[1100px]">
       <div className="flex items-end justify-between gap-3 flex-wrap">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">오류 수정 내역</h1>
-          <p className="text-base text-gray-400 mt-1">
-            외부 지점이 보는 화면(출고패스·입고스케쥴 등)의 오류와 조치를 기록합니다. 총 <span className="font-bold text-gray-700">{total.toLocaleString()}</span>건
-          </p>
+          <h2 className="sr-only">오류 수정 내역</h2>
         </div>
         <button onClick={openNew} className="px-5 py-2.5 bg-[#303236] text-white text-[15px] font-semibold rounded hover:bg-[#243d5e]">
           + 수정 내역 등록
@@ -136,14 +133,14 @@ export default function FixLogTab() {
       {/* 필터 */}
       <div className="bg-white border border-gray-200 rounded-xl shadow-sm px-5 py-4 flex items-center flex-wrap gap-3">
         <select value={target} onChange={(e) => { setTarget(e.target.value); setPage(1); }}
-          className="border border-gray-200 px-3 py-2 text-[15px] bg-white rounded focus:outline-none focus:border-[#303236]">
+          className="border border-gray-200 px-3 py-2 text-[15px] bg-white rounded focus:outline-none focus:border-blue-600">
           <option value="all">전체 대상</option>
           {FIX_LOG_TARGETS.map((t) => <option key={t} value={t}>{t}</option>)}
         </select>
         <input value={q} onChange={(e) => setQ(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && (setAppliedQ(q), setPage(1))}
           placeholder="제목·증상·원인 검색 후 Enter"
-          className="flex-1 min-w-[200px] border border-gray-200 px-4 py-2 text-[15px] rounded focus:outline-none focus:border-[#303236]" />
+          className="flex-1 min-w-[200px] border border-gray-200 px-4 py-2 text-[15px] rounded focus:outline-none focus:border-blue-600" />
         <button onClick={() => { setAppliedQ(q); setPage(1); }}
           className="px-5 py-2 bg-[#303236] text-white text-[15px] font-semibold rounded hover:bg-[#243d5e]">검색</button>
         {(appliedQ || target !== "all") && (

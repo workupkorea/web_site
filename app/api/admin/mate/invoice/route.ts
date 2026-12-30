@@ -1,9 +1,9 @@
 import { join } from "node:path";
 import ExcelJS, { type Worksheet } from "exceljs";
 import { isAdmin } from "@/lib/admin-auth";
-import { listMateActivities, listMateShipments } from "@/lib/mate-activity-server";
+import { listMateActivities, listMateInvoiceStates, listMateShipments } from "@/lib/mate-activity-server";
 import { MATE_SHIPPING_COST, mateResponseProducts, mateActivityLabel } from "@/lib/mate-activities";
-import { formatMatePhone, mateSnsHref, parseRound, seoulDate } from "@/lib/mate";
+import { formatMatePhone, parseRound, seoulDate } from "@/lib/mate";
 
 type Cells = (string | number | null)[];
 const noCache = { "Cache-Control": "private, no-store" };
@@ -45,28 +45,32 @@ export async function GET(request: Request) {
     if (activities.error) throw activities.error;
     const selected = activities.data?.find((item) => item.activity_no === activity);
     if (!selected) return error("등록된 회차를 찾지 못했습니다.", 404);
-    const shipments = await listMateShipments(round, activity);
+    // ids가 있으면 고른 사람만 내려받는다. 순서는 접수가 빠른 사람부터다.
+    const ids = new Set((query.get("ids") ?? "").split(",").filter(Boolean));
+    const states = await listMateInvoiceStates(round, activity);
+    const respondedAt = (id?: string) => states?.rows.get(id ?? "")?.respondedAt ?? "";
+    const shipments = (await listMateShipments(round, activity))
+      .filter((item) => !ids.size || ids.has(item.application_id ?? ""))
+      .sort((a, b) => respondedAt(a.application_id).localeCompare(respondedAt(b.application_id)));
     if (!shipments.length) return error("송장을 내려받을 참여 응답이 없습니다.", 404);
 
     const workbook = new ExcelJS.Workbook();
     await workbook.xlsx.readFile(join(process.cwd(), "public", "templates", "giveaway-invoice-template.xlsx"));
-    const summary = workbook.getWorksheet("1차선정");
     const waybill = workbook.getWorksheet("엑셀파일 첫행-제목없음");
-    if (!summary || !waybill) throw new Error("Invalid invoice template");
+    if (!waybill) throw new Error("Invalid invoice template");
+    // 템플릿의 선정 명단 시트는 빼고 송장 시트만 내려준다.
+    workbook.removeWorksheet("1차선정");
+    // 지운 시트를 가리키는 필터 이름이 남으면 엑셀이 복구 경고를 띄운다.
+    workbook.definedNames.model = [];
 
-    const products: Cells[] = [];
     const deliveries: Cells[] = [];
     for (const shipment of shipments) {
-      const { name, sns_id, phone, address } = shipment.recipient;
+      const { name, phone, address } = shipment.recipient;
       const phoneLabel = formatMatePhone(phone);
-      const items = mateResponseProducts(shipment.product_name, shipment);
-      for (const product of items) {
-        products.push([null, null, mateSnsHref(sns_id), name, phoneLabel, address, product.name, product.color, product.size, 1]);
-      }
-      const inventory = items.map((item) => [item.name, item.color, item.size].filter(Boolean).join("_") + "(1)").join(", ");
+      const inventory = mateResponseProducts(shipment.product_name, shipment)
+        .map((item) => [item.name, item.color, item.size].filter(Boolean).join("_") + "(1)").join(", ");
       deliveries.push([name, null, address, phoneLabel, phoneLabel, 1, MATE_SHIPPING_COST, "010", inventory]);
     }
-    populate(summary, 3, 10, products);
     populate(waybill, 1, 9, deliveries, 2);
 
     const buffer = await workbook.xlsx.writeBuffer();

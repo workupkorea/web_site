@@ -145,10 +145,7 @@ export default function DeadlineManagementPage() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-xl font-bold text-gray-900">마감 관리</h1>
-        <p className="text-sm text-gray-500 mt-1">
-          자동 스케줄 위에 관리자가 언제든 수동으로 개입할 수 있습니다. 오늘 등록된 모든 공지에 한 번에 적용됩니다.
-        </p>
+        <h1 className="text-xl font-bold text-slate-900">마감 관리</h1>
       </div>
 
       {loading ? (
@@ -232,7 +229,7 @@ export default function DeadlineManagementPage() {
                     type="time"
                     value={openTime}
                     onChange={(e) => setOpenTime(e.target.value)}
-                    className="border border-gray-200 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:border-[#303236]"
+                    className="border border-gray-200 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:border-blue-600"
                   />
                 </div>
                 <div>
@@ -241,7 +238,7 @@ export default function DeadlineManagementPage() {
                     type="time"
                     value={closeTime}
                     onChange={(e) => setCloseTime(e.target.value)}
-                    className="border border-gray-200 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:border-[#303236]"
+                    className="border border-gray-200 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:border-blue-600"
                   />
                 </div>
                 <button

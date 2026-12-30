@@ -85,9 +85,37 @@ const TYPE_COLOR: Record<string, string> = {
   아울렛: "bg-violet-50 text-violet-800",
 };
 
-const toolbarButton = "inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap px-3 text-sm font-semibold transition-colors sm:min-h-9";
+const toolbarButton = "inline-flex min-h-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-[13px] font-semibold transition-colors sm:min-h-[34px]";
 const secondaryButton = `${toolbarButton} border border-[var(--admin-line)] bg-white text-slate-700 hover:bg-slate-50`;
-const filterField = "min-h-11 border border-[var(--admin-line)] bg-white px-2.5 text-sm focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--admin-accent)] sm:min-h-9";
+const filterField = "min-h-11 rounded-lg border border-gray-200 bg-white px-2.5 text-[13px] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--admin-accent)] sm:min-h-[34px]";
+
+// 표 열 — hidden 은 처음에 숨겨 두고 '열 표시'에서 켠다
+type ColKey = "id" | "store_code" | "name" | "ship_name" | "region" | "store_type" | "phone" | "is_active" | "page_active" | "show_new" | "created_at" | "updated_at";
+const COLUMNS: { key: ColKey; label: string; sort?: SortKey; hidden?: boolean }[] = [
+  { key: "id", label: "ID", sort: "id", hidden: true },
+  { key: "store_code", label: "지점코드", sort: "store_code" },
+  { key: "name", label: "매장명", sort: "name" },
+  { key: "ship_name", label: "W주문 지점명", hidden: true },
+  { key: "region", label: "지역", sort: "region" },
+  { key: "store_type", label: "유형", sort: "store_type" },
+  { key: "phone", label: "전화", sort: "phone" },
+  { key: "is_active", label: "상태", sort: "is_active" },
+  { key: "page_active", label: "스토어 페이지", sort: "page_active" },
+  { key: "show_new", label: "신규매장", hidden: true },
+  { key: "created_at", label: "등록일", sort: "created_at" },
+  { key: "updated_at", label: "수정일", sort: "updated_at", hidden: true },
+];
+const COLUMN_STORAGE = "admin.stores.columns";
+
+function Switch({ on, onClick, label }: { on: boolean; onClick: () => void; label: string }) {
+  return (
+    <button type="button" role="switch" aria-checked={on} aria-label={label} onClick={onClick} className="inline-flex min-h-11 items-center sm:min-h-[30px]">
+      <span className={`relative h-5 w-9 rounded-full transition-colors ${on ? "bg-blue-600" : "bg-slate-200"}`}>
+        <span className={`absolute left-0.5 top-0.5 h-4 w-4 rounded-full bg-white shadow transition-transform ${on ? "translate-x-4" : ""}`} />
+      </span>
+    </button>
+  );
+}
 
 export default function ListTab() {
   const [stores, setStores] = useState<StoreRow[]>([]);
@@ -104,6 +132,20 @@ export default function ListTab() {
   const [sortKey, setSortKey] = useState<SortKey>("created_at"); // 기본: 최근 등록일 순
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
   const [historyOpen, setHistoryOpen] = useState<number | null>(null);
+  const [focusId, setFocusId] = useState<number | null>(null);
+  const [visibleKeys, setVisibleKeys] = useState<ColKey[]>(() => COLUMNS.filter((c) => !c.hidden).map((c) => c.key));
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(COLUMN_STORAGE) ?? "null");
+      if (Array.isArray(saved)) setVisibleKeys(saved as ColKey[]);
+    } catch { /* 저장값이 깨졌으면 기본 열 */ }
+  }, []);
+  const toggleColumn = (key: ColKey) => {
+    const next = visibleKeys.includes(key) ? visibleKeys.filter((k) => k !== key) : [...visibleKeys, key];
+    setVisibleKeys(next);
+    localStorage.setItem(COLUMN_STORAGE, JSON.stringify(next));
+  };
+  const columns = COLUMNS.filter((c) => c.key === "name" || visibleKeys.includes(c.key));
   const historyStore = stores.find((s) => s.id === historyOpen && (s.change_history?.length ?? 0) > 0);
 
   // ESC 로 수정내역 팝업 닫기
@@ -307,11 +349,83 @@ export default function ListTab() {
     setSelected(new Set());
   };
 
+  const focused = sorted.find((s) => s.id === focusId) ?? sorted[0];
+  const isShownAsNew = (s: StoreRow) => s.is_active && isNewStore({ createdAt: newStoreBaseDate(s.created_at, s.activated_at), showNew: s.show_new });
+
+  const statusSelect = (store: StoreRow) => (
+    <select
+      value={storeStatus(store)}
+      onChange={(e) => changeStatus(store, e.target.value as StoreStatus)}
+      aria-label={`${store.name} 상태`}
+      className={`cursor-pointer appearance-none rounded-full border-0 px-2.5 py-0.5 text-center text-[11px] font-bold focus-visible:outline-2 focus-visible:outline-[var(--admin-accent)] ${STATUS_COLOR[storeStatus(store)]}`}
+    >
+      {STATUS_OPTIONS.map((o) => <option key={o} value={o}>{o}</option>)}
+    </select>
+  );
+
+  const historyButton = (store: StoreRow) => (store.change_history?.length ?? 0) > 0 && (
+    <button
+      type="button"
+      onClick={() => setHistoryOpen(store.id)}
+      aria-label={`${store.name} 수정내역 ${store.change_history!.length}건 보기`}
+      className="ml-1 text-[var(--admin-accent)] hover:underline"
+    >
+      ({store.change_history!.length})
+    </button>
+  );
+
+  const cell = (store: StoreRow, key: ColKey) => {
+    switch (key) {
+      case "id": return <span className="text-[11px] text-gray-400 tabular-nums">{store.id}</span>;
+      case "store_code": return <span className="text-[12px] text-gray-600 tabular-nums">{store.store_code || "-"}</span>;
+      case "name": return (
+        <Link href={`/admin/stores/${store.id}/edit`} className="font-semibold text-gray-900 hover:text-blue-600 hover:underline">
+          {store.open_date && (
+            <span className="mr-1.5 inline-block whitespace-nowrap rounded-full bg-[var(--admin-pending-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--admin-pending)]">
+              {store.open_date.slice(5).replace("-", "/")} 오픈예정
+            </span>
+          )}
+          {store.close_date && !store.closed_at && (
+            <span className="mr-1.5 inline-block whitespace-nowrap rounded-full bg-[var(--admin-danger-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--admin-danger)]">
+              {store.close_date.slice(5).replace("-", "/")} 폐업예정
+            </span>
+          )}
+          {store.name}
+        </Link>
+      );
+      case "ship_name": return <span className="whitespace-nowrap text-gray-600">{store.ship_name || "-"}</span>;
+      case "region": return <span className="whitespace-nowrap text-gray-600">{store.region || "-"}</span>;
+      case "store_type": return (
+        <span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold ${TYPE_COLOR[store.store_type || "직영점"] ?? "bg-slate-100 text-slate-700"}`}>
+          {store.store_type || "직영점"}
+        </span>
+      );
+      case "phone": return <span className="whitespace-nowrap text-[12px] text-gray-600 tabular-nums">{store.phone || "-"}</span>;
+      case "is_active": return (
+        <>
+          {statusSelect(store)}
+          {store.closed_at && <p className="mt-0.5 whitespace-nowrap text-[11px] text-red-600 tabular-nums">{fmtDate(store.closed_at)}</p>}
+        </>
+      );
+      case "page_active": return <Switch on={store.page_active} onClick={() => togglePageActive(store)} label={`${store.name} 스토어 페이지 노출`} />;
+      case "show_new": return (
+        <>
+          <Switch on={store.show_new !== false} onClick={() => toggleShowNew(store)} label={`${store.name} 신규매장 표시`} />
+          {isShownAsNew(store) && <span className="ml-1.5 whitespace-nowrap text-[11px] text-gray-500">노출중</span>}
+        </>
+      );
+      case "created_at": return <span className="whitespace-nowrap text-[12px] text-gray-500 tabular-nums">{fmtDate(store.created_at)}</span>;
+      case "updated_at": return (
+        <span className="whitespace-nowrap text-[12px] text-gray-500 tabular-nums">{fmtDate(store.updated_at)}{historyButton(store)}</span>
+      );
+    }
+  };
+
   return (
     <div>
       {/* 헤더 */}
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-xl font-bold text-slate-900">스토어 관리</h1>
+      <div className="mb-2 flex flex-wrap items-center justify-end gap-2">
+        <h2 className="sr-only">매장 관리</h2>
         <div className="flex flex-wrap items-center gap-1.5">
           <Link
             href="/admin/stores/import"
@@ -320,7 +434,7 @@ export default function ListTab() {
             <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
             </svg>
-            Excel 업로드
+            엑셀 업로드
           </Link>
           <button
             onClick={downloadExcel}
@@ -330,7 +444,7 @@ export default function ListTab() {
             <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
             </svg>
-            Excel 다운로드
+            엑셀 다운로드
           </button>
           <Link
             href="/admin/stores/new"
@@ -345,249 +459,178 @@ export default function ListTab() {
       </div>
 
 
-      {/* 필터 */}
-      <div className={`flex flex-wrap items-center gap-2 border border-[var(--admin-line)] bg-white p-2 ${selected.size === 0 ? "border-b-0" : ""}`}>
-        <input
-          type="text"
-          aria-label="매장명 또는 주소 검색"
-          placeholder="매장명 또는 주소 검색"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className={`${filterField} min-w-0 basis-full sm:min-w-40 sm:flex-1`}
-        />
-        <select
-          aria-label="지역"
-          value={regionFilter}
-          onChange={(e) => setRegionFilter(e.target.value)}
-          className={filterField}
-        >
-          {regions.map((r) => <option key={r} value={r}>{r === "전체" ? "지역 전체" : r}</option>)}
-        </select>
-        <select
-          aria-label="유형"
-          value={typeFilter}
-          onChange={(e) => setTypeFilter(e.target.value)}
-          className={filterField}
-        >
-          {types.map((t) => <option key={t} value={t}>{t === "전체" ? "유형 전체" : t}</option>)}
-        </select>
-        <div className="flex max-w-full flex-wrap border border-[var(--admin-line)]">
+      {/* 상태 탭과 필터 — 한 줄 */}
+      <div className="mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-gray-200 bg-white p-1.5">
+        <div className="flex max-w-full flex-wrap gap-1">
           {(["전체", "운영중", "예정", "폐업"] as const).map((opt) => (
             <button
               key={opt}
               type="button"
               onClick={() => setActiveFilter(opt)}
               aria-pressed={activeFilter === opt}
-              className={`min-h-[42px] whitespace-nowrap px-2 text-sm font-medium transition-colors sm:min-h-[34px] ${activeFilter === opt ? "bg-[var(--admin-accent)] text-white" : "text-slate-600 hover:bg-slate-50"}`}
+              className={`min-h-11 whitespace-nowrap rounded-lg px-3 text-[13px] font-semibold transition-colors sm:min-h-[34px] ${activeFilter === opt ? "bg-blue-50 text-blue-600" : "text-slate-600 hover:bg-gray-50"}`}
             >
-              {opt === "전체" ? opt : `${opt}(${statusCounts[opt]}건)`}
+              {opt} {statusCounts[opt]}
             </button>
           ))}
         </div>
-        <p className="ml-auto whitespace-nowrap px-1 text-xs tabular-nums text-slate-600">
-          {filtered.length} / {statusCounts.전체}개 매장
-        </p>
+        <div className="ml-auto flex basis-full flex-wrap items-center justify-end gap-2 sm:basis-auto">
+          <input
+            type="search"
+            aria-label="매장명, 주소 또는 지점코드 검색"
+            placeholder="매장명 / 주소 / 지점코드"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className={`${filterField} min-w-0 basis-full sm:w-52 sm:basis-auto`}
+          />
+          <select aria-label="지역" value={regionFilter} onChange={(e) => setRegionFilter(e.target.value)} className={filterField}>
+            {regions.map((r) => <option key={r} value={r}>{r === "전체" ? "전체 지역" : r}</option>)}
+          </select>
+          <select aria-label="유형" value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} className={filterField}>
+            {types.map((t) => <option key={t} value={t}>{t === "전체" ? "전체 유형" : t}</option>)}
+          </select>
+          <span className="whitespace-nowrap px-1 text-[12px] text-slate-500 tabular-nums">{filtered.length}건</span>
+          <details className="relative">
+            <summary className={`${secondaryButton} cursor-pointer list-none select-none`}>열 표시</summary>
+            <div className="absolute right-0 z-20 mt-1 w-40 rounded-xl border border-gray-200 bg-white p-2 shadow-lg">
+              {COLUMNS.filter((c) => c.key !== "name").map((c) => (
+                <label key={c.key} className="flex min-h-9 cursor-pointer items-center gap-2 px-1 text-[13px] text-gray-700">
+                  <input type="checkbox" checked={visibleKeys.includes(c.key)} onChange={() => toggleColumn(c.key)} className="h-4 w-4 accent-blue-600" />
+                  {c.label}
+                </label>
+              ))}
+            </div>
+          </details>
+        </div>
       </div>
 
       {/* 다중 선택 일괄 처리 */}
       {selected.size > 0 && (
-        <div className="my-2 flex flex-wrap items-center gap-2 bg-[var(--admin-ink)] px-3 py-2">
-          <span className="text-sm font-semibold text-white">{selected.size}개 선택됨</span>
-          <div className="ml-auto flex flex-wrap items-center gap-2">
-            <button
-              onClick={() => bulkSetActive(true)}
-              disabled={bulkSaving}
-              className="px-4 py-1.5 text-xs font-semibold bg-emerald-500 text-white rounded hover:bg-emerald-600 transition-colors disabled:opacity-50"
-            >
-              선택 활성화
-            </button>
-            <button
-              onClick={() => bulkSetActive(false)}
-              disabled={bulkSaving}
-              className="px-4 py-1.5 text-xs font-semibold bg-gray-500 text-white rounded hover:bg-gray-600 transition-colors disabled:opacity-50"
-            >
-              선택 비활성화
-            </button>
-            <span className="w-px h-4 bg-white/20" />
-            <button
-              onClick={() => bulkSetPageActive(true)}
-              disabled={bulkSaving}
-              className="px-4 py-1.5 text-xs font-semibold bg-blue-500 text-white rounded hover:bg-blue-600 transition-colors disabled:opacity-50"
-            >
-              선택 페이지 노출
-            </button>
-            <button
-              onClick={() => bulkSetPageActive(false)}
-              disabled={bulkSaving}
-              className="px-4 py-1.5 text-xs font-semibold bg-gray-500 text-white rounded hover:bg-gray-600 transition-colors disabled:opacity-50"
-            >
-              선택 페이지 비노출
-            </button>
-            <button
-              onClick={() => setSelected(new Set())}
-              className="px-4 py-1.5 text-xs font-semibold text-white/70 hover:text-white transition-colors"
-            >
-              선택 해제
-            </button>
+        <div className="mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-3 py-1.5">
+          <span className="text-[13px] font-bold text-blue-700">{selected.size}개 선택됨</span>
+          <div className="ml-auto flex flex-wrap items-center gap-1.5">
+            <button onClick={() => bulkSetActive(true)} disabled={bulkSaving} className={`${secondaryButton} disabled:opacity-50`}>선택 활성화</button>
+            <button onClick={() => bulkSetActive(false)} disabled={bulkSaving} className={`${secondaryButton} disabled:opacity-50`}>선택 비활성화</button>
+            <button onClick={() => bulkSetPageActive(true)} disabled={bulkSaving} className={`${secondaryButton} disabled:opacity-50`}>선택 페이지 노출</button>
+            <button onClick={() => bulkSetPageActive(false)} disabled={bulkSaving} className={`${secondaryButton} disabled:opacity-50`}>선택 페이지 비노출</button>
+            <button onClick={() => setSelected(new Set())} className="min-h-11 px-3 text-[13px] font-semibold text-slate-500 hover:text-slate-900 sm:min-h-[34px]">선택 해제</button>
           </div>
         </div>
       )}
 
-      {/* 테이블 */}
-      <div className="border border-[var(--admin-line)] bg-white">
-        <div className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[var(--admin-accent)]" tabIndex={0} role="region" aria-label="매장 목록 표">
-          <table className="w-full min-w-[960px] text-[13px]">
-            <thead className="border-b border-[var(--admin-line)]">
-              <tr>
-                <th className="px-3 py-2.5 text-left w-10">
-                  <input
-                    type="checkbox"
-                    aria-label="검색 결과 전체 선택"
-                    checked={allFilteredSelected}
-                    onChange={toggleAll}
-                    className="w-4 h-4 rounded border-gray-300 accent-[#303236]"
-                  />
-                </th>
-                <th className="px-3 py-2.5 text-left text-[11px] font-semibold text-gray-500 uppercase whitespace-nowrap"><button type="button" onClick={() => toggleSort("id")} className="inline-flex items-center gap-1 uppercase hover:text-gray-900">ID<span className={sortKey === "id" ? "text-gray-900" : "text-gray-300"}>{sortKey === "id" ? (sortDir === "asc" ? "▲" : "▼") : "↕"}</span></button></th>
-                <th className="px-3 py-2.5 text-left text-[11px] font-semibold text-gray-500 uppercase whitespace-nowrap"><button type="button" onClick={() => toggleSort("store_code")} className="inline-flex items-center gap-1 uppercase hover:text-gray-900">지점코드<span className={sortKey === "store_code" ? "text-gray-900" : "text-gray-300"}>{sortKey === "store_code" ? (sortDir === "asc" ? "▲" : "▼") : "↕"}</span></button></th>
-                <th className="px-3 py-2.5 text-left text-[11px] font-semibold text-gray-500 uppercase whitespace-nowrap"><button type="button" onClick={() => toggleSort("name")} className="inline-flex items-center gap-1 uppercase hover:text-gray-900">매장명<span className={sortKey === "name" ? "text-gray-900" : "text-gray-300"}>{sortKey === "name" ? (sortDir === "asc" ? "▲" : "▼") : "↕"}</span></button></th>
-                <th className="px-3 py-2.5 text-left text-[11px] font-semibold text-gray-500 uppercase whitespace-nowrap">W주문 지점명</th>
-                <th className="px-3 py-2.5 text-left text-[11px] font-semibold text-gray-500 uppercase whitespace-nowrap"><button type="button" onClick={() => toggleSort("region")} className="inline-flex items-center gap-1 uppercase hover:text-gray-900">지역<span className={sortKey === "region" ? "text-gray-900" : "text-gray-300"}>{sortKey === "region" ? (sortDir === "asc" ? "▲" : "▼") : "↕"}</span></button></th>
-                <th className="px-3 py-2.5 text-left text-[11px] font-semibold text-gray-500 uppercase whitespace-nowrap"><button type="button" onClick={() => toggleSort("store_type")} className="inline-flex items-center gap-1 uppercase hover:text-gray-900">유형<span className={sortKey === "store_type" ? "text-gray-900" : "text-gray-300"}>{sortKey === "store_type" ? (sortDir === "asc" ? "▲" : "▼") : "↕"}</span></button></th>
-                <th className="px-3 py-2.5 text-left text-[11px] font-semibold text-gray-500 uppercase whitespace-nowrap"><button type="button" onClick={() => toggleSort("phone")} className="inline-flex items-center gap-1 uppercase hover:text-gray-900">전화<span className={sortKey === "phone" ? "text-gray-900" : "text-gray-300"}>{sortKey === "phone" ? (sortDir === "asc" ? "▲" : "▼") : "↕"}</span></button></th>
-                <th className="px-3 py-2.5 text-left text-[11px] font-semibold text-gray-500 uppercase whitespace-nowrap"><button type="button" onClick={() => toggleSort("is_active")} className="inline-flex items-center gap-1 uppercase hover:text-gray-900">상태<span className={sortKey === "is_active" ? "text-gray-900" : "text-gray-300"}>{sortKey === "is_active" ? (sortDir === "asc" ? "▲" : "▼") : "↕"}</span></button></th>
-                <th className="px-3 py-2.5 text-left text-[11px] font-semibold text-gray-500 uppercase whitespace-nowrap"><button type="button" onClick={() => toggleSort("page_active")} className="inline-flex items-center gap-1 uppercase hover:text-gray-900">스토어 페이지<span className={sortKey === "page_active" ? "text-gray-900" : "text-gray-300"}>{sortKey === "page_active" ? (sortDir === "asc" ? "▲" : "▼") : "↕"}</span></button></th>
-                <th className="px-3 py-2.5 text-left text-[11px] font-semibold text-gray-500 whitespace-nowrap">신규매장</th>
-                <th className="px-3 py-2.5 text-left text-[11px] font-semibold text-gray-500 uppercase whitespace-nowrap"><button type="button" onClick={() => toggleSort("created_at")} className="inline-flex items-center gap-1 uppercase hover:text-gray-900">등록일<span className={sortKey === "created_at" ? "text-gray-900" : "text-gray-300"}>{sortKey === "created_at" ? (sortDir === "asc" ? "▲" : "▼") : "↕"}</span></button></th>
-                <th className="px-3 py-2.5 text-[11px] font-semibold text-gray-500 whitespace-nowrap"><button type="button" onClick={() => toggleSort("updated_at")} className="inline-flex items-center gap-1 hover:text-gray-900">수정일<span className={sortKey === "updated_at" ? "text-gray-900" : "text-gray-300"}>{sortKey === "updated_at" ? (sortDir === "asc" ? "▲" : "▼") : "↕"}</span></button></th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-100">
-              {loading ? (
+      <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_300px]">
+        {/* 테이블 */}
+        <div className="overflow-hidden rounded-xl border border-gray-200 bg-white">
+          <div className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[var(--admin-accent)]" tabIndex={0} role="region" aria-label="매장 목록 표">
+            <table className="w-full text-[13px] [&_th]:!px-1.5 [&_td]:!px-1.5">
+              <thead className="border-b border-gray-200 bg-slate-50">
                 <tr>
-                  <td colSpan={13} className="px-5 py-16 text-center text-gray-400">
-                    <div className="flex items-center justify-center gap-2">
-                      <div className="w-5 h-5 border-2 border-gray-300 border-t-[#303236] rounded-full animate-spin" />
-                      불러오는 중...
-                    </div>
-                  </td>
-                </tr>
-              ) : filtered.length === 0 ? (
-                <tr>
-                  <td colSpan={13} className="px-5 py-16 text-center text-gray-400">
-                    {stores.length === 0
-                      ? <div>
-                          <p className="text-base font-medium mb-2">등록된 매장이 없습니다.</p>
-                          <p className="text-sm">"매장 추가" 또는 "Excel 업로드"로 매장을 등록하세요.</p>
-                        </div>
-                      : "검색 결과가 없습니다."}
-                  </td>
-                </tr>
-              ) : (
-                sorted.map((store) => (
-                  <tr key={store.id} className="hover:bg-gray-50 transition-colors">
-                    <td className="px-3 py-2.5">
-                      <input
-                        type="checkbox"
-                        aria-label={`${store.name} 선택`}
-                        checked={selected.has(store.id)}
-                        onChange={() => toggleOne(store.id)}
-                        className="w-4 h-4 rounded border-gray-300 accent-[#303236]"
-                      />
-                    </td>
-                    <td className="px-3 py-2.5 text-gray-400 text-[11px] font-mono">{store.id}</td>
-                    <td className="px-3 py-2.5 text-[11px] font-mono">
-                      <Link href={`/admin/stores/${store.id}/edit`} className="text-gray-600 hover:text-blue-600 hover:underline">{store.store_code || "-"}</Link>
-                    </td>
-                    <td className="px-3 py-2.5">
-                      <Link href={`/admin/stores/${store.id}/edit`} className="font-medium text-gray-900 hover:text-blue-600 hover:underline">
-                        {store.open_date && (
-                          <span className="mr-1.5 inline-block whitespace-nowrap bg-[var(--admin-pending-bg)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--admin-pending)]">
-                            {store.open_date.slice(5).replace("-", "/")} 오픈예정
-                          </span>
-                        )}
-                        {store.close_date && !store.closed_at && (
-                          <span className="mr-1.5 inline-block whitespace-nowrap bg-[var(--admin-danger-bg)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--admin-danger)]">
-                            {store.close_date.slice(5).replace("-", "/")} 폐업예정
-                          </span>
-                        )}
-                        {store.name}
-                      </Link>
-                    </td>
-                    <td className="px-3 py-2.5 text-gray-600 whitespace-nowrap">{store.ship_name || "-"}</td>
-                    <td className="px-3 py-2.5 text-gray-600">{store.region || "-"}</td>
-                    <td className="px-3 py-2.5">
-                      <span className={`whitespace-nowrap px-2 py-0.5 text-[11px] font-semibold ${TYPE_COLOR[store.store_type || "직영점"] ?? "bg-slate-100 text-slate-700"}`}>
-                        {store.store_type || "직영점"}
-                      </span>
-                    </td>
-                    <td className="px-3 py-2.5 text-gray-600 font-mono text-[11px]">{store.phone || "-"}</td>
-                    <td className="px-3 py-2.5">
-                      <select
-                        value={storeStatus(store)}
-                        onChange={(e) => changeStatus(store, e.target.value as StoreStatus)}
-                        aria-label={`${store.name} 상태`}
-                        className={`cursor-pointer border-0 px-2 py-0.5 text-[11px] font-semibold focus-visible:outline-2 focus-visible:outline-[var(--admin-accent)] ${STATUS_COLOR[storeStatus(store)]}`}
-                      >
-                        {STATUS_OPTIONS.map((o) => <option key={o} value={o}>{o}</option>)}
-                      </select>
-                      {store.closed_at && (
-                        <p className="mt-1 text-[11px] font-mono text-red-600 whitespace-nowrap">{fmtDate(store.closed_at)}</p>
-                      )}
-                    </td>
-                    <td className="px-3 py-2.5">
-                      <button
-                        onClick={() => togglePageActive(store)}
-                        className={`cursor-pointer px-2 py-0.5 text-[11px] font-semibold transition-colors hover:underline ${store.page_active ? "bg-[var(--admin-info-bg)] text-[var(--admin-info)]" : "bg-slate-100 text-slate-600"}`}
-                      >
-                        {store.page_active ? "노출" : "비노출"}
-                      </button>
-                      {store.page_active && (
-                        <Link
-                          href={`/store/${store.id}`}
-                          target="_blank"
-                          title="공개 페이지 열기"
-                          aria-label={`${store.name} 공개 페이지 열기`}
-                          className="ml-1.5 inline-flex items-center justify-center w-6 h-6 text-blue-600 hover:bg-blue-50 rounded"
-                        >
-                          ↗
-                        </Link>
-                      )}
-                    </td>
-                    <td className="px-3 py-2.5">
-                      <button
-                        type="button"
-                        onClick={() => toggleShowNew(store)}
-                        aria-pressed={store.show_new !== false}
-                        aria-label={`${store.name} 신규매장 표시`}
-                        className={`cursor-pointer whitespace-nowrap px-2 py-0.5 text-[11px] font-semibold transition-colors hover:underline ${store.show_new !== false ? "bg-[var(--admin-info-bg)] text-[var(--admin-info)]" : "bg-slate-100 text-slate-600"}`}
-                      >
-                        {store.show_new !== false ? "ON" : "OFF"}
-                      </button>
-                      {store.is_active && isNewStore({ createdAt: newStoreBaseDate(store.created_at, store.activated_at), showNew: store.show_new }) && (
-                        <span className="ml-1.5 whitespace-nowrap text-[11px] text-gray-500">노출중</span>
-                      )}
-                    </td>
-                    <td className="px-3 py-2.5 text-gray-500 text-[11px] font-mono whitespace-nowrap">{fmtDate(store.created_at)}</td>
-                    <td className="whitespace-nowrap px-3 py-2.5 text-[11px]">
-                      <span className="font-mono text-gray-500">{fmtDate(store.updated_at)}</span>
-                      {(store.change_history?.length ?? 0) > 0 && (
-                        <button
-                          type="button"
-                          onClick={() => setHistoryOpen(store.id)}
-                          aria-label={`${store.name} 수정내역 ${store.change_history!.length}건 보기`}
-                          className="ml-1 text-[var(--admin-accent)] hover:underline"
-                        >
-                          ({store.change_history!.length})
+                  <th className="w-10 py-2.5">
+                    <input type="checkbox" aria-label="검색 결과 전체 선택" checked={allFilteredSelected} onChange={toggleAll} className="h-4 w-4 accent-blue-600" />
+                  </th>
+                  {columns.map((c) => (
+                    <th key={c.key} className="whitespace-nowrap py-2.5 !text-center text-[12px] font-bold text-slate-500"
+                      aria-sort={c.sort && sortKey === c.sort ? (sortDir === "asc" ? "ascending" : "descending") : undefined}>
+                      {c.sort ? (
+                        <button type="button" onClick={() => toggleSort(c.sort!)} className="inline-flex min-h-6 items-center gap-1 font-bold hover:text-blue-600">
+                          {c.label}
+                          {sortKey === c.sort && (
+                            <svg width="8" height="5" viewBox="0 0 8 5" fill="currentColor" aria-hidden="true" className="shrink-0 text-blue-600">
+                              <path d={sortDir === "asc" ? "M4 0 8 5H0z" : "M4 5 0 0h8z"} />
+                            </svg>
+                          )}
                         </button>
-                      )}
+                      ) : c.label}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100">
+                {loading ? (
+                  <tr>
+                    <td colSpan={columns.length + 1} className="px-5 py-16 text-center text-gray-400">
+                      <div className="flex items-center justify-center gap-2">
+                        <div className="h-5 w-5 animate-spin rounded-full border-2 border-gray-300 border-t-blue-600" />
+                        불러오는 중...
+                      </div>
                     </td>
                   </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+                ) : filtered.length === 0 ? (
+                  <tr>
+                    <td colSpan={columns.length + 1} className="px-5 py-16 text-center text-gray-400">
+                      {stores.length === 0
+                        ? <div>
+                            <p className="mb-2 text-base font-medium">등록된 매장이 없습니다.</p>
+                            <p className="text-sm">&quot;매장 추가&quot; 또는 &quot;엑셀 업로드&quot;로 매장을 등록하세요.</p>
+                          </div>
+                        : "검색 결과가 없습니다."}
+                    </td>
+                  </tr>
+                ) : (
+                  sorted.map((store) => (
+                    <tr
+                      key={store.id}
+                      onClick={() => setFocusId(store.id)}
+                      onKeyDown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) setFocusId(store.id); }}
+                      tabIndex={0}
+                      className={`cursor-pointer transition-colors ${focused?.id === store.id ? "xl:bg-blue-50" : "hover:bg-gray-50"}`}
+                    >
+                      <td className="py-1.5">
+                        <input type="checkbox" aria-label={`${store.name} 선택`} checked={selected.has(store.id)} onChange={() => toggleOne(store.id)} className="h-4 w-4 accent-blue-600" />
+                      </td>
+                      {columns.map((c) => (
+                        <td key={c.key} data-align-start={c.key === "name" || undefined} className={`py-1.5 ${c.key === "name" ? "!text-left" : "!text-center"}`}>
+                          {cell(store, c.key)}
+                        </td>
+                      ))}
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
         </div>
+
+        {/* 선택한 매장 정보 — 넓은 화면에서만. 좁은 화면은 매장명을 눌러 수정 화면으로 간다 */}
+        {focused && (
+          <aside aria-label="매장 정보" className="hidden rounded-xl border border-gray-200 bg-white p-4 xl:sticky xl:top-16 xl:block">
+            <h2 className="mb-3 text-[14px] font-bold text-gray-900">매장 정보</h2>
+            {focused.image_urls?.[0] ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={focused.image_urls[0]} alt={`${focused.name} 매장 사진`} loading="lazy" className="aspect-[5/3] w-full rounded-lg bg-slate-100 object-cover" />
+            ) : (
+              <div className="flex aspect-[5/3] w-full items-center justify-center rounded-lg bg-slate-100 text-[12px] text-slate-400">등록된 사진이 없습니다</div>
+            )}
+            <div className="mt-3 flex items-center justify-between gap-2">
+              <p className="min-w-0 text-[15px] font-bold text-gray-900">{focused.name}</p>
+              {statusSelect(focused)}
+            </div>
+            <dl className="mt-3 grid grid-cols-[64px_minmax(0,1fr)] gap-y-1.5 border-t border-gray-100 pt-3 text-[12px]">
+              <dt className="text-slate-400">주소</dt><dd className="break-keep text-gray-700">{focused.address || "-"}</dd>
+              <dt className="text-slate-400">전화</dt><dd className="text-gray-700 tabular-nums">{focused.phone || "-"}</dd>
+              <dt className="text-slate-400">영업시간</dt><dd className="whitespace-pre-line text-gray-700">{focused.hours || "-"}</dd>
+              <dt className="text-slate-400">주차</dt><dd className="text-gray-700">{focused.parking ? "가능" : "-"}</dd>
+              <dt className="text-slate-400">W주문명</dt><dd className="text-gray-700">{focused.ship_name || "-"}</dd>
+              <dt className="text-slate-400">수정일</dt><dd className="text-gray-700 tabular-nums">{fmtDate(focused.updated_at)}{historyButton(focused)}</dd>
+            </dl>
+            <div className="mt-3 border-t border-gray-100 pt-2 text-[12px] font-semibold text-gray-700">
+              <div className="flex items-center justify-between">
+                <span>신규매장{isShownAsNew(focused) && <span className="ml-1.5 font-normal text-gray-400">노출중</span>}</span>
+                <Switch on={focused.show_new !== false} onClick={() => toggleShowNew(focused)} label={`${focused.name} 신규매장 표시`} />
+              </div>
+              <div className="flex items-center justify-between">
+                <span>스토어 페이지 노출</span>
+                <Switch on={focused.page_active} onClick={() => togglePageActive(focused)} label={`${focused.name} 스토어 페이지 노출`} />
+              </div>
+            </div>
+            <div className="mt-3 flex gap-2">
+              <Link href={`/admin/stores/${focused.id}/edit`} className={`${toolbarButton} flex-1 bg-[var(--admin-accent)] text-white hover:bg-[var(--admin-accent-hover)]`}>수정</Link>
+              {focused.page_active && (
+                <Link href={`/store/${focused.id}`} target="_blank" className={`${secondaryButton} flex-1`}>스토어 페이지 보기</Link>
+              )}
+            </div>
+          </aside>
+        )}
       </div>
 
       {/* 폐업일 선택 팝업 */}
@@ -607,7 +650,7 @@ export default function ListTab() {
               value={closeReason}
               onChange={(e) => setCloseReason(e.target.value)}
               placeholder="폐업 사유 (예: 폐업, 점주변경)"
-              className="mt-4 w-full px-4 py-2.5 border border-gray-200 rounded-lg text-sm focus:outline-none focus:border-[#303236]"
+              className="mt-4 w-full px-4 py-2.5 border border-gray-200 rounded-lg text-sm focus:outline-none focus:border-blue-600"
             />
             <datalist id="close-reason-options">
               {CLOSE_REASONS.map((r) => <option key={r} value={r} />)}
@@ -616,7 +659,7 @@ export default function ListTab() {
               type="date"
               value={closeDate}
               onChange={(e) => setCloseDate(e.target.value)}
-              className="mt-2 w-full px-4 py-2.5 border border-gray-200 rounded-lg text-sm focus:outline-none focus:border-[#303236]"
+              className="mt-2 w-full px-4 py-2.5 border border-gray-200 rounded-lg text-sm focus:outline-none focus:border-blue-600"
             />
             <div className="mt-5 flex flex-wrap justify-end gap-2">
               <button onClick={() => setCloseTarget(null)} className="min-h-[44px] px-4 text-sm text-gray-500 hover:text-gray-900">취소</button>
@@ -624,7 +667,7 @@ export default function ListTab() {
               <button
                 onClick={() => confirmClose(closeDate)}
                 disabled={!closeDate}
-                className="min-h-[44px] px-4 text-sm bg-[#303236] text-white rounded-lg disabled:opacity-40"
+                className="min-h-[44px] px-4 text-sm bg-blue-600 text-white rounded-lg disabled:opacity-40"
               >
                 폐업일 예약
               </button>

@@ -69,7 +69,7 @@ function BlockCard({
         isDragging
           ? "opacity-40 scale-[0.99] shadow-none border-gray-200"
           : isDragOver
-          ? "border-[#303236] shadow-lg ring-2 ring-[#303236]/20"
+          ? "border-blue-600 shadow-lg ring-2 ring-[#303236]/20"
           : isSaving
           ? "opacity-60 border-gray-200"
           : "border-gray-200 hover:border-[#303236]/20 hover:shadow-sm"
@@ -338,11 +338,7 @@ export default function AdminEditorialListPage() {
       {/* 헤더 */}
       <div className="flex items-start justify-between mb-8">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900">기획전 목록</h1>
-          <p className="text-base text-gray-400 mt-1">
-            총 {blocks.length}개 블록 · 노출 {blocks.filter(b => b.is_visible).length}개
-            <span className="ml-2 text-gray-300">· 드래그 또는 ▲▼ 버튼으로 순서 변경</span>
-          </p>
+          <h1 className="text-xl font-bold text-slate-900">기획전 목록</h1>
         </div>
         <Link
           href="/admin/main/home?tab=editorial"

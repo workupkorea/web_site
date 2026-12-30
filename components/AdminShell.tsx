@@ -16,8 +16,9 @@ const LS_TAB_TS = "admin.tabTimestamps.v1";
 const LS_VISITS = "admin.visits.v1";
 // 즐겨찾기·열린 탭은 로그인 계정(memberId) 기준으로 서버(site_settings)에 저장한다.
 const UI_STATE_API = "/api/admin/ui-state";
-const promotionLinks = navGroups.find((group) => group.label === "프로모션")
-  ?.items.filter((item): item is NavLeaf => !isDropdown(item));
+const promotionLinks = navGroups
+  .flatMap((group) => group.items)
+  .filter((item): item is NavLeaf => !isDropdown(item) && item.href.startsWith("/admin/promotions/"));
 
 type TabTimestamps = Record<string, number>;
 
@@ -259,10 +260,11 @@ export default function AdminShell({ children, superAdmin }: { children: React.R
       <AdminSidebar superAdmin={superAdmin} />
       <div className="flex-1 min-w-0 flex flex-col overflow-hidden">
         <main className="flex-1 min-w-0 overflow-y-auto">
-          <div className={isUniform ? "" : `px-3 pt-3 pb-8 sm:px-5 lg:px-6 ${isPromotion ? "" : "admin-content"}`}>
+          <div className={isUniform ? "" : `px-3 pt-2 pb-8 sm:px-5 lg:px-6 ${isPromotion ? "" : "admin-content"}`}>
             {isPromotion && (
               <AdminSectionNav
                 label="프로모션"
+                title="프로모션"
                 className={ADMIN_SECTION_NAV_IN_CONTENT}
                 links={(promotionLinks ?? []).map(({ href, label }) => ({ href, label, active: pathname === href }))}
               />

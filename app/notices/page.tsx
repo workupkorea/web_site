@@ -1,7 +1,7 @@
 "use client";
 import { noticeCoverAspect } from "@/lib/noticeImage";
 import { useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import NoticeStatusSelect, { type NoticeStatus } from "./_components/NoticeStatusSelect";
 import NoticeStatusLine from "./_components/NoticeStatusLine";
 import PassEntriesTable from "./_components/PassEntriesTable";
@@ -109,9 +109,12 @@ export default function NoticesPreviewPage() {
   const router = useRouter();
   // ── 관리자 화면 ──
   const [adminTab, setAdminTab] = useState("detail");
+  const inAdmin = usePathname() === "/admin/pass"; // 관리자 안에서는 "새 창으로 열기"를 함께 보여준다
   const [notices, setNotices] = useState<NoticeRow[]>([]);
   const [noticesLoading, setNoticesLoading] = useState(true);
   const [selectedNoticeId, setSelectedNoticeId] = useState<string | null>(null);
+  // 지점 검색(상단 날짜 옆) — 선택한 공지의 지점 목록을 거른다
+  const [storeQuery, setStoreQuery] = useState("");
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [closingDate, setClosingDate] = useState<string | null>(null);
   const [showRegister, setShowRegister] = useState(false);
@@ -326,7 +329,7 @@ export default function NoticesPreviewPage() {
   type ListFilterMode = "month" | "today" | "range";
   const todayKst = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Seoul" });
   const currentMonthKst = () => todayKst().slice(0, 7);
-  const [listFilterMode, setListFilterMode] = useState<ListFilterMode>("today");
+  const [listFilterMode, setListFilterMode] = useState<ListFilterMode>("month");
   const [listFilterFrom, setListFilterFrom] = useState(() => {
     const d = new Date();
     d.setDate(1);
@@ -384,8 +387,9 @@ export default function NoticesPreviewPage() {
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-col gap-3 lg:flex-row">
-          <nav className="lg:w-32 flex-shrink-0 grid grid-cols-3 lg:block gap-1.5 lg:gap-0 lg:space-y-1">
+      <div className="flex flex-col gap-4">
+          <nav aria-label="출고패스 메뉴" className="flex flex-wrap items-end gap-x-1 border-b border-[var(--admin-line)]">
+            {inAdmin && <h1 className="text-xl font-bold text-slate-900 mr-4 whitespace-nowrap">출고패스</h1>}
             {STATIC_NAV.map((n) => (
               <button
                 key={n.key}
@@ -397,25 +401,28 @@ export default function NoticesPreviewPage() {
                   }
                   setAdminTab(n.key);
                 }}
-                className={`w-full whitespace-nowrap px-2 py-2 text-[13px] font-semibold transition-colors max-lg:min-h-11 max-lg:text-center lg:px-3 lg:text-left ${
-                  adminTab === n.key ? "bg-[var(--admin-accent)] text-white" : "text-slate-600 hover:bg-white"
+                aria-current={adminTab === n.key ? "page" : undefined}
+                className={`-mb-px min-h-11 whitespace-nowrap border-b-2 px-3 text-sm font-semibold transition-colors ${
+                  adminTab === n.key ? "border-[var(--admin-accent)] text-[var(--admin-accent)]" : "border-transparent text-slate-500 hover:text-slate-900"
                 }`}
               >
                 {n.label}
               </button>
             ))}
-            <div className="col-span-3 lg:pt-2" ref={previewRef}>
+            <div className="ml-auto flex items-center gap-1.5 pb-1.5" ref={previewRef}>
               <button
                 onClick={openPreviewModal}
                 disabled={previewFetching}
-                className="w-full max-lg:justify-center text-left px-4 lg:px-3 py-2 lg:py-1.5 min-h-[44px] lg:min-h-0 whitespace-nowrap rounded-lg text-xs font-medium text-indigo-600 hover:bg-indigo-50 border border-indigo-100 flex items-center gap-1.5 disabled:opacity-50"
+                className="inline-flex items-center min-h-11 md:min-h-[32px] px-3 text-[13px] font-semibold border border-gray-300 bg-white text-gray-700 hover:bg-gray-100 rounded-lg whitespace-nowrap disabled:opacity-50"
               >
-                <svg className="w-3 h-3 flex-shrink-0" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M2.036 12.322a1.012 1.012 0 0 1 0-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.964-7.178Z" />
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
-                </svg>
                 {previewFetching ? "불러오는 중..." : "지점 화면 보기"}
               </button>
+              {inAdmin && (
+                <a href="/notices" target="_blank" rel="noopener noreferrer"
+                  className="inline-flex items-center min-h-11 md:min-h-[32px] px-3 text-[13px] font-semibold border border-gray-300 bg-white text-gray-700 hover:bg-gray-100 rounded-lg whitespace-nowrap disabled:opacity-50">
+                  새 창으로 열기
+                </a>
+              )}
             </div>
           </nav>
 
@@ -452,20 +459,14 @@ export default function NoticesPreviewPage() {
                     ? "마감 시간이 지났습니다"
                     : `마감까지 ${Math.floor((closeMin - nowMin) / 60)}시간 ${(closeMin - nowMin) % 60}분 남음`;
                 return (
-                  <div className="bg-white border border-gray-200 rounded-xl px-4 lg:px-5 py-3.5 flex flex-wrap items-center gap-3 lg:gap-4">
-                    <div className="flex items-center gap-2 text-sm flex-shrink-0">
-                      <span className="font-bold text-gray-900">{dlCounts.total}건</span>
-                      <span className="text-gray-300">|</span>
-                      <span className="text-gray-500">대기 <b className="text-gray-700">{dlCounts.대기}</b></span>
-                      <span className="text-emerald-600">진행중 <b>{dlCounts.진행중}</b></span>
-                      <span className="text-amber-600">마감 <b>{dlCounts.마감}</b></span>
+                  <div className="bg-white border border-gray-200 rounded-xl px-4 lg:px-5 py-4 flex flex-wrap items-center gap-3">
+                    <div className="flex items-baseline gap-3 text-sm flex-shrink-0 mr-auto">
+                      <span className="text-2xl font-black text-slate-900">{dlCounts.total}건</span>
+                      <span className="text-slate-500">대기 <b className="text-slate-800">{dlCounts.대기}</b></span>
+                      <span className="text-slate-500">진행중 <b className="text-blue-600">{dlCounts.진행중}</b></span>
+                      <span className="text-slate-500">마감 <b className="text-slate-800">{dlCounts.마감}</b></span>
                     </div>
-                    <div className="flex-1 min-w-[120px]">
-                      <div className="relative h-1.5 bg-gray-100 rounded-full">
-                        <div className="absolute left-0 top-0 h-full bg-emerald-400 rounded-full" style={{ width: `${pct}%` }} suppressHydrationWarning />
-                      </div>
-                      <p className="text-[11px] text-gray-400 mt-0.5" suppressHydrationWarning>{dlNow.toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" })} · {countdown}</p>
-                    </div>
+                    <p className="text-[12px] text-gray-400" suppressHydrationWarning>{dlNow.toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" })} · {countdown}</p>
                     <div className="grid grid-cols-4 lg:flex gap-1.5 items-center w-full lg:w-auto">
                       <button
                         onClick={() => runBulk("open-all")}
@@ -494,45 +495,29 @@ export default function NoticesPreviewPage() {
                         설정
                       </button>
                     </div>
+                    <div className="relative h-2 w-full overflow-hidden rounded-full bg-slate-100">
+                      <div className="absolute left-0 top-0 h-full rounded-full bg-blue-600" style={{ width: `${pct}%` }} suppressHydrationWarning />
+                    </div>
                   </div>
                 );
               })()}
-
-              {/* ── 공지 등록 패널 ── */}
-              <div className={`border rounded-xl overflow-hidden transition-colors ${showRegister ? "bg-orange-50 border-orange-200" : "bg-white border-orange-200"}`}>
-                <button
-                  onClick={() => setShowRegister((v) => !v)}
-                  className={`w-full flex items-center justify-between px-4 lg:px-5 py-2.5 lg:py-2 min-h-[44px] lg:min-h-[40px] transition-colors ${showRegister ? "hover:bg-orange-100" : "hover:bg-orange-50"}`}
-                >
-                  <span className="text-sm font-bold text-orange-700">
-                    {showRegister ? "등록 닫기" : "+ 새 공지 등록"}
-                  </span>
-                  <svg className={`w-4 h-4 text-orange-400 transition-transform ${showRegister ? "rotate-180" : ""}`} fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24" aria-hidden="true">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
-                  </svg>
-                </button>
-                {showRegister && (
-                  <div className="border-t border-orange-200 p-3">
-                    <NoticeProductPicker onCreated={handleNoticeCreated} />
-                  </div>
-                )}
-              </div>
 
               {/* ── 공지 목록 ── */}
               {noticesLoading ? (
                 <div className="py-16 text-center text-sm text-gray-400">불러오는 중...</div>
               ) : (
                 <>
-                  {/* 필터 + 엑셀 다운로드 */}
-                  <div className={`grid items-start gap-2 ${noticeColumns}`}>
+                  {/* 기간 필터 + 새 공지 */}
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2">
                       {/* 빠른 선택 */}
-                      <div className="flex gap-0 border border-gray-200 rounded-lg overflow-hidden">
+                      <div className="flex gap-1 rounded-lg bg-slate-200/70 p-1 lg:h-11 lg:items-stretch">
                         {(["today", "month"] as const).map((m) => (
                           <button
                             key={m}
                             onClick={() => { setListFilterMode(m); setSelectedNoticeId(null); }}
-                            className={`px-3 max-lg:px-2.5 py-1.5 max-lg:min-h-[44px] text-sm max-lg:text-[13px] font-medium transition-colors ${listFilterMode === m ? "bg-[#303236] text-white" : "text-gray-500 hover:text-gray-900"}`}
+                            aria-pressed={listFilterMode === m}
+                            className={`rounded-md px-3 py-1.5 lg:py-0 max-lg:min-h-[44px] text-sm max-lg:text-[13px] font-semibold transition-colors ${listFilterMode === m ? "bg-white text-blue-600 shadow-sm" : "text-slate-500 hover:text-slate-900"}`}
                           >
                             {m === "month" ? "이번 달" : "오늘"}
                           </button>
@@ -546,7 +531,7 @@ export default function NoticesPreviewPage() {
                           max={listFilterTo}
                           onFocus={() => { setListFilterMode("range"); setSelectedNoticeId(null); }}
                           onChange={(e) => { setListFilterMode("range"); setListFilterFrom(e.target.value); setSelectedNoticeId(null); }}
-                          className={`px-1 lg:px-3 py-1.5 max-lg:min-h-[44px] min-w-0 flex-1 lg:flex-none border rounded-lg text-sm max-lg:text-[11px] max-lg:tracking-tight focus:outline-none transition-colors ${listFilterMode === "range" ? "border-[#303236]" : "border-gray-200"}`}
+                          className={`px-1 lg:px-3 py-1.5 lg:py-0 lg:h-11 max-lg:min-h-[44px] min-w-0 flex-1 lg:flex-none border rounded-lg text-sm max-lg:text-[11px] max-lg:tracking-tight focus:outline-none transition-colors ${listFilterMode === "range" ? "border-[var(--admin-accent)]" : "border-gray-200"}`}
                         />
                         <span className="text-gray-400 text-sm">~</span>
                         <input
@@ -556,57 +541,78 @@ export default function NoticesPreviewPage() {
                           max={todayKst()}
                           onFocus={() => { setListFilterMode("range"); setSelectedNoticeId(null); }}
                           onChange={(e) => { setListFilterMode("range"); setListFilterTo(e.target.value); setSelectedNoticeId(null); }}
-                          className={`px-1 lg:px-3 py-1.5 max-lg:min-h-[44px] min-w-0 flex-1 lg:flex-none border rounded-lg text-sm max-lg:text-[11px] max-lg:tracking-tight focus:outline-none transition-colors ${listFilterMode === "range" ? "border-[#303236]" : "border-gray-200"}`}
+                          className={`px-1 lg:px-3 py-1.5 lg:py-0 lg:h-11 max-lg:min-h-[44px] min-w-0 flex-1 lg:flex-none border rounded-lg text-sm max-lg:text-[11px] max-lg:tracking-tight focus:outline-none transition-colors ${listFilterMode === "range" ? "border-[var(--admin-accent)]" : "border-gray-200"}`}
                         />
                       </div>
+                      {/* 지점 검색 — 항상 열어 둔다 */}
+                      <input
+                        value={storeQuery}
+                        onChange={(e) => setStoreQuery(e.target.value)}
+                        placeholder="지점명 검색"
+                        aria-label="지점명 검색"
+                        className="h-11 w-44 rounded-lg border border-gray-200 bg-white px-3 text-sm focus:border-[var(--admin-accent)] focus:outline-none max-lg:w-full"
+                      />
                     </div>
-                    <div className="grid min-w-0 grid-cols-[112px_minmax(0,1fr)_minmax(0,1fr)] gap-1.5">
-                      <select
-                        value={excelDate}
-                        aria-label="엑셀 다운로드 날짜"
-                        onChange={(e) => setExcelDate(e.target.value)}
-                        className="h-11 min-w-0 border border-[var(--admin-line)] bg-white px-1.5 text-[12px] focus-visible:outline-2 focus-visible:outline-[var(--admin-accent)] lg:h-9"
-                      >
-                        {uniqueDates.map((d) => (
-                          <option key={d} value={d}>{fmtNoticeDate(d)}</option>
-                        ))}
-                      </select>
-                      <button
-                        type="button"
-                        onClick={downloadDateExcel}
-                        disabled={excelDownloading || !excelDate || uniqueDates.length === 0}
-                        className="h-11 whitespace-nowrap bg-[var(--admin-accent)] px-3 text-[13px] font-semibold text-white hover:bg-[var(--admin-accent-hover)] disabled:opacity-50 lg:h-9"
-                      >
-                        {excelDownloading ? "다운로드 중..." : "일자 엑셀 다운"}
+                    <div className="flex flex-wrap items-center justify-end gap-2 max-lg:w-full">
+                      <div className="grid min-w-0 grid-cols-2 items-center gap-2 max-lg:w-full lg:flex">
+                        <h2 className="col-span-2 whitespace-nowrap text-[13px] font-bold text-slate-900">지점별 현황</h2>
+                        <select
+                          value={excelDate}
+                          aria-label="엑셀 다운로드 날짜"
+                          onChange={(e) => setExcelDate(e.target.value)}
+                          className="col-span-2 h-11 min-w-0 rounded-lg border border-[var(--admin-line)] bg-white px-2 text-sm focus-visible:outline-2 focus-visible:outline-[var(--admin-accent)]"
+                        >
+                          {uniqueDates.map((d) => (
+                            <option key={d} value={d}>{fmtNoticeDate(d)}</option>
+                          ))}
+                        </select>
+                        <button
+                          type="button"
+                          onClick={downloadDateExcel}
+                          disabled={excelDownloading || !excelDate || uniqueDates.length === 0}
+                          className="h-11 whitespace-nowrap rounded-lg bg-[var(--admin-accent)] px-3 text-[13px] font-semibold text-white hover:bg-[var(--admin-accent-hover)] disabled:opacity-50"
+                        >
+                          {excelDownloading ? "다운로드 중..." : "일자 엑셀 다운"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setShareOpen(true)}
+                          disabled={!excelDate || uniqueDates.length === 0}
+                          className="h-11 whitespace-nowrap rounded-lg border border-[var(--admin-line)] bg-white px-3 text-[13px] font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+                        >
+                          공유 엑셀 다운
+                        </button>
+                      </div>
+                      <button type="button" onClick={() => setShowRegister((v) => !v)} aria-expanded={showRegister}
+                        className="h-11 max-lg:w-full whitespace-nowrap rounded-lg bg-[var(--admin-accent)] px-5 text-sm font-bold text-white hover:bg-[var(--admin-accent-hover)]">
+                        {showRegister ? "등록 닫기" : "+ 새 공지 등록"}
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => setShareOpen(true)}
-                        disabled={!excelDate || uniqueDates.length === 0}
-                        className="h-11 whitespace-nowrap border border-[var(--admin-line)] bg-white px-3 text-[13px] font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50 lg:h-9"
-                      >
-                        공유 엑셀 다운
-                      </button>
-                      {shareOpen && (
-                        <ShareExcelModal
-                          date={excelDate}
-                          notices={notices
-                            .filter((n) => n.notice_date === excelDate)
-                            .reverse()
-                            .map((n) => ({ id: n.id, name: noticeName(n), storeCount: Math.max(0, (n.store_total ?? 0) - (n.pass_count ?? 0)) }))}
-                          onClose={() => setShareOpen(false)}
-                        />
-                      )}
                     </div>
                   </div>
+                  {showRegister && (
+                    <div className="rounded-xl border border-gray-200 bg-white p-3">
+                      <NoticeProductPicker onCreated={handleNoticeCreated} />
+                    </div>
+                  )}
+                  <div className={`grid items-start gap-4 ${noticeColumns}`}>
+                  {shareOpen && (
+                    <ShareExcelModal
+                      date={excelDate}
+                      notices={notices
+                        .filter((n) => n.notice_date === excelDate)
+                        .reverse()
+                        .map((n) => ({ id: n.id, name: noticeName(n), storeCount: Math.max(0, (n.store_total ?? 0) - (n.pass_count ?? 0)) }))}
+                      onClose={() => setShareOpen(false)}
+                    />
+                  )}
+                  <div className="min-w-0 lg:col-start-1 lg:row-start-1">
                   {displayedNotices.length === 0 && (
                     <div className="py-10 text-center text-sm text-gray-400 bg-white border border-gray-200 rounded-xl">
                       {notices.length === 0 ? "아직 생성된 공지가 없습니다." : "해당 기간에 공지가 없습니다."}
                     </div>
                   )}
-                  {displayedNotices.length > 0 && <div className={`grid items-start ${noticeColumns}`}>
                   {/* 모바일/태블릿: 카드 목록 — 선택한 카드 바로 아래에 지점별 패스 현황을 펼친다 */}
-                  <div className="lg:hidden w-full min-w-0 space-y-3">
+                  <div className="lg:hidden w-full min-w-0 space-y-3 empty:hidden">
                     {displayedNotices.map((n, i) => {
                       const prev = displayedNotices[i - 1];
                       const newDate = !prev || prev.notice_date !== n.notice_date;
@@ -627,7 +633,7 @@ export default function NoticesPreviewPage() {
                               )}
                             </div>
                           )}
-                          <div className={`bg-white border rounded-xl overflow-hidden ${selected ? "border-[#303236]" : "border-gray-200"}`}>
+                          <div className={`bg-white border rounded-xl overflow-hidden ${selected ? "border-[var(--admin-accent)]" : "border-gray-200"}`}>
                             <div className="p-3 cursor-pointer" onClick={() => setSelectedNoticeId(selected ? null : n.id)}>
                               <div className="flex items-center gap-3">
                                 <div
@@ -647,6 +653,11 @@ export default function NoticesPreviewPage() {
                                 <div className="min-w-0 flex-1">
                                   <p className="break-words text-[13px] font-semibold leading-snug text-gray-900">{noticeName(n)}</p>
                                   <div className="mt-1.5 flex items-center gap-2 flex-wrap">
+                                    {n.store_total ? (
+                                      <span className="text-[12px] font-semibold text-gray-500 whitespace-nowrap">
+                                        패스율 {Math.round(((n.pass_count ?? 0) / n.store_total) * 100)}%
+                                      </span>
+                                    ) : null}
                                     <NoticeStatusSelect
                                       noticeId={n.id}
                                       status={n.status}
@@ -654,11 +665,6 @@ export default function NoticesPreviewPage() {
                                         setNotices((prev) => prev.map((x) => (x.id === n.id ? { ...x, status, ...data } : x)))
                                       }
                                     />
-                                    {n.store_total ? (
-                                      <span className="text-[12px] font-semibold text-gray-500 whitespace-nowrap">
-                                        패스율 {Math.round(((n.pass_count ?? 0) / n.store_total) * 100)}%
-                                      </span>
-                                    ) : null}
                                     {n.status === "진행중" && isPastCloseNow(n.close_time || closeTime) && (
                                       <span className="text-[11px] font-semibold text-amber-600 whitespace-nowrap">마감 시각 경과</span>
                                     )}
@@ -690,20 +696,26 @@ export default function NoticesPreviewPage() {
                             </div>
                             {selected && (
                               <div className="border-t border-gray-100 p-3 space-y-3 bg-gray-50">
-                                <NoticeStatusLine
+                                <PassEntriesTable
                                   noticeId={n.id}
-                                  productName={noticeName(n)}
-                                  status={n.status}
-                                  openedAt={n.opened_at}
-                                  closedAt={n.closed_at}
-                                  openTime={n.open_time ?? null}
-                                  closeTime={n.close_time ?? null}
-                                  pastCloseHint={isPastCloseNow(n.close_time || closeTime)}
-                                  onChanged={(status, data) =>
-                                    setNotices((prev) => prev.map((x) => (x.id === n.id ? { ...x, status, ...data } : x)))
+                                  noticeDate={n.notice_date}
+                                  query={storeQuery}
+                                  header={
+                                    <NoticeStatusLine
+                                      noticeId={n.id}
+                                      productName={noticeName(n)}
+                                      status={n.status}
+                                      openedAt={n.opened_at}
+                                      closedAt={n.closed_at}
+                                      openTime={n.open_time ?? null}
+                                      closeTime={n.close_time ?? null}
+                                      pastCloseHint={isPastCloseNow(n.close_time || closeTime)}
+                                      onChanged={(status, data) =>
+                                        setNotices((prev) => prev.map((x) => (x.id === n.id ? { ...x, status, ...data } : x)))
+                                      }
+                                    />
                                   }
                                 />
-                                <PassEntriesTable noticeId={n.id} noticeDate={n.notice_date} />
                               </div>
                             )}
                           </div>
@@ -713,18 +725,18 @@ export default function NoticesPreviewPage() {
                   </div>
 
                   <div
-                    className="hidden max-h-[max(12rem,calc(100dvh-16rem))] min-w-0 overflow-auto border border-gray-200 bg-white focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[var(--admin-accent)] lg:block"
+                    className={`${displayedNotices.length ? "lg:block" : ""} hidden max-h-[max(12rem,calc(100dvh-16rem))] min-w-0 overflow-auto rounded-xl border border-gray-200 bg-white focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[var(--admin-accent)] `}
                     role="region"
                     aria-label="공지 목록"
                     tabIndex={0}
                   >
                     <table className="w-full">
-                      <thead className="sticky top-0 z-10 !bg-[#303236] shadow-[0_1px_0_var(--admin-line)]">
+                      <thead className="sticky top-0 z-10 !bg-slate-50 shadow-[0_1px_0_var(--admin-line)]">
                         <tr>
-                          <th scope="col" className="!bg-[#303236] !text-white w-[1%] min-w-[120px] whitespace-nowrap px-5 py-1.5 text-[14px] font-bold text-white">공지일자</th>
-                          <th scope="col" className="!bg-[#303236] !text-white px-5 py-1.5 text-[14px] font-bold text-white">상품명</th>
-                          <th scope="col" className="!bg-[#303236] !text-white w-[1%] whitespace-nowrap px-5 py-1.5 text-[14px] font-bold text-white">상태</th>
-                          <th scope="col" className="!bg-[#303236] !text-white w-[1%] whitespace-nowrap px-5 py-1.5 text-[14px] font-bold text-white">관리</th>
+                          <th scope="col" className="!bg-slate-50 !text-slate-500 w-[1%] min-w-[120px] whitespace-nowrap px-3 py-3 text-[13px] font-bold">공지일자</th>
+                          <th scope="col" className="!bg-slate-50 !text-slate-500 px-3 py-3 text-[13px] font-bold">상품명</th>
+                          <th scope="col" className="!bg-slate-50 !text-slate-500 w-[1%] whitespace-nowrap px-3 py-3 text-[13px] font-bold">상태</th>
+                          <th scope="col" className="!bg-slate-50 !text-slate-500 w-[1%] whitespace-nowrap px-3 py-3 text-[13px] font-bold">관리</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-gray-100">
@@ -742,17 +754,17 @@ export default function NoticesPreviewPage() {
                             key={n.id}
                             onClick={() => setSelectedNoticeId(n.id)}
                             className={`cursor-pointer transition-colors ${
-                              selectedNoticeId === n.id ? "bg-gray-50" : "hover:bg-gray-50"
+                              selectedNoticeId === n.id ? "bg-blue-50 shadow-[inset_4px_0_0_var(--admin-accent)]" : "hover:bg-gray-50"
                             }`}
                           >
                             {ni === 0 && (
                               <td
                                 rowSpan={items.length}
-                                className="px-5 py-3 align-top border-r border-gray-100"
+                                className="px-3 py-3 align-middle"
                                 onClick={(e) => e.stopPropagation()}
                               >
                                 <div className="flex flex-col gap-2">
-                                  <span className="text-[14px] text-gray-500 font-mono whitespace-nowrap">{fmtNoticeDate(date)}{date > todayKst() && " 예약"}</span>
+                                  <span className="text-[13px] text-gray-500 whitespace-nowrap">{fmtNoticeDate(date)}{date > todayKst() && " 예약"}</span>
                                   {items.some((x) => x.status === "진행중") && (
                                     <button
                                       onClick={() => handleCloseByDate(date)}
@@ -765,11 +777,11 @@ export default function NoticesPreviewPage() {
                                 </div>
                               </td>
                             )}
-                            <td data-align-start className="px-5 py-3 text-[15px] font-semibold leading-snug text-gray-900">
+                            <td data-align-start className="px-3 py-2 text-[14px] font-bold leading-snug text-gray-900">
                               <div className="flex items-center gap-3">
                                 <div
                                   // 가로형은 표준 비율(640:451)로 잘리지 않게, 세로형은 가로로 넓은 박스에 위쪽 기준으로 보여준다.
-                                  className={`flex-shrink-0 rounded-md overflow-hidden border border-gray-100 bg-gray-50 ${n.temp_image_portrait ? "w-44 h-20" : "w-44"}`}
+                                  className={`flex-shrink-0 rounded-md overflow-hidden border border-gray-100 bg-gray-50 ${n.temp_image_portrait ? "h-12 w-12" : "w-16"}`}
                                   style={n.temp_image_portrait ? undefined : { aspectRatio: noticeCoverAspect(false) }}
                                 >
                                   {noticeImage(n) && (
@@ -792,7 +804,7 @@ export default function NoticesPreviewPage() {
                                     const openDiff = !!openVal && !!scheduleDefaults && openVal !== scheduleDefaults.openTime;
                                     const closeDiff = !!closeVal && !!scheduleDefaults && closeVal !== scheduleDefaults.closeTime;
                                     return (
-                                      <div className="mt-1 text-[13px] font-medium text-gray-500 whitespace-nowrap">
+                                      <div className="mt-0.5 text-[12px] font-medium text-gray-500">
                                         <span className={openDiff ? diff : ""}><ModeClock mode={n.status === "대기" ? null : n.open_mode} />오픈 {openVal || "—"}</span>
                                         <span className="mx-1.5 text-gray-300">|</span>
                                         <span className={closeDiff ? diff : ""}><ModeClock mode={n.status === "마감" ? n.close_mode : null} />마감 {closeVal || "—"}</span>
@@ -802,23 +814,25 @@ export default function NoticesPreviewPage() {
                                 </div>
                               </div>
                             </td>
-                            <td className="px-5 py-3 whitespace-nowrap text-center">
+                            <td className="px-3 py-2 whitespace-nowrap text-center">
                               <div className="flex flex-col items-center gap-1">
-                                <NoticeStatusSelect
-                                  noticeId={n.id}
-                                  status={n.status}
-                                  onChanged={(status, data) =>
-                                    setNotices((prev) => prev.map((x) => (x.id === n.id ? { ...x, status, ...data } : x)))
-                                  }
-                                />
-                                {n.store_total ? (
-                                  <span
-                                    className="text-[12px] font-semibold text-gray-500 whitespace-nowrap"
-                                    title={`${n.store_total}개 지점 중 ${n.pass_count ?? 0}개 지점 패스`}
-                                  >
-                                    패스율 {Math.round(((n.pass_count ?? 0) / n.store_total) * 100)}%
-                                  </span>
-                                ) : null}
+                                <div className="flex items-center gap-2">
+                                  {n.store_total ? (
+                                    <span className="flex items-center gap-1.5" title={`${n.store_total}개 지점 중 ${n.pass_count ?? 0}개 지점 패스`}>
+                                      <span className="h-1.5 w-16 overflow-hidden rounded-full bg-slate-200">
+                                        <span className="block h-full rounded-full bg-blue-600" style={{ width: `${Math.round(((n.pass_count ?? 0) / n.store_total) * 100)}%` }} />
+                                      </span>
+                                      <span className="text-[12px] font-semibold text-gray-500">패스 {Math.round(((n.pass_count ?? 0) / n.store_total) * 100)}%</span>
+                                    </span>
+                                  ) : null}
+                                  <NoticeStatusSelect
+                                    noticeId={n.id}
+                                    status={n.status}
+                                    onChanged={(status, data) =>
+                                      setNotices((prev) => prev.map((x) => (x.id === n.id ? { ...x, status, ...data } : x)))
+                                    }
+                                  />
+                                </div>
                                 {n.status === "진행중" && isPastCloseNow(n.close_time || closeTime) && (
                                   <span className="text-[11px] font-semibold text-amber-600 whitespace-nowrap" title="마감 시각이 지났습니다. 자동 마감 처리를 기다리는 중입니다.">
                                     마감 시각 경과
@@ -826,14 +840,14 @@ export default function NoticesPreviewPage() {
                                 )}
                               </div>
                             </td>
-                            <td className="px-5 py-3 text-center whitespace-nowrap">
-                              <div className="inline-flex flex-col gap-1.5 min-w-[72px]">
+                            <td className="px-3 py-2 text-center whitespace-nowrap">
+                              <div className="inline-flex gap-1.5">
                                 <button
                                   onClick={(e) => {
                                     e.stopPropagation();
                                     setEditingTempNotice(n);
                                   }}
-                                  className="px-3 py-1.5 text-[13px] font-semibold text-gray-600 border border-gray-300 rounded-lg hover:border-[#303236] hover:text-[#303236]"
+                                  className="px-3 py-1.5 text-[13px] font-semibold text-gray-600 border border-gray-300 rounded-lg hover:border-blue-400 hover:text-blue-600"
                                 >
                                   수정
                                 </button>
@@ -857,24 +871,32 @@ export default function NoticesPreviewPage() {
                       </tbody>
                     </table>
                   </div>
+                  </div>
 
-                  <div className="hidden min-w-0 space-y-3 lg:block">
-                    {selectedNotice ? (
+                  <div className="hidden min-w-0 space-y-3 lg:col-start-2 lg:row-start-1 lg:block">
+                    {selectedNotice && displayedNotices.length > 0 ? (
                       <>
-                        <NoticeStatusLine
+                        <PassEntriesTable
                           noticeId={selectedNotice.id}
-                          productName={noticeName(selectedNotice)}
-                          status={selectedNotice.status}
-                          openedAt={selectedNotice.opened_at}
-                          closedAt={selectedNotice.closed_at}
-                          openTime={selectedNotice.open_time ?? null}
-                          closeTime={selectedNotice.close_time ?? null}
-                          pastCloseHint={isPastCloseNow(selectedNotice.close_time || closeTime)}
-                          onChanged={(status, data) =>
-                            setNotices((prev) => prev.map((n) => (n.id === selectedNotice.id ? { ...n, status, ...data } : n)))
+                          noticeDate={selectedNotice.notice_date}
+                          query={storeQuery}
+                          header={
+                            <NoticeStatusLine
+                              noticeId={selectedNotice.id}
+                              productName={noticeName(selectedNotice)}
+                              hideTimes
+                              status={selectedNotice.status}
+                              openedAt={selectedNotice.opened_at}
+                              closedAt={selectedNotice.closed_at}
+                              openTime={selectedNotice.open_time ?? null}
+                              closeTime={selectedNotice.close_time ?? null}
+                              pastCloseHint={isPastCloseNow(selectedNotice.close_time || closeTime)}
+                              onChanged={(status, data) =>
+                                setNotices((prev) => prev.map((n) => (n.id === selectedNotice.id ? { ...n, status, ...data } : n)))
+                              }
+                            />
                           }
                         />
-                        <PassEntriesTable noticeId={selectedNotice.id} noticeDate={selectedNotice.notice_date} />
                       </>
                     ) : (
                       <div className="py-16 text-center text-sm text-gray-400 bg-white border border-gray-200 rounded-xl">
@@ -882,12 +904,12 @@ export default function NoticesPreviewPage() {
                       </div>
                     )}
                   </div>
-                  </div>}
+                  </div>
                 </>
               )}
             </div>
           ) : (
-            <div className="flex-1 bg-white border border-gray-200 rounded-xl overflow-hidden" style={{ height: "85vh" }}>
+            <div className="w-full bg-white border border-gray-200 rounded-xl overflow-hidden" style={{ height: "85vh" }}>
               {currentSrc && <iframe key={currentSrc} src={currentSrc} className="w-full h-full border-0" title={adminTab} />}
             </div>
           )}
@@ -950,7 +972,7 @@ export default function NoticesPreviewPage() {
                 {reregShowCustom && (
                   <input value={reregBadge} onChange={(e) => setReregBadge(e.target.value)}
                     placeholder="뱃지 내용 입력 (예: 한정수량)" maxLength={10}
-                    className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-[#303236]" />
+                    className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-blue-600" />
                 )}
               </div>
 
@@ -972,7 +994,7 @@ export default function NoticesPreviewPage() {
               <div>
                 <label className="block text-sm font-semibold text-gray-600 mb-1.5">상품명</label>
                 <input value={reregName} onChange={(e) => setReregName(e.target.value)}
-                  className="w-full border border-gray-200 rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:border-[#303236]" />
+                  className="w-full border border-gray-200 rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:border-blue-600" />
               </div>
 
               {/* 상품설명(태그라인) */}
@@ -1073,7 +1095,7 @@ export default function NoticesPreviewPage() {
                   type="time"
                   value={editOpenTime}
                   onChange={(e) => setEditOpenTime(e.target.value)}
-                  className="w-full border border-gray-200 rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:border-[#303236]"
+                  className="w-full border border-gray-200 rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:border-blue-600"
                 />
               </div>
               <div>
@@ -1082,7 +1104,7 @@ export default function NoticesPreviewPage() {
                   type="time"
                   value={editCloseTime}
                   onChange={(e) => setEditCloseTime(e.target.value)}
-                  className="w-full border border-gray-200 rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:border-[#303236]"
+                  className="w-full border border-gray-200 rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:border-blue-600"
                 />
               </div>
             </div>

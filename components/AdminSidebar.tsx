@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useAdminUI } from "./admin-ui-context";
+import SuperBadge from "./admin/SuperBadge";
 import { TOPBAR_ENABLED_EVENT } from "@/lib/topbar";
 import { SUPPORT_CHANGED_EVENT } from "@/lib/branch-support";
 
@@ -19,7 +20,7 @@ function PendingDot() {
   );
 }
 
-export type NavLeaf = { label: string; href: string; exact?: boolean; relatedPath?: string; newTab?: boolean; icon: ReactNode; superAdminOnly?: boolean };
+export type NavLeaf = { label: string; href: string; exact?: boolean; relatedPath?: string; newTab?: boolean; hidden?: boolean; icon: ReactNode; superAdminOnly?: boolean };
 export type NavDropdown = { label: string; icon: ReactNode; children: NavLeaf[]; superAdminOnly?: boolean };
 export type NavItem = NavLeaf | NavDropdown;
 export type NavGroup = { label: string; items: NavItem[]; superAdminOnly?: boolean };
@@ -29,9 +30,164 @@ export function isDropdown(item: NavItem): item is NavDropdown {
 }
 
 export const navGroups: NavGroup[] = [
-  // ── 1. 사이트관리 (디자인·UI 변경 요소 전체 통합: 메인 배치·메뉴바·팝업·탑바·푸터·콘텐츠 페이지) ──
   {
-    label: "사이트관리",
+    label: "지점 운영",
+    items: [
+      {
+        label: "입고스케쥴",
+        href: "/admin/arrival",
+        icon: (
+          <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+          </svg>
+        ),
+      },
+      {
+        label: "출고패스",
+        href: "/admin/pass",
+        icon: (
+          <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24" aria-hidden="true">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M9 5H5v16h14V5h-4M9 3h6v4H9zM8 14l3 3 5-6" />
+          </svg>
+        ),
+      },
+      {
+        label: "지점 마케팅 지원",
+        href: "/admin/marketing-support",
+        icon: (
+          <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24" aria-hidden="true">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M11 5.882V19.24a1.76 1.76 0 01-3.417.592l-2.147-6.15M18 13a3 3 0 100-6M5.436 13.683A4.001 4.001 0 017 6h1.832c4.1 0 7.625-1.234 9.168-3v14c-1.543-1.766-5.067-3-9.168-3H7a3.988 3.988 0 01-1.564-.317z" />
+          </svg>
+        ),
+      },
+      {
+        label: "매장 관리",
+        href: "/admin/stores",
+        exact: true,
+        icon: (
+          <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+          </svg>
+        ),
+      },
+    ],
+  },
+  {
+    label: "상품·주문",
+    items: [
+      {
+        label: "제품 목록",
+        href: "/admin/products",
+        icon: (
+          <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
+          </svg>
+        ),
+      },
+      {
+        label: "운영 브랜드",
+        href: "/admin/catalog/brands",
+        exact: true,
+        icon: (
+          <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M6 6.878V6a2.25 2.25 0 012.25-2.25h7.5A2.25 2.25 0 0118 6v.878m-12 0c.235-.083.487-.128.75-.128h10.5c.263 0 .515.045.75.128m-12 0A2.25 2.25 0 004.5 9v.878m13.5-3A2.25 2.25 0 0119.5 9v.878m0 0a2.246 2.246 0 00-.75-.128H5.25c-.263 0-.515.045-.75.128m15 0A2.25 2.25 0 0121 12v6a2.25 2.25 0 01-2.25 2.25H5.25A2.25 2.25 0 013 18v-6c0-.98.626-1.813 1.5-2.122" />
+          </svg>
+        ),
+      },
+    ],
+  },
+  {
+    label: "고객",
+    items: [
+      {
+        label: "고객 문의",
+        href: "/admin/inquiries",
+        exact: true,
+        icon: (
+          <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+          </svg>
+        ),
+      },
+      {
+        label: "회원 관리",
+        href: "/admin/members",
+        exact: true,
+        icon: (
+          <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
+          </svg>
+        ),
+      },
+    ],
+  },
+  {
+    label: "마케팅",
+    superAdminOnly: true,
+    items: [
+      {
+        label: "프로모션",
+        href: "/admin/promotions/entries",
+        relatedPath: "/admin/promotions",
+        icon: (
+          <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24" aria-hidden="true">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M8 5H5v15h14V5h-3M9 3h6v4H9zM8 13l3 3 5-5" />
+          </svg>
+        ),
+      },
+      {
+        label: "안내 관리",
+        href: "/admin/promotions/guide",
+        hidden: true,
+        icon: (
+          <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24" aria-hidden="true">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M5 3h9l5 5v13H5zM14 3v6h5M8 13h8m-8 4h8" />
+          </svg>
+        ),
+      },
+      {
+        label: "마케팅/분석",
+        href: "/admin/analytics",
+        exact: true,
+        icon: (
+          <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z" /><path strokeLinecap="round" strokeLinejoin="round" d="M20.488 9H15V3.512A9.025 9.025 0 0120.488 9z" />
+          </svg>
+        ),
+      },
+      {
+        label: "홍보물 제작",
+        href: "/admin/print-studio",
+        newTab: true,
+        icon: (
+          <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24" aria-hidden="true">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M7 8V3h10v5M7 17H5a2 2 0 01-2-2v-5a2 2 0 012-2h14a2 2 0 012 2v5a2 2 0 01-2 2h-2M7 14h10v7H7zM17 11h.01" />
+          </svg>
+        ),
+      },
+      {
+        label: "댓글추첨기",
+        href: "/admin/analytics?tab=giveaway",
+        icon: (
+          <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24" aria-hidden="true">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M12 8v13m0-13V6a2 2 0 112 2h-2zm0 0V5.5A2.5 2.5 0 109.5 8H12zm-7 4h14M5 12a2 2 0 110-4h14a2 2 0 110 4M5 12v7a2 2 0 002 2h10a2 2 0 002-2v-7" />
+          </svg>
+        ),
+      },
+      {
+        label: "메이트 관리",
+        href: "/admin/mate",
+        icon: (
+          <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24" aria-hidden="true">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M13 7a4 4 0 11-8 0 4 4 0 018 0zM3 21v-1a6 6 0 0112 0v1M16 11l2 2 4-4" />
+          </svg>
+        ),
+      },
+    ],
+  },
+  {
+    label: "사이트 관리",
+    superAdminOnly: true,
     items: [
       {
         label: "메인 관리",
@@ -75,184 +231,10 @@ export const navGroups: NavGroup[] = [
           </svg>
         ),
       },
-    ],
-  },
-  // ── 3. 브랜드 관리 ───────────────────────────────────────────────────────
-  {
-    label: "브랜드 관리",
-    items: [
-      {
-        label: "브랜드 관리",
-        href: "/admin/catalog/brands",
-        exact: true,
-        icon: (
-          <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" d="M6 6.878V6a2.25 2.25 0 012.25-2.25h7.5A2.25 2.25 0 0118 6v.878m-12 0c.235-.083.487-.128.75-.128h10.5c.263 0 .515.045.75.128m-12 0A2.25 2.25 0 004.5 9v.878m13.5-3A2.25 2.25 0 0119.5 9v.878m0 0a2.246 2.246 0 00-.75-.128H5.25c-.263 0-.515.045-.75.128m15 0A2.25 2.25 0 0121 12v6a2.25 2.25 0 01-2.25 2.25H5.25A2.25 2.25 0 013 18v-6c0-.98.626-1.813 1.5-2.122" />
-          </svg>
-        ),
-      },
-    ],
-  },
-  // ── 3-1. 지점/상품관리 ─────────────────────────────────────────────────
-  {
-    label: "지점/상품관리",
-    items: [
-      {
-        label: "입고스케쥴",
-        href: "/admin/arrival",
-        icon: (
-          <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-          </svg>
-        ),
-      },
-      {
-        label: "출고패스",
-        href: "/admin/pass",
-        icon: (
-          <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24" aria-hidden="true">
-            <path strokeLinecap="round" strokeLinejoin="round" d="M9 5H5v16h14V5h-4M9 3h6v4H9zM8 14l3 3 5-6" />
-          </svg>
-        ),
-      },
-      {
-        label: "지점 마케팅 지원",
-        href: "/admin/marketing-support",
-        icon: (
-          <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24" aria-hidden="true">
-            <path strokeLinecap="round" strokeLinejoin="round" d="M11 5.882V19.24a1.76 1.76 0 01-3.417.592l-2.147-6.15M18 13a3 3 0 100-6M5.436 13.683A4.001 4.001 0 017 6h1.832c4.1 0 7.625-1.234 9.168-3v14c-1.543-1.766-5.067-3-9.168-3H7a3.988 3.988 0 01-1.564-.317z" />
-          </svg>
-        ),
-      },
-      {
-        label: "제품 목록",
-        href: "/admin/products",
-        icon: (
-          <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
-          </svg>
-        ),
-      },
-      {
-        label: "단체주문 관리",
-        href: "/admin/uniform",
-        exact: true,
-        icon: (
-          <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24" aria-hidden="true">
-            <path strokeLinecap="round" strokeLinejoin="round" d="M9 4 4 7l2 4 2-1v10h8V10l2 1 2-4-5-3a3 3 0 01-6 0z" />
-          </svg>
-        ),
-      },
-      {
-        label: "홍보물 제작",
-        href: "/admin/print-studio",
-        newTab: true,
-        icon: (
-          <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24" aria-hidden="true">
-            <path strokeLinecap="round" strokeLinejoin="round" d="M7 8V3h10v5M7 17H5a2 2 0 01-2-2v-5a2 2 0 012-2h14a2 2 0 012 2v5a2 2 0 01-2 2h-2M7 14h10v7H7zM17 11h.01" />
-          </svg>
-        ),
-      },
-    ],
-  },
-  // ── 4. 스토어 관리 ────────────────────────────────────────────────────────
-  {
-    label: "스토어 관리",
-    items: [
-      {
-        label: "스토어 관리",
-        href: "/admin/stores",
-        exact: true,
-        icon: (
-          <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
-          </svg>
-        ),
-      },
-    ],
-  },
-  // ── 5. 고객 문의 (하위 페이지 편집은 /admin/inquiries 안의 탭으로 이동) ──
-  {
-    label: "고객 문의",
-    items: [
-      {
-        label: "문의 관리",
-        href: "/admin/inquiries",
-        exact: true,
-        icon: (
-          <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
-          </svg>
-        ),
-      },
-    ],
-  },
-  {
-    label: "프로모션",
-    items: [
-      {
-        label: "프로모션",
-        href: "/admin/promotions/entries",
-        icon: (
-          <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24" aria-hidden="true">
-            <path strokeLinecap="round" strokeLinejoin="round" d="M8 5H5v15h14V5h-3M9 3h6v4H9zM8 13l3 3 5-5" />
-          </svg>
-        ),
-      },
-      {
-        label: "안내 관리",
-        href: "/admin/promotions/guide",
-        icon: (
-          <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24" aria-hidden="true">
-            <path strokeLinecap="round" strokeLinejoin="round" d="M5 3h9l5 5v13H5zM14 3v6h5M8 13h8m-8 4h8" />
-          </svg>
-        ),
-      },
-    ],
-  },
-  // ── 6. 마케팅/분석 ────────────────────────────────────────────────────────
-  {
-    label: "마케팅/분석",
-    items: [
-      {
-        label: "마케팅/분석",
-        href: "/admin/analytics",
-        exact: true,
-        relatedPath: "/admin/mate",
-        icon: (
-          <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" d="M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z" /><path strokeLinecap="round" strokeLinejoin="round" d="M20.488 9H15V3.512A9.025 9.025 0 0120.488 9z" />
-          </svg>
-        ),
-      },
-    ],
-  },
-  // ── 8. 회원 관리 ──────────────────────────────────────────────────────────
-  {
-    label: "회원 관리",
-    items: [
-      {
-        label: "회원 관리",
-        href: "/admin/members",
-        exact: true,
-        icon: (
-          <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
-          </svg>
-        ),
-      },
-    ],
-  },
-  // ── 시스템 관리 (Vercel·DB 상태, 오류 수정 내역) ───────────────────────────
-  {
-    label: "시스템 관리",
-    superAdminOnly: true,
-    items: [
       {
         label: "시스템 관리",
         href: "/admin/system",
         exact: true,
-        superAdminOnly: true,
         icon: (
           <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24">
             <ellipse cx="12" cy="5" rx="9" ry="3" />
@@ -263,11 +245,20 @@ export const navGroups: NavGroup[] = [
       },
     ],
   },
-  // ── 마지막. 비활성 기능 (현재 사용하지 않는 기능 모음) ──────────────────────
   {
     label: "비활성 기능",
     superAdminOnly: true,
     items: [
+      {
+        label: "단체주문 관리",
+        href: "/admin/uniform",
+        exact: true,
+        icon: (
+          <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24" aria-hidden="true">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M9 4 4 7l2 4 2-1v10h8V10l2 1 2-4-5-3a3 3 0 01-6 0z" />
+          </svg>
+        ),
+      },
       {
         label: "인플루언서 허브",
         href: "/admin/influencer-hub",
@@ -296,18 +287,27 @@ export const navGroups: NavGroup[] = [
           </svg>
         ),
       },
-      {
-        label: "스튜디오(티셔츠 꾸미기)",
-        href: "/admin/studio",
-        icon: (
-          <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01" />
-          </svg>
-        ),
-      },
     ],
   },
 ];
+
+/** S관리자에게만 보이는 주소인지 — 메뉴의 superAdminOnly 설정 + 일부 탭 */
+const SUPER_ONLY_TABS = [
+  "/admin/analytics?tab=giveaway",
+  "/admin/analytics?tab=nav",
+  "/admin/analytics?tab=pixels",
+  "/admin/members?tab=logs",
+];
+const SUPER_ONLY_PATHS = navGroups.flatMap((group) => group.items
+  .filter((item) => group.superAdminOnly || item.superAdminOnly)
+  .flatMap((item) => (isDropdown(item) ? item.children : [item]))
+  .map((leaf) => leaf.href));
+
+export function isSuperOnlyHref(href: string): boolean {
+  if (SUPER_ONLY_TABS.includes(href)) return true;
+  const path = href.split("?")[0];
+  return SUPER_ONLY_PATHS.some((p) => path === p || path.startsWith(p + "/"));
+}
 
 /** 새 창(target=_blank)으로 열리는 메뉴임을 알리는 작은 아이콘 — 상단 헤더의 "사이트 미리보기"와 동일한 모양 */
 function ExternalLinkIcon() {
@@ -337,7 +337,7 @@ function LeafRow({
   fav,
   onToggleFav,
   status,
-  dot,
+  dot, plain, hideSuper,
 }: {
   leaf: NavLeaf;
   active: boolean;
@@ -345,6 +345,8 @@ function LeafRow({
   onToggleFav: () => void;
   status?: boolean; // 켜고 끄는 기능의 현재 상태 — 있으면 ON/OFF 배지 표시
   dot?: boolean;
+  plain?: boolean; // 그룹 안 하위 메뉴는 아이콘 없이 글자만
+  hideSuper?: boolean; // 대메뉴에 S 배지가 있으면 하위 메뉴에는 생략
 }) {
   return (
     <div className="group/leaf relative flex items-center">
@@ -352,21 +354,21 @@ function LeafRow({
         href={leaf.href}
         target={leaf.newTab ? "_blank" : undefined}
         rel={leaf.newTab ? "noopener noreferrer" : undefined}
-        className={`flex-1 min-w-0 flex items-center gap-3 pl-4 pr-9 py-2.5 rounded-lg text-[13.5px] font-medium transition-all ${
+        aria-current={active ? "page" : undefined}
+        className={`flex-1 min-w-0 flex items-center gap-2.5 pl-3 pr-9 py-2 rounded-lg text-[13.5px] transition-colors ${
           active
-            ? "bg-[#1d4ed8] text-white shadow-md shadow-blue-900/30"
-            : "text-slate-400 hover:text-white hover:bg-white/8"
+            ? "bg-blue-50 text-blue-700 font-bold"
+            : "text-slate-700 font-medium hover:bg-slate-100"
         }`}
       >
-        <span className={`flex-shrink-0 ${active ? "text-white" : "text-slate-500"}`}>{leaf.icon}</span>
+        {!plain && <span className={`flex-shrink-0 ${active ? "text-blue-600" : "text-slate-400"}`}>{leaf.icon}</span>}
         <span className="truncate">{leaf.label}</span>
+        {!hideSuper && isSuperOnlyHref(leaf.href) && <SuperBadge />}
         {leaf.newTab && <ExternalLinkIcon />}
         {dot && <PendingDot />}
         {status !== undefined && (
           <span className={`flex-shrink-0 px-1.5 py-px rounded text-[10px] font-bold tracking-wide leading-4 ${
-            status
-              ? active ? "bg-white/25 text-white" : "bg-emerald-500/15 text-emerald-400"
-              : active ? "bg-black/20 text-white/70" : "bg-slate-500/20 text-slate-400"
+            status ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-500"
           }`}>
             {status ? "ON" : "OFF"}
           </span>
@@ -379,8 +381,8 @@ function LeafRow({
         aria-label={fav ? "즐겨찾기 해제" : "즐겨찾기 추가"}
         className={`absolute right-2 p-1 rounded transition-opacity ${
           fav
-            ? "opacity-100 text-amber-400 hover:text-amber-300"
-            : "opacity-0 group-hover/leaf:opacity-100 text-slate-500 hover:text-amber-400"
+            ? "opacity-100 text-amber-500 hover:text-amber-600"
+            : "opacity-0 group-hover/leaf:opacity-100 focus-visible:opacity-100 text-slate-400 hover:text-amber-500"
         }`}
       >
         <StarIcon filled={fav} />
@@ -435,241 +437,90 @@ export default function AdminSidebar({ superAdmin: superAdminProp }: { superAdmi
   // S관리자 전용 그룹/항목 필터
   const visibleNavGroups = navGroups.filter(g => !g.superAdminOnly || superAdmin);
 
-  // 현재 활성 항목이 속한 그룹 계산
-  const activeGroup = (() => {
-    for (const group of visibleNavGroups) {
-      for (const item of group.items) {
-        if (isDropdown(item)) {
-          if (item.children.some((c) => isLeafActive(c, pathname, searchStr))) return group.label;
-        } else if (isLeafActive(item, pathname, searchStr)) {
-          return group.label;
-        }
-      }
-    }
-    return null;
-  })();
-
-  // 아코디언: 한 번에 한 그룹만 펼침
-  const [openGroup, setOpenGroup] = useState<string | null>(activeGroup);
-  // 활성 자식을 가진 드롭다운 펼침
-  const [openDropdowns, setOpenDropdowns] = useState<Set<string>>(new Set());
-
-  useEffect(() => {
-    if (activeGroup) setOpenGroup(activeGroup);
-    const dd = new Set<string>();
-    for (const group of visibleNavGroups) {
-      for (const item of group.items) {
-        if (isDropdown(item) && item.children.some((c) => isLeafActive(c, pathname, searchStr))) {
-          dd.add(item.label);
-        }
-      }
-    }
-    setOpenDropdowns(dd);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pathname, searchStr]);
-
-  const toggleGroup = (label: string) =>
-    setOpenGroup((prev) => (prev === label ? null : label));
-
-  const toggleDropdown = (label: string) =>
-    setOpenDropdowns((prev) => {
-      const next = new Set(prev);
-      if (next.has(label)) next.delete(label);
-      else next.add(label);
-      return next;
-    });
+  // 큰 분류만 보여주고, 누른 분류(또는 지금 화면이 속한 분류) 하나만 펼친다.
+  const leavesOf = (group: NavGroup) => group.items
+    .filter((item) => !item.superAdminOnly || superAdmin)
+    .flatMap((item) => (isDropdown(item) ? item.children : [item]))
+    .filter((leaf) => !leaf.hidden);
+  const activeGroup = visibleNavGroups.find(g => leavesOf(g).some(l => isLeafActive(l, pathname, searchStr)))?.label ?? null;
+  const [picked, setPicked] = useState<{ path: string; label: string | null } | null>(null);
+  const openGroup = picked?.path === pathname ? picked.label : activeGroup;
 
   // 즐겨찾기 메뉴 메타 해석
   const favoriteLeaves = favorites
     .map((href) => getNavLeafByHref(href))
-    .filter((l): l is NavLeaf => Boolean(l));
+    .filter((l): l is NavLeaf => Boolean(l))
+    // 즐겨찾기는 계정끼리 공유되므로, S관리자 전용 메뉴는 여기서도 걸러낸다.
+    .filter((leaf) => superAdmin || !isSuperOnlyHref(leaf.href));
+
+  const renderLeaf = (leaf: NavLeaf, fav: boolean, plain = false, hideSuper = false) => (
+    <LeafRow
+      key={leaf.href}
+      leaf={leaf}
+      active={isLeafActive(leaf, pathname, searchStr)}
+      fav={fav}
+      onToggleFav={() => toggleFavorite(leaf.href)}
+      status={statusOf(leaf.href)}
+      dot={dotOf(leaf.href)}
+      plain={plain}
+      hideSuper={hideSuper}
+    />
+  );
+  const headingCls = "px-3 pb-1 pt-4 text-[11px] font-bold tracking-wider text-slate-400";
 
   return (
-    <aside className={`w-52 flex-shrink-0 bg-[#0f172a] min-h-full flex flex-col ${pathname.startsWith("/admin/promotions/") ? "max-sm:hidden" : ""}`}>
-      <nav className="flex-1 py-4 overflow-y-auto">
-        {/* 대시보드 (홈) */}
-        <div className="px-3 mb-2">
-          <Link
-            href="/admin"
-            className={`flex items-center gap-3 px-4 py-2.5 rounded-lg text-[13.5px] font-semibold transition-all ${
-              pathname === "/admin"
-                ? "bg-[#1d4ed8] text-white shadow-md shadow-blue-900/30"
-                : "text-slate-300 hover:text-white hover:bg-white/8"
-            }`}
-          >
-            <svg className="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
-            </svg>
-            대시보드
-          </Link>
-        </div>
+    <aside className={`w-56 sm:w-64 flex-shrink-0 bg-white border-r border-[var(--admin-line)] min-h-full flex flex-col ${pathname.startsWith("/admin/promotions/") ? "max-sm:hidden" : ""}`}>
+      <nav aria-label="관리자 메뉴" className="flex-1 px-3 py-3 overflow-y-auto">
+        <Link
+          href="/admin"
+          aria-current={pathname === "/admin" ? "page" : undefined}
+          className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13.5px] transition-colors ${
+            pathname === "/admin" ? "bg-blue-50 text-blue-700 font-bold" : "text-slate-700 font-medium hover:bg-slate-100"
+          }`}
+        >
+          <svg className={`w-5 h-5 flex-shrink-0 ${pathname === "/admin" ? "text-blue-600" : "text-slate-400"}`} fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24" aria-hidden="true">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M4 4h7v9H4zM13 4h7v5h-7zM13 11h7v9h-7zM4 15h7v5H4z" />
+          </svg>
+          대시보드
+        </Link>
 
-        {/* 즐겨찾기 */}
         {favoriteLeaves.length > 0 && (
-          <div className="mb-3 px-3">
-            <p className="px-3 pt-2 pb-2 text-[10px] font-bold text-amber-400/80 uppercase tracking-[0.18em] flex items-center gap-1.5">
-              <StarIcon filled />
-              즐겨찾기
-            </p>
-            <div className="space-y-0.5">
-              {favoriteLeaves.map((leaf) => (
-                <LeafRow
-                  key={leaf.href}
-                  leaf={leaf}
-                  active={isLeafActive(leaf, pathname, searchStr)}
-                  fav
-                  onToggleFav={() => toggleFavorite(leaf.href)}
-                  status={statusOf(leaf.href)}
-                  dot={dotOf(leaf.href)}
-                />
-              ))}
-            </div>
-            <div className="mt-3 mx-3 border-t border-white/5" />
+          <div>
+            <p className={`${headingCls} flex items-center gap-1.5 !text-amber-600`}><StarIcon filled />즐겨찾기</p>
+            <div className="space-y-0.5">{favoriteLeaves.map(leaf => renderLeaf(leaf, true))}</div>
           </div>
         )}
 
-        {/* 그룹 (아코디언) */}
-        {visibleNavGroups.map((group) => {
-          // 즐겨찾기한 메뉴는 이 목록에서 빠지고(위 즐겨찾기 영역에만 표시), 해제하면 다시 나타난다.
-          const shownItems = group.items
-            .filter((item) => !item.superAdminOnly || superAdmin)
-            .map((item) => (isDropdown(item) ? { ...item, children: item.children.filter((c) => !isFavorite(c.href)) } : item))
-            .filter((item) => (isDropdown(item) ? item.children.length > 0 : !isFavorite(item.href)));
-          if (shownItems.length === 0) return null;
-          const isGroupOpen = openGroup === group.label;
-          const groupActive = activeGroup === group.label;
-
-          // 항목이 하나뿐인 그룹(아코디언 불필요)은 그룹 라벨 자체를 바로가기 링크로 렌더링
-          if ((group.items.length === 1 || group.label === "프로모션") && !isDropdown(group.items[0])) {
-            const only = group.items[0] as NavLeaf;
-            const active = groupActive || isLeafActive(only, pathname, searchStr);
+        <div className="mt-2 border-t border-slate-100 pt-2 space-y-0.5">
+          {visibleNavGroups.map((group) => {
+            // 즐겨찾기해도 분류 안 메뉴는 그대로 두고, 위 즐겨찾기 영역에 한 번 더 보여준다.
+            const leaves = leavesOf(group);
+            if (leaves.length === 0) return null;
+            // 항목이 하나뿐인 분류는 펼칠 것 없이 바로 연다.
+            if (group.items.length === 1) return renderLeaf(leaves[0], isFavorite(leaves[0].href));
+            const open = openGroup === group.label;
+            const active = activeGroup === group.label;
             return (
-              <div key={group.label} className="mb-0.5 px-3">
-                <div className="group/leaf relative flex items-center">
-                  <Link
-                    href={only.href}
-                    target={only.newTab ? "_blank" : undefined}
-                    rel={only.newTab ? "noopener noreferrer" : undefined}
-                    className={`flex-1 min-w-0 flex items-center gap-2 pl-3 pr-9 py-2.5 rounded-lg text-[13.5px] font-bold tracking-tight transition-colors ${
-                      active ? "bg-[#1d4ed8] text-white shadow-md shadow-blue-900/30" : "text-slate-300 hover:text-white hover:bg-white/8"
-                    }`}
-                  >
-                    <span className={`flex-shrink-0 ${active ? "text-white" : "text-slate-500"}`}>{only.icon}</span>
+              <div key={group.label}>
+                <button type="button" aria-expanded={open}
+                  onClick={() => setPicked({ path: pathname, label: open ? null : group.label })}
+                  className={`flex w-full min-h-11 items-center gap-2.5 rounded-lg px-3 text-left text-[14px] font-bold transition-colors hover:bg-slate-100 ${
+                    active ? "text-blue-700" : "text-slate-800"
+                  }`}>
+                  <span aria-hidden="true" className={`flex-shrink-0 ${active ? "text-blue-600" : "text-slate-400"}`}>{leaves[0].icon}</span>
+                  <span className="flex flex-1 min-w-0 items-center gap-1.5">
                     <span className="truncate">{group.label}</span>
-                    {only.newTab && <ExternalLinkIcon />}
-                  </Link>
-                  {/* 최상단 단일 메뉴도 즐겨찾기 가능 */}
-                  <button
-                    type="button"
-                    onClick={() => toggleFavorite(only.href)}
-                    title={isFavorite(only.href) ? "즐겨찾기 해제" : "즐겨찾기 추가"}
-                    aria-label={isFavorite(only.href) ? "즐겨찾기 해제" : "즐겨찾기 추가"}
-                    className={`absolute right-2 p-1 rounded transition-opacity ${
-                      isFavorite(only.href)
-                        ? "opacity-100 text-amber-400 hover:text-amber-300"
-                        : active
-                          ? "opacity-0 group-hover/leaf:opacity-100 text-white/70 hover:text-amber-300"
-                          : "opacity-0 group-hover/leaf:opacity-100 text-slate-500 hover:text-amber-400"
-                    }`}
-                  >
-                    <StarIcon filled={isFavorite(only.href)} />
-                  </button>
-                </div>
+                    {group.superAdminOnly && <SuperBadge />}
+                  </span>
+                  {!open && leaves.some(leaf => dotOf(leaf.href)) && <PendingDot />}
+                  <span aria-hidden="true" className="text-base font-medium text-slate-400">{open ? "−" : "+"}</span>
+                </button>
+                {open && <div className="mb-1 ml-5 border-l border-slate-200 pl-1.5 space-y-0.5">{leaves.map(leaf => renderLeaf(leaf, isFavorite(leaf.href), true, group.superAdminOnly))}</div>}
               </div>
             );
-          }
-
-          return (
-            <div key={group.label} className="mb-0.5 px-3">
-              <button
-                type="button"
-                onClick={() => toggleGroup(group.label)}
-                className={`w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-[13.5px] font-bold tracking-tight transition-colors ${
-                  groupActive ? "text-blue-300" : "text-slate-300 hover:text-white"
-                }`}
-              >
-                <span className="flex items-center gap-1.5">
-                  {group.label}
-                  {!isGroupOpen && shownItems.some((i) => !isDropdown(i) && dotOf(i.href)) && <PendingDot />}
-                  {group.superAdminOnly && (
-                    <span className="text-[9px] font-black text-amber-400 bg-amber-400/10 px-1.5 py-0.5 rounded">S</span>
-                  )}
-                </span>
-                <svg
-                  className={`w-3.5 h-3.5 transition-transform duration-200 ${isGroupOpen ? "rotate-180" : ""}`}
-                  fill="none" stroke="currentColor" strokeWidth={2.2} viewBox="0 0 24 24"
-                >
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
-                </svg>
-              </button>
-
-              {isGroupOpen && (
-                <div className="space-y-0.5 mt-0.5 pb-1">
-                  {shownItems.map((item) => {
-                    if (isDropdown(item)) {
-                      const isOpen = openDropdowns.has(item.label);
-                      const hasActive = item.children.some((c) => isLeafActive(c, pathname, searchStr));
-                      return (
-                        <div key={item.label}>
-                          <button
-                            type="button"
-                            onClick={() => toggleDropdown(item.label)}
-                            className={`w-full flex items-center gap-3 pl-4 pr-3 py-2.5 rounded-lg text-[13.5px] font-medium transition-all ${
-                              hasActive ? "text-white bg-white/8" : "text-slate-400 hover:text-white hover:bg-white/8"
-                            }`}
-                          >
-                            <span className={`flex-shrink-0 ${hasActive ? "text-blue-400" : "text-slate-500"}`}>
-                              {item.icon}
-                            </span>
-                            <span className="flex-1 text-left truncate">{item.label}</span>
-                            <svg
-                              className={`w-4 h-4 flex-shrink-0 text-slate-500 transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`}
-                              fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24"
-                            >
-                              <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
-                            </svg>
-                          </button>
-                          {isOpen && (
-                            <div className="ml-4 mt-0.5 space-y-0.5 border-l border-white/10 pl-2">
-                              {item.children.map((child) => (
-                                <LeafRow
-                                  key={child.href}
-                                  leaf={child}
-                                  active={isLeafActive(child, pathname, searchStr)}
-                                  fav={isFavorite(child.href)}
-                                  onToggleFav={() => toggleFavorite(child.href)}
-                                  status={statusOf(child.href)}
-                                  dot={dotOf(child.href)}
-                                />
-                              ))}
-                            </div>
-                          )}
-                        </div>
-                      );
-                    }
-
-                    return (
-                      <LeafRow
-                        key={item.href}
-                        leaf={item}
-                        active={isLeafActive(item, pathname, searchStr)}
-                        fav={isFavorite(item.href)}
-                        onToggleFav={() => toggleFavorite(item.href)}
-                        status={statusOf(item.href)}
-                        dot={dotOf(item.href)}
-                      />
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          );
-        })}
+          })}
+        </div>
       </nav>
-
-      <div className="px-6 py-4 border-t border-white/5">
-        <p className="text-[12px] text-slate-600 font-medium">WORKUP Admin v1.0</p>
-      </div>
     </aside>
   );
 }
@@ -679,6 +530,8 @@ export function isLeafActive(item: NavLeaf, pathname: string, searchParamsStr: s
   const [itemPath, itemQuery] = item.href.split("?");
   if (item.exact) {
     if (pathname !== itemPath) return false;
+    // 댓글추첨기는 같은 경로를 쓰지만 별도 메뉴라 "마케팅/분석"은 켜지 않는다.
+    if (item.href === "/admin/analytics" && new URLSearchParams(searchParamsStr).get("tab") === "giveaway") return false;
   } else {
     if (pathname !== itemPath && !pathname.startsWith(itemPath + "/")) return false;
   }
@@ -703,10 +556,8 @@ export function isLeafActive(item: NavLeaf, pathname: string, searchParamsStr: s
 export function getNavLeafByHref(href: string): NavLeaf | null {
   // 상단 탭 메뉴(AdminTabs 등)는 사이드바에 없는 주소(?tab=…)라 상위 메뉴 이름이 아니라 탭 이름으로 보여준다.
   const sectionTabLabels: Record<string, string> = {
-    "/admin/analytics?tab=giveaway": "댓글추첨기",
     "/admin/analytics?tab=nav": "메뉴분석",
     "/admin/analytics?tab=pixels": "픽셀/광고",
-    "/admin/mate": "메이트 관리",
     "/admin/system?tab=vercel": "Vercel 상태",
     "/admin/system?tab=db-status": "DB 상태",
     "/admin/system?tab=fix-log": "오류 수정 내역",
@@ -716,22 +567,25 @@ export function getNavLeafByHref(href: string): NavLeaf | null {
     "/admin/members?tab=logs": "활동 로그",
     "/admin/stores?tab=list": "매장 목록",
     "/admin/stores?tab=analytics": "방문 분석",
-    "/admin/stores?tab=page-settings": "상단 편집",
     "/admin/catalog/brands?tab=brands": "브랜드 통합 관리",
     "/admin/catalog/brands?tab=megamenu": "메가메뉴 설정",
-    "/admin/main/contents?tab=people": "메이트(콘텐츠)",
-    "/admin/main/contents?tab=story": "스토리",
+    "/admin/main/contents?tab=people": "일하는 사람들",
+    "/admin/main/contents?tab=magazine": "캠페인 매거진",
+    "/admin/main/layout?tab=story": "회사 소개",
     "/admin/main/contents?tab=pr-room": "공지사항",
     "/admin/main/home?tab=sections": "메인 배치",
     "/admin/main/home?tab=visual": "슬라이딩",
     "/admin/main/home?tab=new-arrivals": "신상품",
     "/admin/main/home?tab=editorial": "기획전",
     "/admin/main/home?tab=brands": "로고 마퀴",
-    "/admin/main/home?tab=magazine": "캠페인 매거진",
     "/admin/main/layout?tab=logo": "로고관리",
     "/admin/main/layout?tab=menu": "헤더메뉴",
     "/admin/main/layout?tab=topbar": "탑바",
     "/admin/main/layout?tab=footer": "푸터·약관",
+    "/admin/main/layout?tab=store-page": "매장 찾기 상단",
+    "/admin/main/layout?tab=partnership": "가맹·입점 페이지 편집",
+    "/admin/main/layout?tab=franchise": "창업안내 페이지 편집",
+    "/admin/main/layout?tab=support": "고객센터 페이지 편집",
     "/admin/main/popups?tab=banner": "팝업 배너",
     "/admin/main/popups?tab=pages": "랜딩 페이지",
     "/admin/b2b": "B2B",
@@ -741,8 +595,8 @@ export function getNavLeafByHref(href: string): NavLeaf | null {
   };
   if (sectionTabLabels[href]) {
     // 아이콘은 같은 경로의 상위 메뉴 것을 그대로 쓴다.
-    const parent = href.startsWith("/admin/analytics") || href === "/admin/mate"
-      ? navGroups.find((group) => group.label === "마케팅/분석")?.items[0]
+    const parent = href.startsWith("/admin/analytics")
+      ? navGroups.flatMap((group) => group.items).find((item) => !isDropdown(item) && item.href === "/admin/analytics")
       : null;
     let icon = parent?.icon;
     if (!icon) {

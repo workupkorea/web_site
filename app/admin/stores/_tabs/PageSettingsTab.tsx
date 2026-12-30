@@ -49,8 +49,7 @@ export default function PageSettingsTab() {
     <div>
       <div className="flex items-center justify-between mb-3 flex-wrap gap-3">
         <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-          <h1 className="text-xl font-bold text-gray-900">매장 찾기 상단 편집</h1>
-          <p className="text-sm text-gray-400">고객용 매장 찾기(/store) 페이지 맨 위의 제목·설명·안내 문구를 수정합니다.</p>
+          <h2 className="sr-only">매장 찾기 상단 편집</h2>
         </div>
         <div className="flex items-center gap-3">
           {toast && <span className="text-sm font-medium text-green-600">{toast}</span>}

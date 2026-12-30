@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
 
 export default function Page() {
-  redirect("/admin/stores?tab=page-settings");
+  redirect("/admin/main/layout?tab=store-page");
 }

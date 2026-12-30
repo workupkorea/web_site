@@ -10,11 +10,16 @@ import {
 } from "@/lib/arrival";
 import type { ManualProductFields } from "@/lib/arrival";
 import type { ArrivalOverride, ArrivalProduct } from "@/lib/arrival";
+import { isAdmin } from "@/lib/admin-auth";
 
 export const dynamic = "force-dynamic";
 
+// 원가 등 내부 데이터를 읽고 쓰는 API — 모든 메서드를 관리자 로그인으로 제한한다.
+const unauthorized = () => NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
 // 단일 상품 등록 / 일괄 CSV 임포트
 export async function POST(req: Request) {
+  if (!(await isAdmin())) return unauthorized();
   try {
     const body = await req.json();
 
@@ -71,6 +76,7 @@ export async function POST(req: Request) {
 
 // 단일 상품 수정
 export async function PATCH(req: Request) {
+  if (!(await isAdmin())) return unauthorized();
   try {
     const body = await req.json();
     const { productCode, reason, originalArrivalDate, clearHistory, manualFields, ...data } = body as {
@@ -96,6 +102,7 @@ export async function PATCH(req: Request) {
 
 // 일괄 수정
 export async function PUT(req: Request) {
+  if (!(await isAdmin())) return unauthorized();
   try {
     const body = await req.json();
     const { productCodes, reason, ...data } = body as {
@@ -111,6 +118,7 @@ export async function PUT(req: Request) {
 }
 
 export async function GET() {
+  if (!(await isAdmin())) return unauthorized();
   const products = await getArrivalProducts();
   return NextResponse.json(products);
 }

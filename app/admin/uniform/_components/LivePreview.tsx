@@ -56,7 +56,7 @@ export default function LivePreview({ config, products, selected, onSelect }: {
           {(Object.keys(DEVICES) as (keyof typeof DEVICES)[]).map((key) => (
             <button
               type="button" key={key} aria-pressed={device === key} onClick={() => setDevice(key)}
-              className={`${BUTTON} ${device === key ? "!border-slate-900 !bg-slate-900 !text-white" : ""}`}
+              className={`${BUTTON} ${device === key ? "!border-blue-600 !bg-blue-600 !text-white" : ""}`}
             >
               {DEVICES[key].label}
             </button>

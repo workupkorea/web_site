@@ -51,8 +51,7 @@ export default function LogoManagePage() {
       {/* 헤더 */}
       <div className="flex items-center justify-between mb-4">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900">로고 관리</h1>
-          <p className="mt-1 text-sm text-gray-500">헤더·푸터에 표시되는 사이트 로고 이미지를 교체합니다. (권장: 투명 배경 PNG)</p>
+          <h2 className="sr-only">로고 관리</h2>
         </div>
         <div className="flex items-center gap-3">
           {toast && <span className="text-sm font-medium text-green-600">{toast}</span>}

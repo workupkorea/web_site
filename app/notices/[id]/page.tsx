@@ -75,18 +75,22 @@ export default function NoticeDetailPage() {
         </div>
       </div>
 
-      <NoticeStatusLine
+      <PassEntriesTable
         noticeId={notice.id}
-        productName={name}
-        status={notice.status}
-        openedAt={notice.opened_at}
-        closedAt={notice.closed_at}
-        openTime={(notice as { open_time?: string | null }).open_time ?? null}
-        closeTime={(notice as { close_time?: string | null }).close_time ?? null}
-        onChanged={(status, data) => setNotice((prev) => (prev ? { ...prev, status, ...data } : prev))}
+        noticeDate={notice.notice_date}
+        header={
+          <NoticeStatusLine
+            noticeId={notice.id}
+            productName={name}
+            status={notice.status}
+            openedAt={notice.opened_at}
+            closedAt={notice.closed_at}
+            openTime={(notice as { open_time?: string | null }).open_time ?? null}
+            closeTime={(notice as { close_time?: string | null }).close_time ?? null}
+            onChanged={(status, data) => setNotice((prev) => (prev ? { ...prev, status, ...data } : prev))}
+          />
+        }
       />
-
-      <PassEntriesTable noticeId={notice.id} noticeDate={notice.notice_date} />
     </div>
   );
 }
