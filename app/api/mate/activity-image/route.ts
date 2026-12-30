@@ -24,10 +24,16 @@ export async function GET(request: Request) {
       access = "admin";
     }
     const wanted = params.get("v");
-    const encoded = await getMateActivityImage(round, activity, access, wanted && /^[0-9a-f-]{36}$/i.test(wanted) ? wanted : null);
+    const version = wanted && /^[0-9a-f-]{36}$/i.test(wanted) ? wanted : null;
+    const encoded = await getMateActivityImage(round, activity, access, version);
     if (!encoded) return new Response(null, { status: 404 });
     return new Response(Uint8Array.from(Buffer.from(encoded, "base64")), {
-      headers: { "Content-Type": "image/webp", "Cache-Control": "private, no-store", Vary: "Authorization, Cookie" },
+      headers: {
+        "Content-Type": "image/webp",
+        // 사진을 바꾸면 버전(v)도 바뀌므로 버전이 있는 주소는 브라우저에 보관한다
+        "Cache-Control": version ? "private, max-age=31536000, immutable" : "private, no-store",
+        Vary: "Authorization, Cookie",
+      },
     });
   } catch {
     return new Response(null, { status: 500 });

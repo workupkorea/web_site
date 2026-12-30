@@ -42,6 +42,8 @@ type EmbeddedActivity = {
   activities: { data: MateActivity[] | null; error: unknown };
   progress: MateActivityProgress[];
   ratings: Awaited<ReturnType<typeof listMateRatings>> | null;
+  /** 페이지에서 이미 읽은 선정 메이트 전체 */
+  roster: Awaited<ReturnType<typeof listMateApplications>> | null;
   /** 선정 메이트 탭과 평가결과 탭의 내용 */
   mates: ReactNode;
   mateCount: number;
@@ -72,10 +74,14 @@ export default async function ActivityManagement({ search, direct = false, embed
   if (!embedded && !direct && !cohort?.error && !activities.error && selected) {
     redirect(`/admin/mate/activities/${round}/${selected.activity_no}`);
   }
-  const [roster, directProgress, assignments] = await Promise.all([
-    selected ? listMateApplications(round, "selected", 0, rosterLimit) : null,
+  const [roster, directProgress, assignments, invoices, edits, directRatings, comments] = await Promise.all([
+    selected ? embedded?.roster ?? listMateApplications(round, "selected", 0, rosterLimit) : null,
     selected && !embedded ? listMateActivityProgress(round) : null,
     selected ? listMateAssignments(round, selected.activity_no) : null,
+    selected ? listMateInvoiceStates(round, selected.activity_no) : null,
+    selected ? listMateResponseEdits(round, selected.activity_no) : [],
+    selected && !embedded ? listMateRatings(round) : null,
+    selected ? listMateComments(round) : null,
   ]);
   const progress = (embedded?.progress ?? directProgress?.data)?.find((entry) => entry.activity_no === selected?.activity_no);
   const costs = selected && progress ? mateActivityCosts(progress) : null;
@@ -86,11 +92,8 @@ export default async function ActivityManagement({ search, direct = false, embed
   }));
   const assignmentIds = new Map((assignments?.data ?? []).map((item) => [item.application_id, item.product_ids] as const));
   const targets = (roster?.data ?? []).filter((app) => ownActivities.has(app.id));
-  const [answers, invoices] = selected && roster && !roster.error ? await Promise.all([
-    listMateActivityResponses(round, selected.activity_no, targets.map((app) => app.id)),
-    listMateInvoiceStates(round, selected.activity_no),
-  ]) : [null, null];
-  const edits = selected ? await listMateResponseEdits(round, selected.activity_no) : [];
+  const answers = selected && roster && !roster.error
+    ? await listMateActivityResponses(round, selected.activity_no, targets.map((app) => app.id)) : null;
   // 접수 마감일이 지난 뒤 관리자가 미응답자를 대신 입력한 메이트. 응답표에 주의 아이콘을 붙인다.
   const lateEntries = new Set(edits.filter((edit) => edit.summary.includes("응답 수정: 미응답 → ")
     && mateDeadlinePassed(selected?.response_deadline, new Date(edit.created_at).toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" })))
@@ -116,9 +119,8 @@ export default async function ActivityManagement({ search, direct = false, embed
     }
     forcedItems.set(id, { before: optionItems(baseline), declined: latest.startsWith("불참") && !baseline.startsWith("불참") });
   }
-  const ratings = embedded ? embedded.ratings : selected ? await listMateRatings(round) : null;
+  const ratings = embedded ? embedded.ratings : directRatings;
   const scores = new Map((ratings?.data ?? []).map((rating) => [mateRatingKey(rating.activity_no, rating.application_id), rating.score]));
-  const comments = selected ? await listMateComments(round) : null;
   const commentTexts = new Map((comments?.data ?? []).map((item) => [mateRatingKey(item.activity_no, item.application_id), item.comment]));
   const base = `/admin/mate/activities?round=${round}`;
   const Container = embedded ? "div" : "main";

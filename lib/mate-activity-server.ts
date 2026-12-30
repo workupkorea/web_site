@@ -126,12 +126,12 @@ export type MateRoundTally = { assigned: number; joined: number; declined: numbe
 export async function tallyMateRound(round: number): Promise<Record<string, MateRoundTally>> {
   const tally: Record<string, MateRoundTally> = {};
   const entry = (id: string) => tally[id] ??= { assigned: 0, joined: 0, declined: 0 };
-  const assignments = await listMateAssignments(round);
-  for (const item of assignments.data) entry(item.application_id).assigned += 1;
   const responses: Pick<MateResponse, "application_id" | "choice">[] = [];
-  if (localMatePreview) {
-    responses.push(...readMatePreview().responses.filter((item) => item.round === round));
-  } else {
+  const loadResponses = async () => {
+    if (localMatePreview) {
+      responses.push(...readMatePreview().responses.filter((item) => item.round === round));
+      return;
+    }
     const batchSize = 1000;
     for (let offset = 0; ; offset += batchSize) {
       const { data, error } = await createAdminClient().from(RESPONSES).select("application_id,choice").eq("round", round)
@@ -140,7 +140,9 @@ export async function tallyMateRound(round: number): Promise<Record<string, Mate
       responses.push(...(data as typeof responses));
       if (data.length < batchSize) break;
     }
-  }
+  };
+  const [assignments] = await Promise.all([listMateAssignments(round), loadResponses()]);
+  for (const item of assignments.data) entry(item.application_id).assigned += 1;
   for (const item of responses) {
     if (item.choice === "yes") entry(item.application_id).joined += 1;
     else if (item.choice === "no") entry(item.application_id).declined += 1;

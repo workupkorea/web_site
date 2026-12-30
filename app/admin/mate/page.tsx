@@ -233,36 +233,37 @@ export default async function AdminMatePage({ searchParams }: {
   let mates: MateApplication[] | null = null;
   let roundTally: Record<string, MateRoundTally> = {};
   let resultRecords: Awaited<ReturnType<typeof listMateResultRecords>> | null = null;
-  if (!creating && selected && stage !== "recruitment") {
-    const [activities, progress] = await Promise.all([
-      listMateActivities(selected.round),
-      listMateActivityProgress(selected.round),
-    ]);
-    activityList = activities;
-    activityProgress = { data: progress.data, error: Boolean(progress.error) };
-    if (stage === "operations") {
-      const [scores, roster] = await Promise.all([
-        listMateRatings(selected.round),
-        listMateApplications(selected.round, "selected", 0, selectedRosterLimit),
-      ]);
-      ratings = scores;
-      mates = roster.error ? null : roster.data;
-    } else if (stage === "ended") {
-      resultRecords = await listMateResultRecords(selected.round);
-    }
-  }
-
-  const activities = activityList.data ?? [];
   const operating = stage === "operations";
   const showApplicants = !creating && Boolean(selected) && stage !== "ended";
-  if (showApplicants) {
-    const result = await listMateApplications(selected.round, operating ? "selected" : status, 0, operating ? selectedRosterLimit : page * pageSize,
+  // 서로 기다릴 필요 없는 조회는 한꺼번에 보낸다. 필터가 없는 운영 화면의 목록은 선정 메이트 전체와 같아 다시 읽지 않는다.
+  const loadActivities = !creating && Boolean(selected) && stage !== "recruitment";
+  const rosterRequest = loadActivities && operating ? listMateApplications(selected.round, "selected", 0, selectedRosterLimit) : null;
+  const applicantsRequest = !showApplicants ? null
+    : rosterRequest && !feed && !gender && !region ? rosterRequest
+    : listMateApplications(selected.round, operating ? "selected" : status, 0, operating ? selectedRosterLimit : page * pageSize,
       { feed, gender, region, pendingOnly: !operating });
+  const [activitiesResult, progress, scores, roster, records, result, tally] = await Promise.all([
+    loadActivities ? listMateActivities(selected.round) : null,
+    loadActivities ? listMateActivityProgress(selected.round) : null,
+    loadActivities && operating ? listMateRatings(selected.round) : null,
+    rosterRequest,
+    loadActivities && stage === "ended" ? listMateResultRecords(selected.round) : null,
+    applicantsRequest,
+    showApplicants && operating ? tallyMateRound(selected.round) : null,
+  ]);
+  if (activitiesResult) activityList = activitiesResult;
+  if (progress) activityProgress = { data: progress.data, error: Boolean(progress.error) };
+  ratings = scores;
+  mates = roster && !roster.error ? roster.data : null;
+  resultRecords = records;
+  if (tally) roundTally = tally;
+  if (result) {
     applications = result.data ?? [];
-    if (operating) roundTally = await tallyMateRound(selected.round);
     count = result.count ?? 0;
     listFailed = Boolean(result.error);
   }
+
+  const activities = activityList.data ?? [];
   const requestedActivity = parseRound(search.activity);
   const latestActivity = activities.find((activity) => activity.published && !activity.closed_at) ?? activities[0];
   const currentActivity = activities.find((activity) => activity.activity_no === requestedActivity) ?? latestActivity;
@@ -392,7 +393,7 @@ export default async function AdminMatePage({ searchParams }: {
     <ActivityManagement
       search={{ round: String(selected.round), activity: typeof openedActivity === "number" ? String(openedActivity) : undefined,
         create: openedActivity === "new" ? "1" : undefined, area: search.area }}
-      embedded={{ tabs: activityTabs, activities: activityList, progress: activityProgress.data ?? [], ratings,
+      embedded={{ tabs: activityTabs, activities: activityList, progress: activityProgress.data ?? [], ratings, roster,
         mates: applicantsSection, mateCount: count, scores: scoreSummary }}
     />
   ) : null;
