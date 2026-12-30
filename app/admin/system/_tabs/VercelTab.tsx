@@ -1,5 +1,6 @@
 "use client";
 
+import TabActions from "@/components/admin/TabActions";
 import { useEffect, useState, useCallback } from "react";
 
 // ─── Git Push 패널 ────────────────────────────────────────────────────────────
@@ -376,18 +377,22 @@ export default function VercelTab() {
     latest?.target === "production";
 
   return (
-    <div className="space-y-3 max-w-[1100px]">
-      {/* 헤더 */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="sr-only">Vercel 상태</h2>
-        </div>
-        <div className="flex items-center gap-2">
+    <div className="space-y-3">
+      <h2 className="sr-only">Vercel 상태</h2>
+
+      {/* 현재 운영 커밋과 버튼은 탭 줄 오른쪽에 올려 본문 높이를 아낀다 */}
+      <TabActions>
+        {latestProd && (
+          <p className="max-w-[420px] truncate text-[12px] text-gray-500" title={latestProd.meta?.githubCommitMessage}>
+            <span className="mr-1.5 inline-block h-1.5 w-1.5 rounded-full bg-emerald-400 align-middle" />
+            현재 운영 중: <span className="font-mono">{latestProd.meta?.githubCommitSha?.slice(0, 8) ?? "—"}</span> · {fmtTime(latestProd.createdAt)} · {(latestProd.meta?.githubCommitMessage || "커밋 정보 없음").split("\n")[0]}
+          </p>
+        )}
           {data && latest && (
             <button
               onClick={handleDeploy}
               disabled={deploying || latest.state === "BUILDING" || latest.state === "QUEUED"}
-              className="px-4 py-2 bg-purple-600 text-white text-[13px] font-bold rounded-lg hover:bg-purple-700 disabled:opacity-50 flex items-center gap-2"
+              className="px-3 py-1.5 bg-purple-600 text-white text-[13px] font-bold rounded-lg hover:bg-purple-700 disabled:opacity-50 flex items-center gap-2"
             >
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className={deploying ? "animate-spin" : ""}>
                 <path d="M5 12l7-7 7 7"/><path d="M12 5v14"/>
@@ -398,7 +403,7 @@ export default function VercelTab() {
           <button
             onClick={fetch_}
             disabled={loading}
-            className="px-4 py-2 bg-[#1a1a1a] text-white text-[13px] font-bold rounded-lg hover:bg-[#333] disabled:opacity-50 flex items-center gap-2"
+            className="px-3 py-1.5 bg-[#1a1a1a] text-white text-[13px] font-bold rounded-lg hover:bg-[#333] disabled:opacity-50 flex items-center gap-2"
           >
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className={loading ? "animate-spin" : ""}>
               <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
@@ -407,22 +412,7 @@ export default function VercelTab() {
             </svg>
             {loading ? "조회 중…" : "새로고침"}
           </button>
-        </div>
-      </div>
-
-      {data && <div className="grid gap-3 md:grid-cols-2">
-        {([
-          { label: "최근 배포 커밋", deployment: latest },
-          { label: "현재 운영 배포 커밋", deployment: latestProd },
-        ]).map(({ label, deployment }) => <section key={label} className="min-w-0 rounded-xl border border-gray-200 bg-white px-4 py-2.5">
-          <div className="mb-1 flex items-center gap-2">
-            <h2 className="text-xs font-semibold text-gray-500 whitespace-nowrap">{label}</h2>
-            {deployment?.meta?.githubCommitSha && <span className="font-mono text-[11px] text-gray-400 truncate">{deployment.meta.githubCommitSha.slice(0, 8)} · {deployment.meta.githubCommitRef ?? "—"}</span>}
-            {deployment && <span className={`ml-auto flex-shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${STATE_STYLE[deployment.state] ?? "bg-gray-100 text-gray-500"}`}>{STATE_LABEL[deployment.state] ?? deployment.state}</span>}
-          </div>
-          <p className="truncate text-sm font-bold text-gray-900" title={deployment?.meta?.githubCommitMessage || undefined}>{(deployment?.meta?.githubCommitMessage || "커밋 정보 없음").split("\n")[0]}</p>
-        </section>)}
-      </div>}
+      </TabActions>
 
       {/* Git Push 패널 */}
       <GitPushPanel />
@@ -522,28 +512,15 @@ export default function VercelTab() {
                   대시보드
                 </a>
               </div>
-              {latestProd && (
-                <div className="flex items-center gap-1.5 text-[11px] text-gray-400">
-                  <span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                  현재 프로덕션 SHA:
-                  <span className="font-mono text-gray-600">
-                    {latestProd.meta?.githubCommitSha?.slice(0, 8) ?? "—"}
-                  </span>
-                </div>
-              )}
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-[12px]">
                 <thead>
                   <tr className="bg-gray-50 text-gray-500 text-[11px]">
-                    <th className="text-left px-4 py-3 font-semibold border-b">상태</th>
-                    <th className="text-left px-4 py-3 font-semibold border-b">환경</th>
-                    <th className="text-left px-4 py-3 font-semibold border-b">브랜치</th>
-                    <th className="text-left px-4 py-3 font-semibold border-b">커밋 번호</th>
-                    <th className="text-left px-4 py-3 font-semibold border-b">커밋 메시지</th>
-                    <th className="text-left px-4 py-3 font-semibold border-b">배포 시각</th>
-                    <th className="text-left px-4 py-3 font-semibold border-b">빌드 시간</th>
-                    <th className="text-left px-4 py-3 font-semibold border-b">URL</th>
+                    <th className="whitespace-nowrap text-left px-4 py-2 font-semibold border-b">상태</th>
+                    <th className="whitespace-nowrap !text-left px-4 py-2 font-semibold border-b">커밋 메시지</th>
+                    <th className="whitespace-nowrap text-left px-4 py-2 font-semibold border-b">배포 시각</th>
+                    <th className="whitespace-nowrap text-left px-4 py-2 font-semibold border-b">빌드 시간</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
@@ -554,32 +531,17 @@ export default function VercelTab() {
                           {STATE_LABEL[d.state] ?? d.state}
                         </span>
                       </td>
-                      <td className="px-4 py-2 whitespace-nowrap">
-                        {d.target === "production"
-                          ? <span className="px-1.5 py-0.5 bg-purple-100 text-purple-700 rounded text-[10px] font-bold">PROD</span>
-                          : <span className="px-1.5 py-0.5 bg-gray-100 text-gray-500 rounded text-[10px]">preview</span>
-                        }
-                      </td>
-                      <td className="px-4 py-2 text-gray-500 whitespace-nowrap font-mono text-[11px]">
-                        {d.meta?.githubCommitRef ?? "—"}
-                      </td>
-                      <td className="px-4 py-2 text-gray-500 whitespace-nowrap font-mono text-[11px]">
-                        {d.meta?.githubCommitSha?.slice(0, 7) ?? "—"}
-                      </td>
-                      <td className="px-4 py-2 text-gray-700 max-w-[320px]">
-                        <CommitMessage msg={d.meta?.githubCommitMessage} />
+                      <td className="w-full max-w-0 px-4 py-2 !text-left text-gray-700">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <div className="min-w-0"><CommitMessage msg={d.meta?.githubCommitMessage} /></div>
+                          {d.target !== "production" && <span className="shrink-0 whitespace-nowrap rounded bg-gray-100 px-1.5 text-[11px] text-gray-500" title={d.meta?.githubCommitRef}>preview</span>}
+                        </div>
                       </td>
                       <td className="px-4 py-2 text-gray-500 whitespace-nowrap">{fmtTime(d.createdAt)}</td>
                       <td className="px-4 py-2 text-gray-500 whitespace-nowrap">
                         {(d.state === "BUILDING" || d.state === "QUEUED")
                           ? <span className="text-blue-400 text-[11px]">진행 중…</span>
                           : (elapsed(d.buildingAt, d.ready) ?? "—")}
-                      </td>
-                      <td className="px-4 py-2 whitespace-nowrap">
-                        {d.url
-                          ? <a href={`https://${d.url}`} target="_blank" rel="noreferrer"
-                              className="text-blue-500 hover:underline text-[11px]">열기 ↗</a>
-                          : "—"}
                       </td>
                     </tr>
                   ))}

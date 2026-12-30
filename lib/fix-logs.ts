@@ -1,5 +1,5 @@
 // 오류 수정 내역(fix_logs) 공용 타입·상수·입력 정리 — API와 관리자 화면이 함께 쓴다.
-export const FIX_LOG_TARGETS = ["출고패스", "입고스케쥴", "기타"] as const;
+export const FIX_LOG_TARGETS = ["출고패스", "입고스케쥴", "지점 링크·주문", "공지사항", "문의 접수", "매장 찾기", "상품·카탈로그", "메이트·이벤트", "관리자", "기타"] as const;
 export const FIX_LOG_STATUSES = ["조치완료", "재발방지 진행중"] as const;
 
 export type FixLog = {

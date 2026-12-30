@@ -122,7 +122,7 @@ function SqlEditor({ projectRef, hasAccessToken }: { projectRef: string | null; 
     : [];
 
   return (
-    <div className="bg-white border border-gray-100 rounded-xl shadow-sm overflow-hidden">
+    <div className="flex flex-1 flex-col bg-white border border-gray-100 rounded-xl shadow-sm overflow-hidden">
       <div className="px-6 py-4 border-b flex items-center justify-between">
         <div>
           <h2 className="text-[14px] font-bold text-[#1a1a1a]">SQL 에디터</h2>
@@ -137,16 +137,19 @@ function SqlEditor({ projectRef, hasAccessToken }: { projectRef: string | null; 
           {running ? "실행 중…" : "실행"}
         </button>
       </div>
-      <div className="p-4">
+      <div className="flex flex-1 flex-col p-4">
         <textarea
           value={sql}
           onChange={e => setSql(e.target.value)}
           onKeyDown={e => { if ((e.ctrlKey || e.metaKey) && e.key === "Enter") run(); }}
-          rows={4}
-          className="w-full font-mono text-[12px] bg-gray-50 border border-gray-200 rounded-lg p-3 resize-y focus:outline-none focus:border-gray-400"
+          rows={8}
+          className="min-h-[200px] w-full flex-1 font-mono text-[12px] bg-gray-50 border border-gray-200 rounded-lg p-3 resize-y focus:outline-none focus:border-gray-400"
           placeholder="SELECT * FROM members LIMIT 10;"
         />
-        <p className="text-[10px] text-gray-300 mt-1">Ctrl+Enter 로 실행</p>
+        <div className="mt-1 flex items-center justify-between">
+          <p className="text-[11px] text-gray-400">SQL 붙여넣기 · Ctrl+Enter 로 실행</p>
+          <button type="button" onClick={() => { setSql(""); setResult(null); }} className="text-[12px] text-gray-500 hover:text-gray-800">지우기</button>
+        </div>
       </div>
 
       {result && (
@@ -222,28 +225,14 @@ export default function DbStatusTab() {
   useEffect(() => { fetch_(); }, [fetch_]);
 
   return (
-    <div className="space-y-6 max-w-[1400px]">
-      {/* 헤더 */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="sr-only">DB 상태</h2>
-        </div>
-        <button
-          onClick={fetch_}
-          disabled={loading}
-          className="px-4 py-2 bg-[#1a1a1a] text-white text-[13px] font-bold rounded-lg hover:bg-[#333] disabled:opacity-50 flex items-center gap-2"
-        >
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className={loading ? "animate-spin" : ""}>
-            <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
-            <path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/>
-            <path d="M16 16h5v5"/>
-          </svg>
-          {loading ? "조회 중…" : "새로고침"}
-        </button>
-      </div>
+    <div className="flex flex-1 flex-col gap-3">
+      <h2 className="sr-only">DB 상태</h2>
 
       {error && (
-        <div className="bg-red-50 border border-red-200 rounded-lg p-4 text-[13px] text-red-700 font-mono">{error}</div>
+        <div className="bg-red-50 border border-red-200 rounded-lg p-4 text-[13px] text-red-700 font-mono">
+          {error}
+          <button type="button" onClick={fetch_} className="ml-3 font-bold underline">다시 시도</button>
+        </div>
       )}
 
       {loading && !data && (
@@ -251,10 +240,20 @@ export default function DbStatusTab() {
       )}
 
       {data && (
-        /* 2컬럼: 좌측 DB 정보 / 우측 SQL 에디터 */
-        <div className="flex gap-6 items-start">
-          {/* ── 좌측: DB 정보 ── */}
-          <div className="flex-1 min-w-0 space-y-6">
+        <div className="flex flex-1 flex-col gap-3">
+          <SqlEditor projectRef={data.projectRef} hasAccessToken={data.hasAccessToken} />
+
+          {/* 연결·테이블 정보는 필요할 때만 펼쳐 본다 */}
+          <details className="rounded-xl border border-gray-200 bg-white">
+            <summary className="cursor-pointer px-5 py-3 text-[13px] font-bold text-gray-700">
+              DB 상태 자세히 · <span className={data.connected ? "text-emerald-600" : "text-red-600"}>{data.connected ? `연결됨 ${data.pingMs}ms` : "연결 실패"}</span>
+            </summary>
+            <div className="space-y-6 border-t bg-gray-50/50 p-4">
+            <div className="flex justify-end">
+              <button type="button" onClick={fetch_} disabled={loading} className="text-[12px] font-bold text-blue-600 disabled:opacity-50">
+                {loading ? "조회 중…" : "다시 조회"}
+              </button>
+            </div>
             {/* 연결 상태 + 프로젝트 정보 */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {/* 연결 상태 */}
@@ -425,15 +424,8 @@ export default function DbStatusTab() {
             </div>
           )}
 
-          </div>
-
-          {/* 우측: SQL 에디터 */}
-          <div className="w-[420px] flex-shrink-0">
-            <div className="sticky top-6">
-              <SqlEditor projectRef={data.projectRef} hasAccessToken={data.hasAccessToken} />
             </div>
-          </div>
-
+          </details>
         </div>
       )}
     </div>

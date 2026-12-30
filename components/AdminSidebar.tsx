@@ -558,8 +558,9 @@ export function getNavLeafByHref(href: string): NavLeaf | null {
   const sectionTabLabels: Record<string, string> = {
     "/admin/analytics?tab=nav": "메뉴분석",
     "/admin/analytics?tab=pixels": "픽셀/광고",
-    "/admin/system?tab=vercel": "Vercel 상태",
-    "/admin/system?tab=db-status": "DB 상태",
+    "/admin/system?tab=deploy": "배포 · DB",
+    "/admin/system?tab=vercel": "배포 · DB",
+    "/admin/system?tab=db-status": "배포 · DB",
     "/admin/system?tab=fix-log": "오류 수정 내역",
     "/admin/members?tab=overview": "회원 현황",
     "/admin/members?tab=list": "회원 조회",

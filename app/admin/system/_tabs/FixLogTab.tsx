@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState, useCallback } from "react";
+import { Fragment, useEffect, useState, useCallback } from "react";
 import { FIX_LOG_TARGETS, FIX_LOG_STATUSES, type FixLog } from "@/lib/fix-logs";
 
 // 오류 수정 내역 — 출고패스·입고스케쥴처럼 외부 지점이 보는 화면의 오류를 상세히 기록한다.
@@ -25,13 +25,17 @@ const toForm = (l: FixLog): Form => ({
   impact: l.impact ?? "", prevention: l.prevention ?? "", status: l.status,
 });
 
-const SECTIONS: { key: keyof FixLog; label: string }[] = [
-  { key: "symptom", label: "증상" },
-  { key: "cause", label: "원인" },
-  { key: "action_taken", label: "조치" },
-  { key: "impact", label: "영향 범위" },
-  { key: "prevention", label: "재발 방지 조치" },
+// 내용에서 **이렇게** 감싼 핵심 구절만 강조한다. 증상·원인은 파란색, 조치·재발 방지는 빨간색
+const SECTIONS: { key: keyof FixLog; label: string; mark: string }[] = [
+  { key: "symptom", label: "증상", mark: "text-blue-700" },
+  { key: "cause", label: "원인", mark: "text-blue-700" },
+  { key: "action_taken", label: "조치", mark: "text-red-600" },
+  { key: "impact", label: "영향 범위", mark: "text-blue-700" },
+  { key: "prevention", label: "재발 방지 조치", mark: "text-red-600" },
 ];
+
+const emphasize = (text: string, cls: string) =>
+  text.split(/\*\*(.+?)\*\*/g).map((part, i) => (i % 2 ? <strong key={i} className={`font-bold ${cls}`}>{part}</strong> : part));
 
 export default function FixLogTab() {
   const [rows, setRows] = useState<FixLog[]>([]);
@@ -43,6 +47,7 @@ export default function FixLogTab() {
   const [appliedQ, setAppliedQ] = useState("");
   const [target, setTarget] = useState("all");
   const [page, setPage] = useState(1);
+  const [openId, setOpenId] = useState<number | null>(null);
   const pageSize = 20;
 
   // 폼 모달 — editingId가 null이면 신규 등록
@@ -114,15 +119,8 @@ export default function FixLogTab() {
   const areaCls = `${inputCls} min-h-[80px] resize-y`;
 
   return (
-    <div className="space-y-5 max-w-[1100px]">
-      <div className="flex items-end justify-between gap-3 flex-wrap">
-        <div>
-          <h2 className="sr-only">오류 수정 내역</h2>
-        </div>
-        <button onClick={openNew} className="px-5 py-2.5 bg-[#303236] text-white text-[15px] font-semibold rounded hover:bg-[#243d5e]">
-          + 수정 내역 등록
-        </button>
-      </div>
+    <div className="space-y-4 max-w-[1400px]">
+      <h2 className="sr-only">오류 수정 내역</h2>
 
       {needsMigration && (
         <div className="p-5 bg-amber-50 border border-amber-200 rounded-xl text-base font-semibold text-amber-800">
@@ -131,18 +129,26 @@ export default function FixLogTab() {
       )}
 
       {/* 필터 */}
-      <div className="bg-white border border-gray-200 rounded-xl shadow-sm px-5 py-4 flex items-center flex-wrap gap-3">
-        <select value={target} onChange={(e) => { setTarget(e.target.value); setPage(1); }}
-          className="border border-gray-200 px-3 py-2 text-[15px] bg-white rounded focus:outline-none focus:border-blue-600">
-          <option value="all">전체 대상</option>
-          {FIX_LOG_TARGETS.map((t) => <option key={t} value={t}>{t}</option>)}
-        </select>
-        <input value={q} onChange={(e) => setQ(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && (setAppliedQ(q), setPage(1))}
-          placeholder="제목·증상·원인 검색 후 Enter"
-          className="flex-1 min-w-[200px] border border-gray-200 px-4 py-2 text-[15px] rounded focus:outline-none focus:border-blue-600" />
-        <button onClick={() => { setAppliedQ(q); setPage(1); }}
-          className="px-5 py-2 bg-[#303236] text-white text-[15px] font-semibold rounded hover:bg-[#243d5e]">검색</button>
+      <div className="bg-white border border-gray-200 rounded-xl shadow-sm px-4 py-3 flex items-center flex-wrap gap-3">
+        <div className="flex flex-wrap gap-1 rounded-lg bg-gray-100 p-1">
+          {["all", ...FIX_LOG_TARGETS].map((t) => (
+            <button key={t} type="button" aria-pressed={target === t} onClick={() => { setTarget(t); setPage(1); }}
+              className={`rounded-md px-3 py-1.5 text-[13px] font-semibold ${target === t ? "bg-white text-blue-700 shadow-sm" : "text-gray-500 hover:text-gray-800"}`}>
+              {t === "all" ? "전체" : t}
+            </button>
+          ))}
+        </div>
+        {/* 입력창과 버튼은 한 묶음 — 줄이 바뀌어도 떨어지지 않는다 */}
+        <div className="flex items-center gap-2">
+          <input value={q} onChange={(e) => setQ(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && (setAppliedQ(q), setPage(1))}
+            placeholder="제목·증상·원인 검색"
+            className="w-56 min-w-0 border border-gray-200 px-3 py-2 text-[14px] rounded focus:outline-none focus:border-blue-600" />
+          <button onClick={() => { setAppliedQ(q); setPage(1); }}
+            className="px-4 py-2 bg-[#303236] text-white text-[14px] font-semibold rounded whitespace-nowrap hover:bg-[#243d5e]">검색</button>
+          <button onClick={openNew}
+            className="px-4 py-2 bg-[#303236] text-white text-[14px] font-semibold rounded whitespace-nowrap hover:bg-[#243d5e]">등록</button>
+        </div>
         {(appliedQ || target !== "all") && (
           <button onClick={() => { setQ(""); setAppliedQ(""); setTarget("all"); setPage(1); }}
             className="px-4 py-2 border border-gray-200 text-[15px] text-gray-500 rounded hover:border-gray-400">초기화</button>
@@ -161,34 +167,64 @@ export default function FixLogTab() {
         </div>
       ) : (
         <div className="space-y-4">
-          {rows.map((l) => (
-            <article key={l.id} className="bg-white border border-gray-200 rounded-xl shadow-sm p-5">
-              <div className="flex items-start justify-between gap-3 flex-wrap">
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap mb-1.5">
-                    <span className={`px-2.5 py-1 text-[12px] font-bold rounded-full ${TARGET_CLS[l.target] ?? TARGET_CLS["기타"]}`}>{l.target}</span>
-                    <span className={`px-2.5 py-1 text-[12px] font-bold rounded-full ${l.status === "조치완료" ? "bg-green-100 text-green-700" : "bg-amber-100 text-amber-700"}`}>{l.status}</span>
-                  </div>
-                  <h2 className="text-[17px] font-bold text-gray-900">{l.title}</h2>
-                  <p className="text-[13px] text-gray-400 mt-1">
-                    발생 {l.occurred_on ?? "-"} · 해결 {l.resolved_on ?? "-"} · 작성 {l.author_name}
-                  </p>
-                </div>
-                <div className="flex gap-2 shrink-0">
-                  <button onClick={() => openEdit(l)} className="px-3.5 py-1.5 text-[14px] border border-gray-200 rounded hover:bg-gray-50">수정</button>
-                  <button onClick={() => remove(l)} className="px-3.5 py-1.5 text-[14px] border border-red-200 text-red-600 rounded hover:bg-red-50">삭제</button>
-                </div>
-              </div>
-              <dl className="mt-4 grid gap-3">
-                {SECTIONS.map(({ key, label }) => l[key] ? (
-                  <div key={key} className="grid sm:grid-cols-[110px_1fr] gap-1 sm:gap-3">
-                    <dt className="text-[14px] font-bold text-gray-500">{label}</dt>
-                    <dd className="text-[15px] text-gray-800 whitespace-pre-wrap">{String(l[key])}</dd>
-                  </div>
-                ) : null)}
-              </dl>
-            </article>
-          ))}
+          <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white shadow-sm">
+            <table className="w-full min-w-[860px] text-[13px]">
+              <thead>
+                <tr className="border-b bg-gray-50 text-left text-[12px] text-gray-500">
+                  {["번호", "발생일", "대상", "제목", "상태", "해결일", "작성자", "관리"].map((h) => (
+                    <th key={h} className={`px-4 py-2.5 font-semibold whitespace-nowrap ${h === "제목" ? "!text-left" : ""}`}>{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100">
+                {rows.map((l, i) => {
+                  const open = openId === l.id;
+                  return (
+                    <Fragment key={l.id}>
+                      <tr className={open ? "bg-blue-50/40" : "hover:bg-gray-50"}>
+                        <td className="px-4 py-2.5 whitespace-nowrap text-gray-500">{total - (page - 1) * pageSize - i}</td>
+                        <td className="px-4 py-2.5 whitespace-nowrap text-gray-500">{l.occurred_on ?? "-"}</td>
+                        <td className="px-4 py-2.5 whitespace-nowrap">
+                          <span className={`px-2 py-0.5 text-[12px] font-bold rounded-full ${TARGET_CLS[l.target] ?? TARGET_CLS["기타"]}`}>{l.target}</span>
+                        </td>
+                        <td className="w-full max-w-0 px-4 py-2.5 !text-left">
+                          <button type="button" aria-expanded={open} onClick={() => setOpenId(open ? null : l.id)}
+                            title={l.title} className="block w-full truncate text-left text-[14px] font-bold text-gray-900 hover:text-blue-700">{l.title}</button>
+                        </td>
+                        <td className="px-4 py-2.5 whitespace-nowrap">
+                          <span className={`px-2 py-0.5 text-[12px] font-bold rounded-full ${l.status === "조치완료" ? "bg-green-100 text-green-700" : "bg-amber-100 text-amber-700"}`}>{l.status}</span>
+                        </td>
+                        <td className="px-4 py-2.5 whitespace-nowrap text-gray-500">{l.resolved_on ?? "-"}</td>
+                        <td className="px-4 py-2.5 whitespace-nowrap text-gray-500">{l.author_name}</td>
+                        <td className="px-4 py-2.5 whitespace-nowrap">
+                          <div className="flex gap-1.5">
+                            <button onClick={() => openEdit(l)} className="px-3 py-1 border border-gray-200 rounded hover:bg-white">수정</button>
+                            <button onClick={() => remove(l)} className="px-3 py-1 border border-red-200 text-red-600 rounded hover:bg-red-50">삭제</button>
+                          </div>
+                        </td>
+                      </tr>
+                      {open && (
+                        <tr>
+                          <td colSpan={8} className="bg-gray-50/60 px-4 py-3">
+                            <table className="w-full border-collapse bg-white text-[14px]">
+                              <tbody>
+                                {SECTIONS.map(({ key, label, mark }) => (
+                                  <tr key={key}>
+                                    <th scope="row" className="w-36 border border-gray-200 bg-gray-50 px-3 py-2 !text-left align-top text-[13px] font-bold text-gray-600">{label}</th>
+                                    <td className="border border-gray-200 px-3 py-2 !text-left whitespace-pre-wrap text-gray-800">{l[key] ? emphasize(String(l[key]), mark) : <span className="text-gray-400">-</span>}</td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </td>
+                        </tr>
+                      )}
+                    </Fragment>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
 
           {totalPages > 1 && (
             <div className="flex items-center justify-center gap-1.5 py-2">
@@ -230,6 +266,7 @@ export default function FixLogTab() {
             <label className="block text-[14px] font-semibold text-gray-600">제목 *
               <input value={form.title} onChange={(e) => set("title", e.target.value)} placeholder="예: 마감 후 등록한 공지가 '출고 (최종)'으로 표시" className={`${inputCls} mt-1`} />
             </label>
+            <p className="text-[13px] text-gray-500">핵심 구절은 **이렇게** 감싸면 굵은 색 글씨로 보입니다.</p>
             {SECTIONS.map(({ key, label }) => (
               <label key={key} className="block text-[14px] font-semibold text-gray-600">{label}
                 <textarea value={form[key as keyof Form]} onChange={(e) => set(key as keyof Form, e.target.value)} className={`${areaCls} mt-1`} />

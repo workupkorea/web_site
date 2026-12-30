@@ -40,7 +40,7 @@ export default function VercelStatusBadge() {
 
   return (
     <Link
-      href="/admin/system?tab=vercel"
+      href="/admin/system?tab=deploy"
       className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 hover:bg-slate-200 transition-colors"
       title="Vercel 배포 상태"
     >

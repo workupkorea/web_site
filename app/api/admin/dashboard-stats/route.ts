@@ -42,7 +42,7 @@ export async function GET() {
     .from("inquiries")
     .select("id, type, created_at, payload")
     .order("created_at", { ascending: false })
-    .limit(5);
+    .limit(10);
 
   // 이름 컬럼이 따로 없어 접수 내용(payload)에서 이름만 뽑아 보낸다.
   const recentInquiries = (inquiryRows ?? []).map(({ payload, ...row }) => {

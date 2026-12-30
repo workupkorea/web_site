@@ -878,6 +878,85 @@ export default function GiveawayTab() {
     setEventName("");
     clearDrawState();
   };
+  /** 불러온 게시물 해제 — 불러오기 전 화면으로 되돌린다. 추첨 조건·경품·확정된 이벤트 기록은 그대로 둔다 */
+  const unloadPost = () => {
+    const ask = record
+      ? "불러온 게시물을 해제할까요? 확정한 당첨 기록은 이벤트 기록에 남습니다."
+      : results.length
+        ? "불러온 게시물을 해제할까요? 확정하지 않은 추첨 결과는 삭제됩니다."
+        : "불러온 게시물과 댓글을 해제할까요?";
+    if (!confirm(ask)) return;
+    finishSession();
+    setFromStr("");
+    setToStr("");
+    setFetchMsg("");
+    setFetchedIds({});
+    setRestored(null);
+  };
+  // ── 저장한 추첨 설정 ─────────────────────────────────────────────────────
+  type Preset = Pick<Draft, "url" | "includeReplies" | "prizes" | "minMentions" | "minLength" | "keywords" | "banWords" | "exclude" | "dedupe" | "excludePast" | "fromStr" | "toStr"> & { eventName: string; savedAt: string };
+  const [presets, setPresets] = useState<Preset[]>([]);
+  const [presetMsg, setPresetMsg] = useState("");
+  const requestPresets = async (input: string, init?: RequestInit) => {
+    const r = await fetch(input, init);
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || `요청 실패 (${r.status})`);
+    setPresets(j.list as Preset[]);
+  };
+  useEffect(() => {
+    requestPresets("/api/admin/giveaway/presets").catch(() => setPresetMsg("저장한 설정을 불러오지 못했습니다."));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const savePreset = async () => {
+    const name = eventName.trim();
+    if (!name) return setPresetMsg("이벤트 이름을 입력하면 저장할 수 있습니다.");
+    if (presets.some((p) => p.eventName === name) && !confirm(`"${name}" 설정이 이미 있습니다. 지금 설정으로 덮어쓸까요?`)) return;
+    const preset: Preset = {
+      eventName: name, savedAt: new Date().toISOString(), url: url.trim(), includeReplies, prizes, minMentions, minLength, keywords, banWords, exclude, dedupe, excludePast, fromStr, toStr,
+    };
+    try {
+      await requestPresets("/api/admin/giveaway/presets", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ preset }) });
+      setPresetMsg("저장했습니다.");
+    } catch (e) {
+      setPresetMsg("저장 실패: " + (e instanceof Error ? e.message : String(e)));
+    }
+  };
+  const loadPreset = (p: Preset) => {
+    // 다른 게시물의 댓글이나 추첨 결과가 화면에 있으면 섞이지 않게 비우고 적용한다.
+    const reset = results.length > 0 || (rows.length > 0 && (p.url ?? "") !== url.trim());
+    if (reset) {
+      if (!confirm(record ? "지금 화면을 비우고 저장한 설정을 불러올까요? 확정한 당첨 기록은 이벤트 기록에 남습니다." : "지금 불러온 댓글·추첨 결과를 비우고 저장한 설정을 불러올까요?")) return;
+      finishSession();
+      setFetchMsg("");
+      setFetchedIds({});
+      setRestored(null);
+    }
+    setEventName(p.eventName);
+    setUrl(p.url ?? "");
+    setIncludeReplies(!!p.includeReplies);
+    if (p.prizes?.length) setPrizes(p.prizes);
+    toggleCommentCond(false);
+    setMinMentions(p.minMentions ?? 0);
+    setMinLength(p.minLength ?? 0);
+    setKeywords(p.keywords ?? "");
+    setBanWords(p.banWords ?? "");
+    setExclude(p.exclude ?? "");
+    setDedupe(p.dedupe ?? true);
+    setExcludePast(!!p.excludePast);
+    setFromStr(p.fromStr ?? "");
+    setToStr(p.toStr ?? "");
+    setBulk(null);
+    setPresetMsg("");
+  };
+  const deletePreset = async (name: string) => {
+    if (!confirm(`저장한 설정 "${name}"을(를) 삭제할까요?`)) return;
+    try {
+      await requestPresets(`/api/admin/giveaway/presets?name=${encodeURIComponent(name)}`, { method: "DELETE" });
+      setPresetMsg("");
+    } catch (e) {
+      setPresetMsg("삭제 실패: " + (e instanceof Error ? e.message : String(e)));
+    }
+  };
   /**
    * 이벤트 완료 처리/취소 — 배송 정보 수집 패널의 "이벤트 완료 처리"에서 호출(모든 당첨자 발송 후에만 활성화).
    * 현재 진행 중인 이벤트를 완료하면 불러온 댓글·임시 저장을 정리하고 이벤트는 이벤트 기록(완료)으로 들어간다.
@@ -1838,6 +1917,11 @@ export default function GiveawayTab() {
                   <button className={`${primary} px-4 py-2 text-xs`} onClick={load} disabled={fetching}>
                     {fetching ? "불러오는 중…" : "댓글 불러오기"}
                   </button>
+                  {rows.length > 0 && (
+                    <button type="button" className={`${outline} !py-2 !px-3`} onClick={unloadPost} disabled={fetching || drawing}>
+                      불러오기 해제
+                    </button>
+                  )}
                 </div>
                 <div className="flex flex-wrap items-center justify-between gap-2 mt-2.5">
                   <label className="inline-flex items-center gap-1.5 text-xs text-slate-600 cursor-pointer">
@@ -2163,6 +2247,25 @@ export default function GiveawayTab() {
             <aside className="w-full lg:w-[32%] min-w-0 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto">
               <div className={`${panel} flex flex-col gap-4`}>
                 <h2 className={heading}>추첨 설정</h2>
+                {presets.length > 0 && (
+                  <div>
+                    <p className="text-xs font-semibold text-slate-700 mb-1.5">저장한 설정</p>
+                    <ul className="border border-slate-200 rounded-lg divide-y divide-slate-100 max-h-40 overflow-y-auto">
+                      {presets.map((p) => (
+                        <li key={p.eventName} className="flex items-center gap-2 px-2.5 py-1.5">
+                          <span className="flex-1 min-w-0 truncate text-xs text-slate-700" title={p.url || "게시물 주소 없음"}>{p.eventName}</span>
+                          <span className="text-[11px] text-slate-400 whitespace-nowrap">{kstDate(p.savedAt)}</span>
+                          <button type="button" className="px-2 py-1 text-[11px] font-semibold text-blue-600 border border-blue-200 rounded hover:bg-blue-50 disabled:opacity-40 whitespace-nowrap" onClick={() => loadPreset(p)} disabled={drawing || fetching}>
+                            불러오기
+                          </button>
+                          <button type="button" className="px-1.5 py-1 text-[11px] text-slate-400 hover:text-red-600 whitespace-nowrap" onClick={() => deletePreset(p.eventName)}>
+                            삭제
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1.5" htmlFor="gw-event-name">이벤트 이름</label>
                   <input id="gw-event-name" className={field} value={eventName} onChange={(e) => setEventName(e.target.value)} placeholder="예: 11월 신상 오픈 댓글 이벤트" />
@@ -2278,6 +2381,10 @@ export default function GiveawayTab() {
                   <button className={`${primary} w-full py-2.5 text-sm`} onClick={() => draw(partial ? remaining : prizes)} disabled={drawing || !an.users.size || bulk !== null}>
                     {drawing ? "추첨 중…" : partial ? `남은 상품 ${remaining.length}개 추첨` : results.length ? "전체 다시 추첨" : "추첨하기"}
                   </button>
+                  <button type="button" className={`${outline} mt-2 w-full !py-2`} onClick={savePreset}>
+                    추첨 설정 저장
+                  </button>
+                  {presetMsg && <p className={`mt-1.5 text-center text-[11px] ${presetMsg === "저장했습니다." ? "text-slate-500" : "text-red-600"}`} role="status">{presetMsg}</p>}
                   <button className="mt-2 w-full text-xs font-medium text-slate-500 hover:text-blue-600 hover:underline" onClick={copyGuide} title="지금 설정한 상품·조건으로 게시물에 붙일 참여 안내 문구를 복사합니다">
                     {copied === "guide" ? "복사됨" : "참여 안내 문구 복사"}
                   </button>
