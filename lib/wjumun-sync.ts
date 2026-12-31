@@ -468,14 +468,14 @@ export function parseWjumunOrderTotals(html: string, codes: string[]): Record<st
 }
 
 /**
- * 품번별 누적 주문량 (ORDER_STATS_FROM ~ today). today는 YYYY-MM-DD.
+ * 품번별 주문량 (from ~ to, YYYY-MM-DD). from을 비우면 누적(ORDER_STATS_FROM부터).
  * 전 품목을 한 번에 조회하면 wjumun이 약 2분 뒤 빈 화면을 주므로, 품번 앞 3자리로 나눠 읽는다.
  */
-export async function fetchWjumunOrderTotals(sb: SupabaseClient, codes: string[], today: string): Promise<Record<string, number>> {
+export async function fetchWjumunOrderTotals(sb: SupabaseClient, codes: string[], to: string, from?: string): Promise<Record<string, number>> {
   const cookie = await loginCookie(sb);
   const read = async (prefix: string) => {
     const params = new URLSearchParams({
-      start_date: ORDER_STATS_FROM, end_date: today.replace(/-/g, ""), search_field1: "it_tag_code", search_word1: prefix,
+      start_date: from ? from.replace(/-/g, "") : ORDER_STATS_FROM, end_date: to.replace(/-/g, ""), search_field1: "it_tag_code", search_word1: prefix,
     });
     const res = await fetch(`${BASE_URL}/admin/shop/item_sales_statistics_all_item.php?${params}`, {
       headers: { Cookie: cookie }, cache: "no-store", signal: AbortSignal.timeout(ORDER_STATS_TIMEOUT_MS),

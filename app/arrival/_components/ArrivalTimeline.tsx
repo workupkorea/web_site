@@ -1929,9 +1929,44 @@ function pct(n?: number, d?: number) {
 const orderRateOf = (p: ArrivalProduct) => p.orderRate ?? pct(p.orderQuantity, p.quantity);
 const salesRateOf = (p: ArrivalProduct) => p.salesRate ?? pct(p.salesQuantity, p.quantity);
 
-// W주문 누적 주문량 — 화면을 새로 열기 전까지는 한 번만 불러온다
-type WjumunOrders = { through: string; totals: Record<string, number> };
-let wjumunOrdersCache: WjumunOrders | null = null;
+// W주문 주문량 — 화면을 새로 열기 전까지는 같은 기간을 한 번만 불러온다. from이 비면 누적
+// sales는 시트 포스판매(주 단위). 읽지 못하면 없다
+type WjumunOrders = { from: string; through: string; totals: Record<string, number>; sales?: Record<string, number>; salesFrom?: string; salesThrough?: string };
+const wjumunOrdersCache = new Map<string, Promise<WjumunOrders>>();
+
+function loadWjumunOrders(range: { from: string; to: string }) {
+  const key = `${range.from}~${range.to}`;
+  let request = wjumunOrdersCache.get(key);
+  if (!request) {
+    request = fetch(`/api/admin/wjumun/orders?${new URLSearchParams(range)}`, { cache: "no-store" }).then(async r => {
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(data?.error ?? "조회에 실패했습니다.");
+      return data as WjumunOrders;
+    });
+    request.catch(() => wjumunOrdersCache.delete(key)); // 실패는 남기지 않는다
+    wjumunOrdersCache.set(key, request);
+  }
+  return request;
+}
+
+const md = (iso?: string) => iso ? `${Number(iso.slice(5, 7))}/${Number(iso.slice(8, 10))}` : "";
+const salesLabel = (wj: WjumunOrders) =>
+  !wj.sales ? "판매 불러오기 실패" : !wj.salesThrough ? "판매 자료 없음" : wj.from ? `판매 ${md(wj.salesFrom)}~${md(wj.salesThrough)}(주 단위)` : `판매 ~${md(wj.salesThrough)}`;
+
+/** 주문·판매의 수량과 율을 조회 값으로 바꾼다. 기간 조회에 없는 품번은 0, 누적에 없는 품번은 저장값 그대로 */
+function withWjumunOrders(products: ArrivalProduct[], wj: WjumunOrders | null) {
+  if (!wj) return products;
+  return products.map(p => {
+    const pick = (map: Record<string, number>) => map[p.productCode] ?? (wj.from ? 0 : undefined);
+    const q = pick(wj.totals);
+    const s = wj.sales ? pick(wj.sales) : undefined;
+    return {
+      ...p,
+      ...(q === undefined ? {} : { orderQuantity: q, orderRate: pct(q, p.quantity) ?? undefined }),
+      ...(s === undefined ? {} : { salesQuantity: s, salesRate: pct(s, p.quantity) ?? undefined }),
+    };
+  });
+}
 
 function OrderRankModal({ products, loadWjumun, onClose, onSelect }: {
   products: ArrivalProduct[]; loadWjumun: boolean; onClose: () => void; onSelect: (p: ArrivalProduct) => void;
@@ -1939,27 +1974,33 @@ function OrderRankModal({ products, loadWjumun, onClose, onSelect }: {
   const [sortKey, setSortKey] = useState<RankSortKey>("orderRate");
   const [sortAsc, setSortAsc] = useState(false);
 
-  const [wj, setWj] = useState(loadWjumun ? wjumunOrdersCache : null);
+  const [range, setRange] = useState({ from: "", to: "" }); // 조회한 기간. 비면 누적
+  const [fromInput, setFromInput] = useState("");
+  const [toInput, setToInput] = useState("");
+  const [wj, setWj] = useState<WjumunOrders | null>(null);
+  const [wjLoading, setWjLoading] = useState(false);
   const [wjError, setWjError] = useState("");
   useEffect(() => {
-    if (!loadWjumun || wjumunOrdersCache) return;
+    if (!loadWjumun) return;
     let alive = true;
-    fetch("/api/admin/wjumun/orders", { cache: "no-store" })
-      .then(async r => {
-        const data = await r.json().catch(() => ({}));
-        if (!r.ok) throw new Error(data?.error ?? "조회에 실패했습니다.");
-        wjumunOrdersCache = data;
-        if (alive) setWj(data);
-      })
-      .catch(e => { if (alive) setWjError(e instanceof Error ? e.message : "조회에 실패했습니다."); });
+    setWjError(""); setWjLoading(true);
+    loadWjumunOrders(range)
+      .then(data => { if (alive) setWj(data); })
+      .catch(e => { if (alive) setWjError(e instanceof Error ? e.message : "조회에 실패했습니다."); })
+      .finally(() => { if (alive) setWjLoading(false); });
     return () => { alive = false; };
-  }, [loadWjumun]);
+  }, [loadWjumun, range]);
 
-  // 주문량·주문율은 W주문 값으로 바꾼다. W주문에 없는 품번은 시트 값 그대로
-  const merged = useMemo(() => !wj ? products : products.map(p => {
-    const q = wj.totals[p.productCode];
-    return q === undefined ? p : { ...p, orderQuantity: q, orderRate: pct(q, p.quantity) ?? undefined };
-  }), [products, wj]);
+  const search = (from: string, to: string) => {
+    setFromInput(from); setToInput(to); setRange({ from, to });
+    if (from) { setSortKey("orderQty"); setSortAsc(false); }
+  };
+  const recentWeek = () => {
+    const today = new Date(); const start = new Date(today); start.setDate(today.getDate() - 6);
+    search(toIsoDate(start), toIsoDate(today));
+  };
+
+  const merged = useMemo(() => withWjumunOrders(products, wj), [products, wj]);
 
   // 주문이 있는 상품만
   const ordered = useMemo(() => merged.filter(p => (p.orderQuantity ?? 0) > 0), [merged]);
@@ -2018,11 +2059,11 @@ function OrderRankModal({ products, loadWjumun, onClose, onSelect }: {
         {/* 헤더 */}
         <div className="px-4 sm:px-6 py-3 border-b-2 border-[#1c1917] flex items-center justify-between shrink-0">
           <div>
-            <h2 className="text-[20px] sm:text-[26px] font-black leading-tight tracking-tight text-[#1c1917]">누적 주문 순위</h2>
+            <h2 className="text-[20px] sm:text-[26px] font-black leading-tight tracking-tight text-[#1c1917]">{wj?.from ? "기간 주문 순위" : "누적 주문 순위"}</h2>
             {/* PC: 불러오기 상태와 합계를 한 줄로 */}
             <div className="mt-1 flex flex-wrap items-baseline gap-x-4">
               {loadWjumun && <p role="status" className={`text-[13px] ${wjError ? "text-[#c4430f]" : "text-[#6b645c]"}`}>
-                {wj ? "주문: W주문 기준" : wjError ? `시트 값 표시 중 — ${wjError}` : "W주문 불러오는 중…"}
+                {wjLoading ? "W주문 불러오는 중…" : wjError ? `불러오기 실패 — ${wjError}` : wj ? (wj.from ? `주문 ${md(wj.from)}~${md(wj.through)} · ${salesLabel(wj)} · 재고는 누적` : `주문: W주문 기준 · ${salesLabel(wj)}`) : ""}
               </p>}
               <p className="text-[13px] text-[#6b645c] tabular-nums max-sm:hidden">
                 주문 {rows.length}개 · 입고 {totals.inQty.toLocaleString("ko-KR")} / 주문 {totals.orderQty.toLocaleString("ko-KR")}
@@ -2031,6 +2072,20 @@ function OrderRankModal({ products, loadWjumun, onClose, onSelect }: {
               </p>
             </div>
           </div>
+          {/* 주문 기간 설정 (W주문 주문일 기준, S관리자) */}
+          {loadWjumun && (
+            <form onSubmit={e => { e.preventDefault(); if (fromInput) search(fromInput, toInput); }}
+              className="ml-auto mr-1 flex min-w-0 flex-wrap items-center justify-end gap-1.5 pl-2 text-[13px] font-semibold text-[#6b645c]">
+              <input type="date" aria-label="주문일 시작" value={fromInput} max={toInput || undefined} onChange={e => setFromInput(e.target.value)}
+                className="h-11 w-[132px] rounded-md border border-[#e7e2d9] bg-white px-2 tabular-nums focus:border-[#1c1917] focus:outline-none" />
+              <span aria-hidden="true">~</span>
+              <input type="date" aria-label="주문일 끝" value={toInput} min={fromInput || undefined} onChange={e => setToInput(e.target.value)}
+                className="h-11 w-[132px] rounded-md border border-[#e7e2d9] bg-white px-2 tabular-nums focus:border-[#1c1917] focus:outline-none" />
+              <button type="submit" disabled={!fromInput || wjLoading} className="h-11 rounded-md bg-[#1c1917] px-3 text-white disabled:opacity-40">조회</button>
+              <button type="button" onClick={recentWeek} disabled={wjLoading} className="h-11 rounded-md border border-[#e7e2d9] bg-white px-3 disabled:opacity-40">최근 7일</button>
+              {range.from && <button type="button" onClick={() => search("", "")} className="h-11 rounded-md px-2 text-[#c4430f]">누적</button>}
+            </form>
+          )}
           <button onClick={onClose} aria-label="닫기" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-[24px] leading-none text-gray-400 hover:bg-[#efebe3] hover:text-gray-700">×</button>
         </div>
 
@@ -2098,7 +2153,7 @@ function OrderRankModal({ products, loadWjumun, onClose, onSelect }: {
 
 // ─── 메인 컴포넌트 ────────────────────────────────────────────────────────────
 export default function ArrivalTimeline({ season }: { season: string }) {
-  const [products,    setProducts]   = useState<ArrivalProduct[]>([]);
+  const [sheetProducts, setProducts] = useState<ArrivalProduct[]>([]); // 저장된 시트 값
   const [loadingData, setLoadingData] = useState(true);
   const [selectedProduct, setSelectedProduct] = useState<ArrivalProduct | null>(null);
   const [showRank, setShowRank] = useState(false);
@@ -2106,6 +2161,19 @@ export default function ArrivalTimeline({ season }: { season: string }) {
   const [isAdmin, setIsAdmin] = useState(false);
   // W주문 불러오기는 S관리자만
   const [isSuper, setIsSuper] = useState(false);
+  // S관리자: 오늘까지의 W주문 누적 주문량을 화면 전체에 반영 (재고·판매는 시트 값)
+  const [wjTotal, setWjTotal] = useState<WjumunOrders | null>(null);
+  const [wjFailed, setWjFailed] = useState("");
+  useEffect(() => {
+    if (!isSuper) return;
+    let alive = true;
+    setWjFailed("");
+    loadWjumunOrders({ from: "", to: "" })
+      .then(data => { if (alive) setWjTotal(data); })
+      .catch(e => { if (alive) setWjFailed(e instanceof Error ? e.message : "조회에 실패했습니다."); });
+    return () => { alive = false; };
+  }, [isSuper]);
+  const products = useMemo(() => withWjumunOrders(sheetProducts, isSuper ? wjTotal : null), [sheetProducts, isSuper, wjTotal]);
   // 이 페이지는 사이트 헤더가 없어 별도 로그인 진입점이 필요 — 본문 맨 아래의 작은 로그인 버튼
   const [loggedIn, setLoggedIn] = useState(false);
   const [loginOpen, setLoginOpen] = useState(false);
@@ -2490,6 +2558,11 @@ export default function ArrivalTimeline({ season }: { season: string }) {
               <span title={lastSync ? `${new Date(lastSync).toLocaleString("ko-KR", { year: "2-digit", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false })} 기준` : undefined} className="whitespace-nowrap text-[17px] font-semibold leading-none tracking-tight text-[#1a1a1a]">워크업 {season} 입고 스케쥴</span>
               <a href={isAdmin ? "https://wjumun.com/admin/shop/item_list.php" : "https://wjumun.com/new_shop"} target="_blank" rel="noopener noreferrer" onClick={e => openOrderLink(isAdmin ? "https://wjumun.com/admin/shop/item_list.php" : "https://wjumun.com/new_shop", e)} title="W주문 열기"
                 className={`relative shrink-0 rounded-full border px-2.5 py-1 text-[12px] font-bold leading-none after:absolute after:inset-x-0 after:-inset-y-2.5 ${isAdmin ? "border-[#c4430f] bg-[#c4430f] text-white" : "border-[#303236] bg-white text-[#303236]"}`}>{isAdmin ? "관리자 모드" : "대리점 모드"}</a>
+              {isSuper && (
+                <span role="status" title={wjFailed || undefined} className={`truncate text-[11px] ${wjFailed ? "text-[#c4430f]" : "text-[#6b645c]"}`}>
+                  {wjTotal ? `주문: 오늘까지 W주문 · ${salesLabel(wjTotal)}` : wjFailed ? "W주문 불러오기 실패" : "W주문 불러오는 중…"}
+                </span>
+              )}
             </div>
 
             {/* 검색 */}
