@@ -104,6 +104,11 @@ function toMonthKey(iso: string) {
   if (!d) return "미정";
   return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}`;
 }
+const ALL_MONTHS = "all"; // 월 드롭박스의 "전체"
+// 한 달씩 보는 화면의 기본 달: 기준 달, 없으면 그다음, 그것도 없으면 마지막 달
+function pickMonth(keys: string[], picked: string, base: string) {
+  return keys.includes(picked) ? picked : keys.find(k => k >= base) ?? keys[keys.length - 1];
+}
 function monthKeyLabel(key: string) {
   const [y, m] = key.split("-");
   return `${y}년 ${MONTH_KO[parseInt(m)-1]}`;
@@ -462,20 +467,47 @@ function ProductModal({ product, onClose, openOrderLink, isAdmin, loggedIn }: { 
               </dl>
             )}
 
+            {/* 같은 품번을 W주문에서 찾는다: 관리자 모드는 관리자 상품목록, 대리점 모드는 new_shop */}
+            {product.productCode && (() => {
+              const q = encodeURIComponent(product.productCode);
+              const url = isAdmin
+                ? `https://wjumun.com/admin/shop/item_list.php?ius=&fmDt=&toDt=&search_field1=it_tag_code&search_word1=${q}`
+                : `https://wjumun.com/new_shop/list.php?brand=&search_word_1=${q}&search_word_2=`;
+              return (
+                <div className="relative">
+                  <a href={url} target="_blank" rel="noopener noreferrer" onClick={e => openOrderLink(url, e)}
+                    className="flex min-h-[48px] w-full items-center justify-center rounded-md bg-[#e5541b] text-[15px] font-bold text-white transition-colors hover:bg-[#c4430f]">
+                    W주문에서 제품 보기
+                  </a>
+                  {/* 관리자 모드: 안내 문구는 버튼 안 오른쪽 i 아이콘에 접어 둔다 (자리를 차지하지 않게) */}
+                  {isAdmin && (
+                    <span className="group absolute right-3 top-1/2 -translate-y-1/2">
+                      {/* 마우스를 올리면 보이고, 손가락으로는 누르면(포커스) 보인다 */}
+                      <button type="button" aria-label="W주문에 로그인한 상태에서만 확인할 수 있습니다." className="relative flex h-5 w-5 items-center justify-center rounded-full border border-white/80 text-[12px] font-bold leading-none text-white after:absolute after:-inset-3">i</button>
+                      <span role="tooltip" className="pointer-events-none invisible absolute bottom-full right-0 z-10 mb-3 w-max max-w-[260px] rounded-md bg-[#303236] px-3 py-2 text-[12px] text-white opacity-0 shadow-lg transition-opacity group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100">W주문에 로그인한 상태에서만 확인할 수 있습니다.</span>
+                    </span>
+                  )}
+                  {!isAdmin && <p className="mt-1.5 text-center text-[12px] text-gray-500">W주문에 로그인한 상태에서만 확인할 수 있습니다.</p>}
+                </div>
+              );
+            })()}
+
             {isAdmin && (
-              <div className="rounded-lg border border-gray-200 bg-[#f4f4f2] px-3 py-2.5 tabular-nums">
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[14px] text-gray-500">
-                  <span>원가 <b className="font-bold text-[#1a1a1a]">{won(product.costPrice)}</b></span>
-                  <span>공급가 <b className="font-bold text-[#1a1a1a]">{won(product.supplyPrice)}</b></span>
-                </div>
-                <div className="mt-2 grid grid-cols-3 border-t border-gray-200 pt-2 text-center text-[12px] text-gray-500">
-                  <span className="flex flex-col gap-0.5">주문율 <b className="text-[15px] text-[#c4430f]">{orderPct != null ? `${orderPct}%` : "—"}</b></span>
-                  <span className="flex flex-col gap-0.5">판매율 <b className="text-[15px] text-[#15803d]">{salesPct != null ? `${salesPct}%` : "—"}</b></span>
-                  <span className="flex flex-col gap-0.5">재고 <b className="text-[15px] text-[#1a1a1a]">{product.stockQuantity != null ? product.stockQuantity.toLocaleString("ko-KR") : "—"}</b></span>
-                </div>
-                {product.marketingUsage && (
-                  <p className="mt-2 border-t border-gray-200 pt-2 text-[14px] text-gray-500">마케팅 <b className="font-semibold text-[#c4430f]">{product.marketingUsage}</b></p>
-                )}
+              // 3칸 × 2줄 표: 윗줄 원가·공급가·마진율(공급가 기준), 아랫줄 주문율·판매율·재고
+              <div className="grid grid-cols-3 gap-px overflow-hidden rounded-lg border border-[#d9d6cf] bg-[#d9d6cf] text-center tabular-nums">
+                {([
+                  ["원가", won(product.costPrice), "text-[#1a1a1a]"],
+                  ["공급가", won(product.supplyPrice), "text-[#1a1a1a]"],
+                  ["마진율", product.costPrice && product.supplyPrice ? `${Math.round((1 - product.costPrice / product.supplyPrice) * 100)}%` : "—", "text-[#1a1a1a]"],
+                  ["주문율", orderPct != null ? `${orderPct}%` : "—", "text-[#c4430f]"],
+                  ["판매율", salesPct != null ? `${salesPct}%` : "—", "text-[#15803d]"],
+                  ["재고", product.stockQuantity != null ? product.stockQuantity.toLocaleString("ko-KR") : "—", "text-[#1a1a1a]"],
+                ] as const).map(([label, value, cls]) => (
+                  <div key={label} className="flex min-w-0 flex-col bg-white">
+                    <span className="bg-[#f4f4f2] py-1 text-[12px] text-gray-500">{label}</span>
+                    <b className={`break-words px-1 py-2 text-[15px] ${cls}`}>{value}</b>
+                  </div>
+                ))}
               </div>
             )}
 
@@ -575,7 +607,7 @@ function statusChip(status: ArrivalStatus) {
   return meta;
 }
 
-function ProductCard({ product, onSelect, showMarketing, showRates, rank, qtyMode, showOrderQty }: { showOrderQty?: boolean; product: ArrivalProduct; onSelect: () => void; showMarketing?: boolean; showRates?: boolean; rank?: SalesRank; qtyMode?: boolean }) {
+function ProductCard({ product, onSelect, showMarketing, showRates, rank, qtyMode, showOrderQty, flat, place }: { place?: number; flat?: boolean; showOrderQty?: boolean; product: ArrivalProduct; onSelect: () => void; showMarketing?: boolean; showRates?: boolean; rank?: SalesRank; qtyMode?: boolean }) {
   const chip = statusChip(product.status);
   const { full } = fmtDate(product.arrivalDate);
   const dLabel = daysSinceLabel(product.arrivalDate);
@@ -588,24 +620,26 @@ function ProductCard({ product, onSelect, showMarketing, showRates, rank, qtyMod
   const dateCls = done ? "text-[#15803d]" : upcoming ? "text-[#c4430f]" : "text-[#6b645c]";
   return (
     <button onClick={onSelect}
-      className={`w-full text-left flex flex-col overflow-hidden rounded-lg bg-white transition-shadow hover:shadow-md ${showMarketing && product.marketingUsage ? "border-2 border-blue-500" : "border border-[#e7e2d9]"}`}>
+      className={`w-full text-left flex flex-col overflow-hidden bg-white transition-shadow hover:shadow-md ${flat ? "" : "rounded-lg"} ${showMarketing && product.marketingUsage ? "border-2 border-blue-500" : flat ? "" : "border border-[#e7e2d9]"}`}>
       <div className="relative w-full overflow-hidden">
         <ProductImage product={product} size="sm" />
-        {/* 좌측 상단: 입고 상태, 재진행 표시 */}
-        <div className="absolute top-2 left-2 z-10 flex flex-col items-start gap-1">
-          <span className={`rounded px-2.5 py-1.5 text-[12px] font-bold leading-none ${chip.cls}`}>{chip.label}</span>
+        {/* 좌측 상단: 입고 상태 / 우측 상단: 경과일(관리자)·재진행 표시 */}
+        {/* 판매량순·주문량순 정렬 중: 모서리에 순위만 붙이고 "완료" 표시는 뺀다 (1~3위는 주황) */}
+        {place !== undefined && (
+          <span aria-label={`${place}위`} className={`absolute top-0 left-0 z-10 flex h-9 min-w-9 items-center justify-center rounded-br-lg px-2 text-[16px] font-black leading-none tabular-nums text-white ${place <= 3 ? "bg-[#c4430f]" : "bg-[#1c1917]"}`}>{place}</span>
+        )}
+        {!(place !== undefined && done) && (
+          <span className={`absolute left-2 z-10 rounded px-2.5 py-1.5 text-[12px] font-bold leading-none ${place !== undefined ? "top-11" : "top-2"} ${chip.cls}`}>{chip.label}</span>
+        )}
+        <div className="absolute top-2 right-2 z-10 flex max-w-[60%] flex-col items-end gap-1">
+          {showMarketing && product.marketingUsage && (
+            <span className="max-w-full truncate rounded bg-blue-500 px-1.5 py-1 text-[11px] font-bold leading-none text-white shadow-sm" title={product.marketingUsage}>{product.marketingUsage}</span>
+          )}
+          {showRates && dLabel && <span className="rounded bg-white/90 px-1.5 py-1 text-[11px] font-bold leading-none tabular-nums text-gray-600" title="초도 입고일 기준 경과일">{dLabel}</span>}
           {product.newArrivalType === "재진행" && (
             <span className="w-5 h-5 rounded-full bg-[#ffd700] text-[#1a1a1a] text-[12px] font-bold flex items-center justify-center leading-none shadow" title="재진행 상품">R</span>
           )}
         </div>
-        {/* 우측 상단: 주문(파랑)·판매(초록) 순위 (관리자) */}
-        {rank && (
-          <div className="absolute top-2 right-2 z-10 flex flex-col items-end gap-1 tabular-nums">
-            {rank.order !== undefined && <span className="flex items-center gap-1 rounded bg-[#1c1917] px-2 py-1.5 text-[12px] font-bold leading-none text-white" title={`주문량 ${rank.order}위`}><span className="font-medium opacity-70">주문</span>{rank.order}</span>}
-            {rank.sales !== undefined && <span className="flex items-center gap-1 rounded border border-[#1c1917] bg-white/95 px-2 py-1.5 text-[12px] font-bold leading-none text-[#1c1917]" title={`판매량 ${rank.sales}위`}><span className="font-medium text-[#6b645c]">판매</span>{rank.sales}</span>}
-          </div>
-        )}
-        {showMarketing && <MarketingBadge usage={product.marketingUsage} />}
       </div>
       <div className="flex w-full flex-1 flex-col gap-1 px-3 pt-3 pb-2.5">
         <p className="truncate text-[12px] text-[#6b645c]">
@@ -621,7 +655,12 @@ function ProductCard({ product, onSelect, showMarketing, showRates, rank, qtyMod
             <span className="whitespace-nowrap text-[12px] text-[#6b645c]">{done ? "입고일" : "입고예정"}</span>
             <span className={`whitespace-nowrap text-[13px] font-bold ${dateCls}`}>{product.arrivalDate ? full : "미정"}</span>
           </div>
-          {product.price > 0 && <p className="mt-1 text-right text-[15px] font-bold text-[#1c1917]">{fmtPrice(product.price)}</p>}
+          {product.price > 0 && (
+            <p className="mt-1 flex w-full items-center justify-between gap-1">
+              <span className="whitespace-nowrap text-[12px] text-[#6b645c]">판매가</span>
+              <span className="whitespace-nowrap text-[15px] font-bold text-[#1c1917]">{fmtPrice(product.price)}</span>
+            </p>
+          )}
         </div>
       </div>
       {/* 관리자 전용: 손님용 정보와 구분되는 옅은 칸 (원가·경과일 / 주문율·판매율·재고) */}
@@ -631,12 +670,35 @@ function ProductCard({ product, onSelect, showMarketing, showRates, rank, qtyMod
         const stock = product.stockQuantity;
         const dash = "—";
         const num = (n?: number | null) => (n != null && n > 0 ? n.toLocaleString("ko-KR") : dash);
+        // 타임라인: 제목 / 수량 / 비율 3줄 표. 재고는 비율 칸을 비운다
+        if (showOrderQty) {
+          const cols = [
+            ["주문", num(product.orderQuantity), o != null ? `${o}%` : dash, "text-[#c4430f]"],
+            ["판매", num(product.salesQuantity), sr != null ? `${sr}%` : dash, "text-[#15803d]"],
+            ["재고", stock != null ? stock.toLocaleString("ko-KR") : dash, "", ""],
+          ] as const;
+          return (
+            <div className="grid w-full grid-cols-3 divide-x divide-[#d9d6cf] border-t border-gray-200 bg-[#f4f4f2] py-1.5 text-center text-[11px] leading-tight tabular-nums">
+              {cols.map(([label, qty, rate, cls]) => (
+                <span key={label} className="flex flex-col gap-0.5">
+                  <span className="text-gray-500">{label}</span>
+                  <b className="text-[12px] font-bold text-[#1a1a1a]">{qty}</b>
+                  <b className={`text-[12px] font-bold ${cls}`}>{rate || "\u00a0"}</b>
+                </span>
+              ))}
+            </div>
+          );
+        }
         return (
           <div className="w-full border-t border-gray-200 bg-[#f4f4f2] px-2.5 py-1.5 text-[11px] leading-tight tabular-nums">
-            <div className="flex items-center justify-between gap-1 text-gray-500">
-              <span>원가 <b className="font-semibold text-gray-700">{num(product.costPrice)}</b></span>
-              {showOrderQty && !!product.orderQuantity && <span>주문 <b className="font-semibold text-gray-700">{num(product.orderQuantity)}</b></span>}
-              {dLabel && <span title="초도 입고일 기준 경과일">{dLabel}</span>}
+            <div className="grid grid-cols-3 items-center text-center text-gray-500">
+              <span className="whitespace-nowrap">
+                {rank?.order !== undefined && <>순위 <b className="font-bold text-[#c4430f]">{rank.order}</b></>}
+              </span>
+              <span className="whitespace-nowrap">
+                {rank?.sales !== undefined && <>순위 <b className="font-bold text-[#15803d]">{rank.sales}</b></>}
+              </span>
+              <span className="whitespace-nowrap">원가 <b className="font-semibold text-gray-700">{num(product.costPrice)}</b></span>
             </div>
             <div className="mt-1 grid grid-cols-3 border-t border-gray-200 pt-1 text-center">
               {/* 판매량순·주문량순 정렬 중에는 비율(%) 대신 주문·판매 수량을 표기 */}
@@ -752,32 +814,49 @@ function splitByWeek(items: ArrivalProduct[]) {
     .map(([week, list]) => ({ week, items: [...list].sort((a, b) => (a.arrivalDate || "").localeCompare(b.arrivalDate || "")) }));
 }
 
-function WeekHeader({ monthKey, week, items }: { monthKey: string; week: number; items: ArrivalProduct[] }) {
-  let title = "일정 미정";
-  if (week > 0) {
-    const [y, m] = monthKey.split("-").map(Number);
-    const offset = (new Date(y, m - 1, 1).getDay() + 6) % 7;
-    const start = Math.max(1, (week - 1) * 7 - offset + 1);
-    const end = Math.min(new Date(y, m, 0).getDate(), week * 7 - offset);
-    title = `${m}월 ${week}주차 · ${m}/${start} - ${m}/${end}`;
-  }
-  const doneCount = items.filter(p => p.status === "입고완료").length;
-  const state = week === 0 ? null
-    : doneCount === items.length ? { label: "전체 입고 완료", cls: "text-[#15803d]" }
-    : doneCount === 0 ? { label: "입고 예정", cls: "text-[#c4430f]" }
-    : { label: "진행중", cls: "text-[#c4430f]" };
+const SECTION_TITLE_CLS = "text-[20px] sm:text-[26px] font-bold leading-tight tracking-tight text-[#1c1917]";
+
+// 주차·브랜드 제목이 함께 쓰는 줄: 제목 · (상태) · 정렬 버튼 · 오른쪽 끝 개수
+function SectionHeader({ title, action, count, children }: { title: React.ReactNode; action?: React.ReactNode; count: number; children?: React.ReactNode }) {
   return (
-    <div className="mb-4 flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-[#1c1917] pb-2.5">
-      <h2 className="text-[20px] sm:text-[26px] font-black leading-tight tracking-tight text-[#1c1917]">{title}</h2>
-      {state && <span className={`text-[13px] font-bold ${state.cls}`}>{state.label}</span>}
-      <span className="ml-auto text-[13px] font-semibold text-[#6b645c]">{items.length}개 상품</span>
+    <div className="mb-4 flex flex-wrap items-center gap-x-2 sm:gap-x-3 gap-y-1 border-b border-[#1c1917] pb-2.5">
+      {title}
+      {action && <span className="flex items-center">{action}</span>}
+      <span className="ml-auto flex items-center gap-2 sm:gap-3">
+        {children}
+        <span className="text-[13px] font-semibold text-[#6b645c]">{count}개<span className="max-sm:hidden"> 상품</span></span>
+      </span>
     </div>
   );
 }
 
+function WeekHeader({ monthKey, week, items, action }: { monthKey: string; week: number; items: ArrivalProduct[]; action?: React.ReactNode }) {
+  let title = "일정 미정";
+  if (week > 0) {
+    const [y, m] = monthKey.split("-").map(Number);
+    const offset = (new Date(y, m - 1, 1).getDay() + 6) % 7;
+    // 월~일 실제 날짜. 달을 넘기는 주에만 끝 날짜에도 월을 붙인다
+    const start = new Date(y, m - 1, (week - 1) * 7 - offset + 1);
+    const end = new Date(y, m - 1, week * 7 - offset);
+    const endText = start.getMonth() === end.getMonth() ? `${end.getDate()}` : `${end.getMonth() + 1}/${end.getDate()}`;
+    title = `${week}주차 · ${start.getMonth() + 1}/${start.getDate()} - ${endText}`;
+  }
+  const doneCount = items.filter(p => p.status === "입고완료").length;
+  // 전부 입고된 주는 따로 표시하지 않는다
+  const state = week === 0 || doneCount === items.length ? null
+    : doneCount === 0 ? { label: "입고 예정", cls: "text-[#c4430f]" }
+    : { label: "진행중", cls: "text-[#c4430f]" };
+  return (
+    <SectionHeader count={items.length} action={action}
+      title={<h2 className={SECTION_TITLE_CLS}>{title}</h2>}>
+      {state && <span className={`text-[13px] font-bold ${state.cls}`}>{state.label}</span>}
+    </SectionHeader>
+  );
+}
+
 // ─── 그리드 뷰 ───────────────────────────────────────────────────────────────
-function GridView({ grouped, groupMode, onSelect, showMarketing, showRates, ranks, sortLabel, qtyMode }: {
-  grouped: [string, ArrivalProduct[]][]; groupMode: GroupMode; onSelect: (p: ArrivalProduct) => void; showMarketing?: boolean; showRates?: boolean;
+function GridView({ grouped, groupMode, onSelect, showMarketing, showRates, ranks, sortLabel, qtyMode, headerAction }: {
+  headerAction?: React.ReactNode; grouped: [string, ArrivalProduct[]][]; groupMode: GroupMode; onSelect: (p: ArrivalProduct) => void; showMarketing?: boolean; showRates?: boolean;
   ranks?: Map<string, SalesRank>; sortLabel?: string; qtyMode?: boolean;
 }) {
   const collapsible = (groupMode === "category" || groupMode === "brand") && !grouped.some(([k]) => k === SORTED_GROUP_KEY);
@@ -787,16 +866,16 @@ function GridView({ grouped, groupMode, onSelect, showMarketing, showRates, rank
 
   return (
     <div>
-      {grouped.map(([key, items]) => {
+      {grouped.map(([key, items], gi) => {
         const isCollapsed = collapsible && collapsed.has(key);
-        const card = (p: ArrivalProduct, i: number) => <ProductCard key={`${p.productCode}_${p.arrivalDate || "none"}_${i}`} product={p} onSelect={() => onSelect(p)} showMarketing={showMarketing} showRates={showRates} rank={ranks?.get(rankKey(p))} qtyMode={qtyMode} />;
+        const card = (p: ArrivalProduct, i: number) => <ProductCard key={`${p.productCode}_${p.arrivalDate || "none"}_${i}`} product={p} onSelect={() => onSelect(p)} showMarketing={showMarketing} showRates={showRates} rank={ranks?.get(rankKey(p))} qtyMode={qtyMode} place={key === SORTED_GROUP_KEY ? i + 1 : undefined} />;
         // 월별 보기는 주차 제목을 달아 나눈다 (id 는 월 단위 그대로 — 모바일 월 바로가기가 쓴다)
         if (groupMode === "month" && key !== SORTED_GROUP_KEY) {
           return (
             <div key={key} id={`group-${key}`} style={{ scrollMarginTop: "calc(var(--arrival-topbar-h, 90px) + var(--wu-header-h, 0px))" }}>
-              {splitByWeek(items).map(({ week, items: weekItems }) => (
+              {splitByWeek(items).map(({ week, items: weekItems }, wi) => (
                 <section key={week} className="pt-6 pb-4">
-                  <WeekHeader monthKey={key} week={week} items={weekItems} />
+                  <WeekHeader monthKey={key} week={week} items={weekItems} action={gi === 0 && wi === 0 ? headerAction : undefined} />
                   <div className={GRID_COLS}>{weekItems.map(card)}</div>
                 </section>
               ))}
@@ -804,16 +883,20 @@ function GridView({ grouped, groupMode, onSelect, showMarketing, showRates, rank
           );
         }
         return (
-          <div key={key} id={`group-${key}`} className="pt-5 pb-6" style={{ scrollMarginTop: "calc(var(--arrival-topbar-h, 90px) + var(--wu-header-h, 0px))" }}>
+          <div key={key} id={`group-${key}`} className="pt-6 pb-4" style={{ scrollMarginTop: "calc(var(--arrival-topbar-h, 90px) + var(--wu-header-h, 0px))" }}>
             {collapsible ? (
-              <div className="flex items-center gap-3 mb-5">
-                <button onClick={() => toggle(key)} className="flex items-center gap-3 group text-left flex-1 min-w-0">
-                  <span className="text-[19px] font-black text-[#1a1a1a] tracking-tight leading-none uppercase">{key || "미분류"}</span>
-                  <span className="text-[14px] text-gray-500 font-medium">{items.length}개</span>
-                  <span className="text-[13px] text-gray-400 group-hover:text-gray-600">{isCollapsed ? "▼ 펼치기" : "▲ 접기"}</span>
-                </button>
+              <SectionHeader count={items.length} action={gi === 0 ? headerAction : undefined}
+                title={(
+                  <h2 className={SECTION_TITLE_CLS}>
+                    <button type="button" onClick={() => toggle(key)} aria-expanded={!isCollapsed} title={isCollapsed ? "펼치기" : "접기"}
+                      className="relative flex items-center gap-1.5 text-left uppercase after:absolute after:inset-x-0 after:-inset-y-2">
+                      {key || "미분류"}
+                      {isCollapsed && <span aria-hidden="true" className="text-[13px] text-gray-400">▼</span>}
+                    </button>
+                  </h2>
+                )}>
                 {groupMode === "brand" && key && key !== "미분류" && <BrandCatalogLink brand={key} />}
-              </div>
+              </SectionHeader>
             ) : (
               <GroupHeader groupKey={key} groupMode={groupMode} count={items.length} sortLabel={sortLabel} />
             )}
@@ -1105,9 +1188,6 @@ function CalendarView({ products, onSelect, showMarketing, thisWeekRange, filter
   const isPast = (year: number, month: number) =>
     year < thisYear || (year === thisYear && month < thisMonth);
 
-  // 한 번에 한 달만 보여준다. 고르지 않았으면 이번 달(없으면 그다음, 그것도 없으면 마지막 달)
-  const [picked, setPicked] = useState("");
-
   const scrollToTodayLine = useCallback(() => {
     const target = months.find(({ year, month }) => !isPast(year, month)) ?? months[months.length - 1];
     if (!target) return;
@@ -1138,7 +1218,6 @@ function CalendarView({ products, onSelect, showMarketing, thisWeekRange, filter
   const prevFilterThisWeekRef = useRef(filterThisWeek);
   useEffect(() => {
     if (prevFilterThisWeekRef.current === true && filterThisWeek === false) {
-      setPicked("");
       scrollToTodayLine();
     }
     prevFilterThisWeekRef.current = filterThisWeek;
@@ -1149,7 +1228,8 @@ function CalendarView({ products, onSelect, showMarketing, thisWeekRange, filter
   const infoBox = (
     <span className="ml-auto flex shrink-0 items-center gap-2">
     {modeToggle}
-    <span className={`items-center divide-x divide-[#e7e2d9] shrink-0 whitespace-nowrap rounded-lg border border-[#e7e2d9] bg-white overflow-hidden ${syncLabel ? "flex" : "hidden sm:flex"}`}>
+    {/* 모바일의 기준 시각은 본문 맨 위 "이번주" 줄에 둔다 */}
+    <span className="hidden sm:flex items-center divide-x divide-[#e7e2d9] shrink-0 whitespace-nowrap rounded-lg border border-[#e7e2d9] bg-white overflow-hidden">
       {/* 클릭 안내 (PC) + 기준 시각을 한 박스로 묶음 */}
       <span className="hidden sm:flex items-center gap-1.5 px-3 py-1 text-[13px] font-semibold text-[#1c1917] animate-pulse motion-reduce:animate-none">
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
@@ -1159,31 +1239,8 @@ function CalendarView({ products, onSelect, showMarketing, thisWeekRange, filter
     </span>
     </span>
   );
-  // 월별 입고 건수 / 재진행 건수
-  const monthStats = (y: number, m: number) => {
-    let total = 0, reorder = 0;
-    for (const d of allDates) {
-      const dd = parseDate(d);
-      if (!dd || dd.getFullYear() !== y || dd.getMonth() !== m) continue;
-      const items = dateMap.get(d) ?? [];
-      total += items.length;
-      reorder += items.filter(p => p.newArrivalType === "재진행").length;
-    }
-    return { total, reorder };
-  };
-
-  const keyOf = (m: { year: number; month: number }) => `${m.year}-${m.month}`;
-  const thisWeekStart = (thisWeekRange?.start && parseDate(thisWeekRange.start)) || today;
-  const defaultKey = keyOf(
-    months.find(m => m.year === thisWeekStart.getFullYear() && m.month === thisWeekStart.getMonth())
-    ?? months.find(m => !isPast(m.year, m.month))
-    ?? months[months.length - 1]
-  );
-  const shownKey = months.some(m => keyOf(m) === picked) ? picked : defaultKey;
-  const openMonth = (key: string) => {
-    setPicked(key);
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  };
+  const shownMonths = months.filter(({ year, month }) =>
+    allDates.some(d => { const dd = parseDate(d); return dd && dd.getFullYear() === year && dd.getMonth() === month; }));
 
   function handlePDF() {
     const html = buildCalendarPDF(products, dateMap, months, allDates);
@@ -1209,9 +1266,8 @@ function CalendarView({ products, onSelect, showMarketing, thisWeekRange, filter
   return (
     <div className="space-y-4">
 
-      {months.map(({ year, month }) => {
+      {shownMonths.map(({ year, month }, monthIndex) => {
         const monthKey = `${year}-${month}`;
-        if (monthKey !== shownKey) return null;
         const past = isPast(year, month);
 
         const monthDates = allDates.filter(d => {
@@ -1242,40 +1298,26 @@ function CalendarView({ products, onSelect, showMarketing, thisWeekRange, filter
 
         return (
           <div key={monthKey} id={`cal-month-${year}-${month}`}>
-            {/* 월 헤더: [제목] [다른 달] 개수·재입고 …… 도구 */}
-            <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 border-b-2 border-[#1c1917] pt-3 pb-4">
-              <h2 className={`text-[20px] sm:text-[26px] font-black leading-tight tracking-tight ${past ? "text-gray-400" : "text-[#1c1917]"}`}>{year}년 {MONTH_KO[month]}</h2>
-              {months.length > 1 && (
-                <select value="" onChange={e => { if (e.target.value) openMonth(e.target.value); }} aria-label="월 선택"
-                  className="h-11 sm:h-8 w-[104px] shrink-0 cursor-pointer rounded-full border border-[#ddd6cb] bg-white px-3 text-[13px] font-bold text-[#6b645c] focus:outline-none focus:border-[#1c1917]">
-                  <option value="" hidden>월 선택</option>
-                  {months.filter(m => keyOf(m) !== monthKey).map(m => {
-                    const st = monthStats(m.year, m.month);
-                    return (
-                      <option key={keyOf(m)} value={keyOf(m)}>
-                        {m.year}. {MONTH_KO[m.month]} · {st.total}개{st.reorder > 0 ? ` · 재입고 ${st.reorder}` : ""}
-                      </option>
-                    );
-                  })}
-                </select>
-              )}
+            {/* 월 헤더: [제목] 개수·재입고 …… 도구 */}
+            <div className="mb-4 flex flex-wrap items-center gap-x-1.5 sm:gap-x-3 gap-y-2 border-b-2 border-[#1c1917] pt-0.5 sm:pt-3 pb-4">
+              <h2 className={`text-[20px] sm:text-[26px] font-black leading-tight tracking-tight text-[#1c1917]`}>{year}년 {MONTH_KO[month]}</h2>
               {monthTotal > 0 && (
-                <span className={`inline-flex h-7 shrink-0 items-center rounded-full bg-[#efebe3] px-3 text-[13px] font-bold leading-none ${past ? "text-[#6b645c]" : "text-[#1c1917]"}`}>
+                <span className={`inline-flex h-7 shrink-0 items-center rounded-full bg-[#efebe3] px-2 sm:px-3 text-[13px] font-bold leading-none text-[#1c1917]`}>
                   {monthTotal}개
                 </span>
               )}
               {monthReorder > 0 && (
-                <span className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full bg-[#efebe3] pl-1 pr-3 text-[13px] font-bold leading-none text-[#1c1917]">
+                <span className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full bg-[#efebe3] pl-1 pr-2 sm:pr-3 text-[13px] font-bold leading-none text-[#1c1917]">
                   <span className="w-5 h-5 rounded-full bg-[#ffd700] text-[11px] font-bold flex items-center justify-center leading-none">R</span>
-                  재입고 {monthReorder}개
+                  <span><span className="max-sm:hidden">재입고 </span>{monthReorder}개</span>
                 </span>
               )}
-              {infoBox}
+              {monthIndex === 0 && infoBox}
             </div>
 
               <>
                 {/* ── 모바일: 날짜별 이미지 카드 (2열) ─────────────────────── */}
-                <div className="sm:hidden space-y-4">
+                <div className="sm:hidden space-y-5">
                   {allDates
                     .filter(d => { const dd = parseDate(d); return dd && dd.getFullYear() === year && dd.getMonth() === month; })
                     .map(d => {
@@ -1284,14 +1326,16 @@ function CalendarView({ products, onSelect, showMarketing, thisWeekRange, filter
                       const isToday = year === thisYear && month === thisMonth && dd.getDate() === today.getDate();
                       const isThisWeek = thisWeekRange ? isInWeekRange(d, thisWeekRange) : false;
                       return (
-                        <div key={d} data-cal-today={isToday ? "true" : undefined}>
-                          <div className={`mb-2 flex items-center justify-between gap-2 rounded-lg border border-[#e7e2d9] px-3 py-2 ${isThisWeek ? "bg-orange-50" : "bg-white"}`}>
-                            <span className="text-[15px] font-bold text-[#1c1917]">{month + 1}/{dd.getDate()}({DAY_KO[dd.getDay()]})</span>
+                        <div key={d} data-cal-today={isToday ? "true" : undefined} className={`overflow-hidden rounded-xl border bg-white transition duration-200 hover:-translate-y-1 hover:shadow-lg active:-translate-y-1 active:shadow-lg motion-reduce:transform-none ${isThisWeek ? "border-[#f0cdb8]" : "border-[#e7ddd6]"}`}>
+                          <div className={`flex items-baseline gap-2 border-b px-4 py-3 ${isThisWeek ? "border-[#f0cdb8] bg-[#fdf1e9] text-[#c4430f]" : "border-[#e7ddd6] bg-[#f8f7f4] text-[#1c1917]"}`}>
+                            <span className="text-[15px] font-bold">{month + 1}/{dd.getDate()}({DAY_KO[dd.getDay()]})</span>
                             <span className="text-[13px] text-[#6b645c]">{items.length}개</span>
                           </div>
-                          <div className="grid grid-cols-2 gap-3">
-                            {items.map(p => (
-                              <ProductCard key={`${p.productCode}_${p.arrivalDate || "none"}`} product={p} onSelect={() => onSelect(p)} showMarketing={showMarketing} />
+                          <div className="grid grid-cols-2">
+                            {items.map((p, i) => (
+                              <div key={`${p.productCode}_${p.arrivalDate || "none"}_${i}`} className={`flex min-w-0 border-[#eee9e0] ${i % 2 === 0 ? "border-r" : ""} ${i >= 2 ? "border-t" : ""}`}>
+                                <ProductCard product={p} onSelect={() => onSelect(p)} showMarketing={showMarketing} flat />
+                              </div>
                             ))}
                           </div>
                         </div>
@@ -1310,7 +1354,7 @@ function CalendarView({ products, onSelect, showMarketing, thisWeekRange, filter
                     </div>
                     {/* 모든 주 렌더 (데이터 없는 주도 가로라인 표시) */}
                     {weeks.map((week, wi) => (
-                      <div key={wi} className={`grid grid-cols-5 gap-px bg-[#e7e2d9] border border-[#e7e2d9] ${wi === weeks.length - 1 ? "rounded-b-xl overflow-hidden" : ""}`}>
+                      <div key={wi} className={`grid grid-cols-5 gap-px bg-[#e7e2d9] border border-[#e7e2d9] ${wi === weeks.length - 1 ? "rounded-b-xl [&>*:first-child]:rounded-bl-xl [&>*:last-child]:rounded-br-xl" : ""}`}>
                         {week.map((day, di) => {
                           if (!day) return <div key={di} className="bg-[#fbfaf7]" />;
                           const isoKey     = `${year}-${String(month+1).padStart(2,"0")}-${String(day).padStart(2,"0")}`;
@@ -1321,7 +1365,7 @@ function CalendarView({ products, onSelect, showMarketing, thisWeekRange, filter
                           // 오늘 이전 날짜: 점 깜빡임 중지 + 날짜 짙은 회색
                           const isPastDay  = new Date(year, month, day).getTime() < new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
                           return (
-                            <div key={di} data-cal-today={isToday ? "true" : undefined} className="bg-white flex flex-col">
+                            <div key={di} data-cal-today={isToday ? "true" : undefined} className={`bg-white flex flex-col ${hasItems ? "relative hover:z-10 transition duration-200 hover:-translate-y-1 hover:shadow-lg active:-translate-y-1 active:shadow-lg motion-reduce:transform-none" : ""}`}>
                               {!hasItems && (
                                 <div className="flex flex-1 flex-col">
                                   {/* 입고 없는 날: 입고완료처럼 회색 날짜 + 안내 문구 */}
@@ -1432,7 +1476,6 @@ const dotCls = (status: ArrivalStatus) => (status === "입고완료" ? "bg-[#158
 
 function CompactCalendar({ products, onSelect, modeToggle }: { products: ArrivalProduct[]; onSelect: (p: ArrivalProduct) => void; modeToggle: React.ReactNode }) {
   const todayIso = toIsoDate(new Date());
-  const [monthState, setMonthState] = useState("");
   const [dateState, setDateState] = useState("");
   const panelRef = useRef<HTMLElement>(null);
 
@@ -1453,17 +1496,14 @@ function CompactCalendar({ products, onSelect, modeToggle }: { products: Arrival
     ? <UndatedSection items={undated} onSelect={onSelect} />
     : <div className="py-20 text-center text-gray-400 text-[16px]">표시할 데이터가 없습니다.</div>;
 
-  // 상품이 있는 달만 넘겨 본다. 처음에는 이번 달(없으면 그다음, 그것도 없으면 마지막 달)
-  const months = [...new Set(allDates.map(d => d.slice(0, 7)))];
-  const monthKey = months.includes(monthState) ? monthState
-    : months.find(m => m >= todayIso.slice(0, 7)) ?? months[months.length - 1];
-  const monthIdx = months.indexOf(monthKey);
+  const monthKey = allDates[0].slice(0, 7);
   const monthDates = allDates.filter(d => d.startsWith(monthKey));
   const selected = dateState.startsWith(monthKey) ? dateState
     : monthDates.find(d => d >= todayIso) ?? monthDates[monthDates.length - 1];
   const selectedItems = dateMap.get(selected) ?? [];
   const monthItems = monthDates.flatMap(d => dateMap.get(d)!);
   const doneCount = monthItems.filter(p => p.status === "입고완료").length;
+  const reorderCount = monthItems.filter(p => p.newArrivalType === "재진행").length;
   const upcoming = allDates.filter(d => d > selected).flatMap(d => dateMap.get(d)!)
     .filter(p => p.status !== "입고완료").slice(0, 5);
 
@@ -1479,20 +1519,22 @@ function CompactCalendar({ products, onSelect, modeToggle }: { products: Arrival
     if (window.innerWidth < 1280) setTimeout(() => panelRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }), 50);
   };
 
-  const navBtn = "flex h-11 w-8 items-center justify-center text-[#6b645c] hover:text-[#1c1917] disabled:opacity-25";
-
   return (
     <div>
-      <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 border-b-2 border-[#1c1917] pt-3 pb-4">
-        <button type="button" onClick={() => setMonthState(months[monthIdx - 1])} disabled={monthIdx === 0} aria-label="이전 달" className={navBtn}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+      <div className="mb-4 flex flex-wrap items-center gap-x-1.5 sm:gap-x-3 gap-y-2 border-b-2 border-[#1c1917] pt-0.5 sm:pt-3 pb-4">
         <h2 className="text-[20px] sm:text-[26px] font-black leading-tight tracking-tight text-[#1c1917]">{year}년 {month}월</h2>
-        <button type="button" onClick={() => setMonthState(months[monthIdx + 1])} disabled={monthIdx === months.length - 1} aria-label="다음 달" className={navBtn}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
-        <span className="text-[13px] font-semibold text-[#6b645c]">총 {monthItems.length}개 상품</span>
-        <span className="ml-auto flex items-center gap-3 text-[13px] font-semibold text-[#1c1917]">
+        <span className="inline-flex h-7 shrink-0 items-center rounded-full bg-[#efebe3] px-2 sm:px-3 text-[13px] font-bold leading-none text-[#1c1917]">{monthItems.length}개</span>
+        {reorderCount > 0 && (
+          <span className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full bg-[#efebe3] pl-1 pr-2 sm:pr-3 text-[13px] font-bold leading-none text-[#1c1917]">
+            <span className="w-5 h-5 rounded-full bg-[#ffd700] text-[11px] font-bold flex items-center justify-center leading-none">R</span>
+            <span><span className="max-sm:hidden">재입고 </span>{reorderCount}개</span>
+          </span>
+        )}
+        <span className="max-sm:hidden ml-auto flex items-center gap-3 text-[13px] font-semibold text-[#1c1917]">
           <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-[#15803d]" />완료 {doneCount}</span>
           <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-[#c4430f]" />입고예정 {monthItems.length - doneCount}</span>
         </span>
-        {modeToggle}
+        <span className="max-sm:ml-auto">{modeToggle}</span>
       </div>
 
       <div className="flex flex-col gap-4 xl:flex-row xl:items-start">
@@ -1511,6 +1553,7 @@ function CompactCalendar({ products, onSelect, modeToggle }: { products: Arrival
                         <span className="relative h-10 w-10 shrink-0 overflow-hidden rounded border border-[#e7e2d9] bg-white"><MiniThumb product={p} fit="contain" /></span>
                         <span className={`h-2 w-2 shrink-0 rounded-full ${dotCls(p.status)}`} />
                         <span className="line-clamp-2 min-w-0 break-keep text-[14px] font-semibold leading-snug text-[#1c1917]">{shortName(p)}</span>
+                        {p.newArrivalType === "재진행" && <span role="img" aria-label="재입고" className="w-5 h-5 shrink-0 rounded-full bg-[#ffd700] text-[11px] font-bold flex items-center justify-center leading-none">R</span>}
                       </button>
                     </li>
                   ))}
@@ -1609,21 +1652,37 @@ function CompactCalendar({ products, onSelect, modeToggle }: { products: Arrival
 
 // 캘린더 상세 ↔ 요약 전환. 고른 방식은 이 브라우저에 기억한다.
 function CalendarSection(props: React.ComponentProps<typeof CalendarView>) {
-  const [compact, setCompact] = useState(() => typeof window !== "undefined" && window.localStorage.getItem("arrival-calendar-mode") === "compact");
+  // 고른 적이 없으면 모바일은 요약, PC는 상세
+  const [compact, setCompact] = useState(() => {
+    if (typeof window === "undefined") return false;
+    const saved = window.localStorage.getItem("arrival-calendar-mode");
+    return saved ? saved === "compact" : window.matchMedia("(max-width: 639px)").matches;
+  });
   const choose = (next: boolean) => {
     setCompact(next);
     window.localStorage.setItem("arrival-calendar-mode", next ? "compact" : "detail");
   };
-  const btn = (on: boolean) => `h-10 sm:h-7 rounded-full px-3 text-[12px] font-bold transition-colors ${on ? "bg-[#1c1917] text-white" : "text-[#6b645c]"}`;
+  const btn = (on: boolean) => `relative h-7 rounded-full px-2.5 text-[12px] font-bold transition-colors after:absolute after:inset-x-0 after:-inset-y-2 ${on ? "bg-[#1c1917] text-white" : "text-[#6b645c]"}`;
   const toggle = (
     <span role="group" aria-label="캘린더 보기 방식" className="inline-flex shrink-0 gap-0.5 rounded-full border border-[#ddd6cb] bg-white p-0.5">
       <button type="button" onClick={() => choose(false)} aria-pressed={!compact} className={btn(!compact)}>상세</button>
       <button type="button" onClick={() => choose(true)} aria-pressed={compact} className={btn(compact)}>요약</button>
     </span>
   );
-  return compact
-    ? <CompactCalendar products={props.products} onSelect={props.onSelect} modeToggle={toggle} />
-    : <CalendarView {...props} modeToggle={toggle} />;
+  if (!compact) return <CalendarView {...props} modeToggle={toggle} />;
+  // 요약 보기는 달력 하나가 한 달이라, "전체"면 달마다 하나씩 그린다
+  const monthOf = (p: ArrivalProduct) => (p.arrivalDate?.trim() ? toMonthKey(p.arrivalDate) : "미정");
+  const months = [...new Set(props.products.map(monthOf))].filter(m => m !== "미정").sort();
+  if (months.length <= 1) return <CompactCalendar products={props.products} onSelect={props.onSelect} modeToggle={toggle} />;
+  const undated = props.products.filter(p => monthOf(p) === "미정");
+  return (
+    <div className="space-y-6">
+      {months.map((m, i) => (
+        <CompactCalendar key={m} products={props.products.filter(p => monthOf(p) === m)} onSelect={props.onSelect} modeToggle={i === 0 ? toggle : null} />
+      ))}
+      {undated.length > 0 && <UndatedSection items={undated} onSelect={props.onSelect} />}
+    </div>
+  );
 }
 
 // ─── 간트 뷰 (브랜드 × 날짜 매트릭스) ──────────────────────────────────────
@@ -1799,40 +1858,18 @@ function TimelineView({ products, onSelect, showMarketing, showRates }: {
   }, [products]);
 
   const today = useMemo(() => { const d = new Date(); d.setHours(0,0,0,0); return d; }, []);
-  const currentMonthKey = useMemo(() => {
-    const n = new Date();
-    return `${n.getFullYear()}-${String(n.getMonth()+1).padStart(2,"0")}`;
-  }, []);
-  // 한 번에 한 달만 보여준다. 고르지 않았으면 이번 달(없으면 그다음, 그것도 없으면 마지막 달)
-  const [picked, setPicked] = useState("");
-  const shownKey = byMonth.some(m => m.mKey === picked) ? picked
-    : (byMonth.find(m => m.mKey >= currentMonthKey) ?? byMonth[byMonth.length - 1])?.mKey;
-  const openMonth = (mKey: string) => {
-    setPicked(mKey);
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  };
-
   if (byMonth.length === 0) return (
     <div className="py-20 text-center text-gray-400 text-[16px]">표시할 데이터가 없습니다.</div>
   );
 
   return (
     <div className="space-y-4 overflow-x-hidden">
-      {byMonth.filter(m => m.mKey === shownKey).map(({ mKey, label, dates, total }) => {
+      {byMonth.map(({ mKey, label, dates, total }) => {
         return (
           <div key={mKey}>
-            {/* 월 헤더: [제목] [다른 달] …… 개수 */}
+            {/* 월 헤더: [제목] …… 개수 */}
             <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 border-b-2 border-[#1c1917] pt-3 pb-4">
               <h2 className="text-[20px] sm:text-[26px] font-black leading-tight tracking-tight text-[#1c1917]">{label}</h2>
-              {byMonth.length > 1 && (
-                <select value="" onChange={e => { if (e.target.value) openMonth(e.target.value); }} aria-label="월 선택"
-                  className="h-11 sm:h-8 w-[104px] shrink-0 cursor-pointer rounded-full border border-[#ddd6cb] bg-white px-3 text-[13px] font-bold text-[#6b645c] focus:outline-none focus:border-[#1c1917]">
-                  <option value="" hidden>월 선택</option>
-                  {byMonth.filter(m => m.mKey !== mKey).map(m => (
-                    <option key={m.mKey} value={m.mKey}>{m.label} · {m.total}개</option>
-                  ))}
-                </select>
-              )}
               <span className="ml-auto text-[14px] text-[#6b645c]">{total}개 상품</span>
             </div>
 
@@ -1881,7 +1918,7 @@ function TimelineView({ products, onSelect, showMarketing, showRates }: {
 }
 
 // ─── 주문 현황 순위표 모달 ───────────────────────────────────────────────────
-type RankSortKey = "orderRate" | "orderQty" | "stockQty" | "salesQty" | "inQty" | "salesRate";
+type RankSortKey = "orderRate" | "orderQty" | "stockQty" | "salesQty" | "inQty" | "salesRate" | "supplyPrice" | "price";
 
 function pct(n?: number, d?: number) {
   if (n == null || !d) return null;
@@ -1892,13 +1929,40 @@ function pct(n?: number, d?: number) {
 const orderRateOf = (p: ArrivalProduct) => p.orderRate ?? pct(p.orderQuantity, p.quantity);
 const salesRateOf = (p: ArrivalProduct) => p.salesRate ?? pct(p.salesQuantity, p.quantity);
 
-function OrderRankModal({ products, onClose, onSelect }: {
-  products: ArrivalProduct[]; onClose: () => void; onSelect: (p: ArrivalProduct) => void;
+// W주문 누적 주문량 — 화면을 새로 열기 전까지는 한 번만 불러온다
+type WjumunOrders = { through: string; totals: Record<string, number> };
+let wjumunOrdersCache: WjumunOrders | null = null;
+
+function OrderRankModal({ products, loadWjumun, onClose, onSelect }: {
+  products: ArrivalProduct[]; loadWjumun: boolean; onClose: () => void; onSelect: (p: ArrivalProduct) => void;
 }) {
   const [sortKey, setSortKey] = useState<RankSortKey>("orderRate");
+  const [sortAsc, setSortAsc] = useState(false);
+
+  const [wj, setWj] = useState(loadWjumun ? wjumunOrdersCache : null);
+  const [wjError, setWjError] = useState("");
+  useEffect(() => {
+    if (!loadWjumun || wjumunOrdersCache) return;
+    let alive = true;
+    fetch("/api/admin/wjumun/orders", { cache: "no-store" })
+      .then(async r => {
+        const data = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(data?.error ?? "조회에 실패했습니다.");
+        wjumunOrdersCache = data;
+        if (alive) setWj(data);
+      })
+      .catch(e => { if (alive) setWjError(e instanceof Error ? e.message : "조회에 실패했습니다."); });
+    return () => { alive = false; };
+  }, [loadWjumun]);
+
+  // 주문량·주문율은 W주문 값으로 바꾼다. W주문에 없는 품번은 시트 값 그대로
+  const merged = useMemo(() => !wj ? products : products.map(p => {
+    const q = wj.totals[p.productCode];
+    return q === undefined ? p : { ...p, orderQuantity: q, orderRate: pct(q, p.quantity) ?? undefined };
+  }), [products, wj]);
 
   // 주문이 있는 상품만
-  const ordered = useMemo(() => products.filter(p => (p.orderQuantity ?? 0) > 0), [products]);
+  const ordered = useMemo(() => merged.filter(p => (p.orderQuantity ?? 0) > 0), [merged]);
 
   const rows = useMemo(() => {
     const val = (p: ArrivalProduct): number => {
@@ -1909,10 +1973,17 @@ function OrderRankModal({ products, onClose, onSelect }: {
         case "stockQty":  return p.stockQuantity ?? -1;
         case "salesQty":  return p.salesQuantity ?? -1;
         case "inQty":     return p.quantity ?? -1;
+        case "supplyPrice": return p.supplyPrice || -1;
+        case "price":     return p.price || -1;
       }
     };
-    return [...ordered].sort((a, b) => val(b) - val(a));
-  }, [ordered, sortKey]);
+    // 값이 없는 상품(-1)은 방향과 상관없이 맨 아래
+    return [...ordered].sort((a, b) => {
+      const x = val(a), y = val(b);
+      if (x < 0 || y < 0) return y - x;
+      return sortAsc ? x - y : y - x;
+    });
+  }, [ordered, sortKey, sortAsc]);
 
   const totals = useMemo(() => ordered.reduce((t, p) => ({
     inQty:    t.inQty + (p.quantity ?? 0),
@@ -1922,14 +1993,23 @@ function OrderRankModal({ products, onClose, onSelect }: {
   }), { inQty: 0, orderQty: 0, stockQty: 0, salesQty: 0 }), [ordered]);
 
   const num = (n?: number) => (n != null && n > 0 ? n.toLocaleString("ko-KR") : "—");
-  const sortBtn = (key: RankSortKey, label: string, cls = "") => (
-    <button
-      onClick={() => setSortKey(key)}
-      aria-pressed={sortKey === key}
-      className={`h-10 shrink-0 rounded-full border px-4 whitespace-nowrap transition-colors ${sortKey === key ? "border-[#1c1917] bg-[#1c1917] text-white" : "border-[#e7e2d9] bg-white text-gray-600 hover:border-gray-400"} ${cls}`}
-    >
-      {label}{sortKey === key ? " ▼" : ""}
-    </button>
+  // 제목 줄을 눌러 정렬: 처음은 큰 값부터, 다시 누르면 반대로
+  const sortTh = (key: RankSortKey, label: string) => (
+    <th aria-sort={sortKey === key ? (sortAsc ? "ascending" : "descending") : undefined} className="p-0 text-center whitespace-nowrap">
+      <button onClick={() => { setSortAsc(sortKey === key ? !sortAsc : false); setSortKey(key); }}
+        className={`h-11 w-full px-2 font-bold hover:bg-[#e9e8e4] focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#e5541b] ${sortKey === key ? "text-[#1c1917]" : ""}`}>
+        <span className="inline-flex items-center gap-1">
+          {label}
+          {/* 화살표 하나: 지금 정렬 중인 칸은 진한 원, 누를 때마다 방향이 뒤집힌다 */}
+          <span aria-hidden="true" className={`flex h-4 w-4 items-center justify-center rounded-full transition-colors ${sortKey === key ? "bg-[#c4430f] text-white" : "text-[#b7b2a8]"}`}>
+            <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"
+              className={`transition-transform motion-reduce:transition-none ${sortKey === key && sortAsc ? "rotate-180" : ""}`}>
+              <path d="M5 1.5v7M2 5.5l3 3 3-3" />
+            </svg>
+          </span>
+        </span>
+      </button>
+    </th>
   );
 
   return (
@@ -1938,43 +2018,38 @@ function OrderRankModal({ products, onClose, onSelect }: {
         {/* 헤더 */}
         <div className="px-4 sm:px-6 py-3 border-b-2 border-[#1c1917] flex items-center justify-between shrink-0">
           <div>
-            <h2 className="text-[20px] sm:text-[26px] font-black leading-tight tracking-tight text-[#1c1917]">주문 순위</h2>
-            <p className="text-[13px] text-[#6b645c] mt-1 tabular-nums">
-              주문 {rows.length}개 · 입고 {totals.inQty.toLocaleString("ko-KR")} / 주문 {totals.orderQty.toLocaleString("ko-KR")}
-              {totals.inQty > 0 && <span className="text-[#c4430f] font-bold"> ({Math.round(totals.orderQty / totals.inQty * 100)}%)</span>}
-              {" "}/ 재고 {totals.stockQty.toLocaleString("ko-KR")} / 판매 {totals.salesQty.toLocaleString("ko-KR")}
-            </p>
+            <h2 className="text-[20px] sm:text-[26px] font-black leading-tight tracking-tight text-[#1c1917]">누적 주문 순위</h2>
+            {/* PC: 불러오기 상태와 합계를 한 줄로 */}
+            <div className="mt-1 flex flex-wrap items-baseline gap-x-4">
+              {loadWjumun && <p role="status" className={`text-[13px] ${wjError ? "text-[#c4430f]" : "text-[#6b645c]"}`}>
+                {wj ? "주문: W주문 기준" : wjError ? `시트 값 표시 중 — ${wjError}` : "W주문 불러오는 중…"}
+              </p>}
+              <p className="text-[13px] text-[#6b645c] tabular-nums max-sm:hidden">
+                주문 {rows.length}개 · 입고 {totals.inQty.toLocaleString("ko-KR")} / 주문 {totals.orderQty.toLocaleString("ko-KR")}
+                {totals.inQty > 0 && <span className="text-[#c4430f] font-bold"> ({Math.round(totals.orderQty / totals.inQty * 100)}%)</span>}
+                {" "}/ 재고 {totals.stockQty.toLocaleString("ko-KR")} / 판매 {totals.salesQty.toLocaleString("ko-KR")}
+              </p>
+            </div>
           </div>
           <button onClick={onClose} aria-label="닫기" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-[24px] leading-none text-gray-400 hover:bg-[#efebe3] hover:text-gray-700">×</button>
         </div>
 
-        {/* 정렬 */}
-        <div className="px-4 sm:px-6 py-2 border-b border-[#e7e2d9] bg-[#fbfaf7] flex items-center gap-1.5 text-[13px] font-semibold overflow-x-auto shrink-0">
-          <span className="text-gray-400 mr-1 shrink-0">정렬</span>
-          {sortBtn("orderRate", "주문율")}
-          {sortBtn("orderQty", "주문량")}
-          {sortBtn("inQty", "입고량")}
-          {sortBtn("stockQty", "재고량")}
-          {sortBtn("salesQty", "판매량")}
-          {sortBtn("salesRate", "판매율")}
-        </div>
-
         {/* 표 */}
-        <div className="overflow-auto bg-white">
-          <table className="w-full text-[14px] border-collapse">
-            <thead className="sticky top-0 bg-white z-10">
+        <div className="overflow-auto bg-white [&::-webkit-scrollbar]:h-1.5 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#c9c4ba] [&::-webkit-scrollbar-thumb:hover]:bg-[#8f897e] [&::-webkit-scrollbar-corner]:bg-transparent supports-[-moz-appearance:none]:[scrollbar-width:thin]">
+          <table className="w-full text-[14px] border-collapse [&_th+th]:border-l [&_td+td]:border-l [&_th]:border-[#e7e2d9] [&_td]:border-[#e7e2d9]">
+            <thead className="sticky top-0 bg-[#f4f4f2] z-10">
               <tr className="text-[12px] text-[#6b645c] border-b border-[#e7e2d9]">
-                <th className="px-2 py-2 text-right w-8">#</th>
-                <th className="px-2 py-2 text-left">상품</th>
-                <th className="px-2 py-2 text-right whitespace-nowrap">입고일</th>
-                <th className="px-2 py-2 text-right whitespace-nowrap">입고</th>
-                <th className="px-2 py-2 text-right whitespace-nowrap">주문</th>
-                <th className="px-2 py-2 text-right whitespace-nowrap">주문율</th>
-                <th className="px-2 py-2 text-right whitespace-nowrap">재고</th>
-                <th className="px-2 py-2 text-right whitespace-nowrap">판매</th>
-                <th className="px-2 py-2 text-right whitespace-nowrap">판매율</th>
-                <th className="px-2 py-2 text-right whitespace-nowrap">공급가</th>
-                <th className="px-2 py-2 text-right whitespace-nowrap">판매가</th>
+                <th className="px-2 py-2 text-center w-10 whitespace-nowrap">순위</th>
+                <th className="px-2 py-2 text-center">상품</th>
+                <th className="px-2 py-2 text-center whitespace-nowrap">입고일</th>
+                {sortTh("inQty", "입고")}
+                {sortTh("orderQty", "주문")}
+                {sortTh("orderRate", "주문율")}
+                {sortTh("stockQty", "재고")}
+                {sortTh("salesQty", "판매")}
+                {sortTh("salesRate", "판매율")}
+                {sortTh("supplyPrice", "공급가")}
+                {sortTh("price", "판매가")}
               </tr>
             </thead>
             <tbody className="divide-y divide-[#eee9e0]">
@@ -1985,10 +2060,10 @@ function OrderRankModal({ products, onClose, onSelect }: {
                   <tr key={`${p.productCode}_${p.arrivalDate || "none"}`}
                     onClick={() => onSelect(p)}
                     className="hover:bg-gray-50 cursor-pointer">
-                    <td className="px-2 py-1.5 text-right text-gray-400 tabular-nums">{i + 1}</td>
+                    <td className="px-2 py-1.5 text-center text-gray-400 tabular-nums">{i + 1}</td>
                     <td className="px-2 py-1.5">
-                      <div className="flex items-center gap-2 min-w-[180px]">
-                        <div className="w-10 h-10 shrink-0 relative overflow-hidden rounded-md border border-[#e7e2d9] bg-white">
+                      <div className="flex items-center gap-2 min-w-[140px] sm:min-w-[180px]">
+                        <div className="w-10 h-10 shrink-0 relative overflow-hidden rounded-md border border-[#e7e2d9] bg-white max-sm:hidden">
                           <MiniThumb product={p} fit="contain" />
                         </div>
                         <div className="min-w-0">
@@ -2000,15 +2075,15 @@ function OrderRankModal({ products, onClose, onSelect }: {
                         </div>
                       </div>
                     </td>
-                    <td className="px-2 py-1.5 text-right text-[#6b645c] tabular-nums whitespace-nowrap">{parseDate(p.arrivalDate) ? fmtDate(p.arrivalDate).full : "—"}</td>
-                    <td className="px-2 py-1.5 text-right tabular-nums">{num(p.quantity)}</td>
-                    <td className="px-2 py-1.5 text-right tabular-nums font-semibold">{num(p.orderQuantity)}</td>
-                    <td className="px-2 py-1.5 text-right tabular-nums font-bold text-[#c4430f]">{oRate != null ? `${oRate}%` : "—"}</td>
-                    <td className="px-2 py-1.5 text-right tabular-nums">{num(p.stockQuantity)}</td>
-                    <td className="px-2 py-1.5 text-right tabular-nums">{num(p.salesQuantity)}</td>
-                    <td className="px-2 py-1.5 text-right tabular-nums font-bold text-[#15803d]">{sRate != null ? `${sRate}%` : "—"}</td>
-                    <td className="px-2 py-1.5 text-right tabular-nums text-[#6b645c]">{p.supplyPrice && p.supplyPrice > 0 ? p.supplyPrice.toLocaleString("ko-KR") : "—"}</td>
-                    <td className="px-2 py-1.5 text-right tabular-nums text-gray-700">{p.price > 0 ? p.price.toLocaleString("ko-KR") : "—"}</td>
+                    <td className="px-2 py-1.5 text-center text-[#6b645c] tabular-nums whitespace-nowrap">{parseDate(p.arrivalDate) ? fmtDate(p.arrivalDate).full : "—"}</td>
+                    <td className="px-2 py-1.5 text-center tabular-nums">{num(p.quantity)}</td>
+                    <td className="px-2 py-1.5 text-center tabular-nums font-semibold">{num(p.orderQuantity)}</td>
+                    <td className="px-2 py-1.5 text-center tabular-nums font-bold text-[#c4430f]">{oRate != null ? `${oRate}%` : "—"}</td>
+                    <td className="px-2 py-1.5 text-center tabular-nums">{num(p.stockQuantity)}</td>
+                    <td className="px-2 py-1.5 text-center tabular-nums">{num(p.salesQuantity)}</td>
+                    <td className="px-2 py-1.5 text-center tabular-nums font-bold text-[#15803d]">{sRate != null ? `${sRate}%` : "—"}</td>
+                    <td className="px-2 py-1.5 text-center tabular-nums text-[#6b645c]">{p.supplyPrice && p.supplyPrice > 0 ? p.supplyPrice.toLocaleString("ko-KR") : "—"}</td>
+                    <td className="px-2 py-1.5 text-center tabular-nums text-gray-700">{p.price > 0 ? p.price.toLocaleString("ko-KR") : "—"}</td>
                   </tr>
                 );
               })}
@@ -2029,10 +2104,12 @@ export default function ArrivalTimeline({ season }: { season: string }) {
   const [showRank, setShowRank] = useState(false);
   // 주문순위는 관리자 로그인 상태에서만 노출
   const [isAdmin, setIsAdmin] = useState(false);
-  // 이 페이지는 사이트 헤더가 없어 별도 로그인 진입점이 필요 — 이미지 뷰 우측 상단의 작은 로그인 버튼
+  // W주문 불러오기는 S관리자만
+  const [isSuper, setIsSuper] = useState(false);
+  // 이 페이지는 사이트 헤더가 없어 별도 로그인 진입점이 필요 — 본문 맨 아래의 작은 로그인 버튼
   const [loggedIn, setLoggedIn] = useState(false);
   const [loginOpen, setLoginOpen] = useState(false);
-  const [activeMonth, setActiveMonth] = useState("");
+  const [pickedMonth, setPickedMonth] = useState(""); // 상단 월 드롭박스에서 고른 값 ("YYYY-MM" | 전체 | 아직 안 고름)
   const [loginEmail, setLoginEmail] = useState("");
   const [loginPw, setLoginPw] = useState("");
   const [loginError, setLoginError] = useState("");
@@ -2040,8 +2117,8 @@ export default function ArrivalTimeline({ season }: { season: string }) {
   useEffect(() => {
     fetch("/api/member/me")
       .then(r => r.json())
-      .then(data => { setLoggedIn(!!data); setIsAdmin(isAdminGrade(data?.grade)); })
-      .catch(() => { setLoggedIn(false); setIsAdmin(false); });
+      .then(data => { setLoggedIn(!!data); setIsAdmin(isAdminGrade(data?.grade)); setIsSuper(data?.grade === "S관리자"); })
+      .catch(() => { setLoggedIn(false); setIsAdmin(false); setIsSuper(false); });
   }, []);
   const submitLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -2056,13 +2133,14 @@ export default function ArrivalTimeline({ season }: { season: string }) {
       if (!res.ok) { setLoginError(data?.error ?? "로그인에 실패했습니다."); return; }
       setLoggedIn(true);
       setIsAdmin(isAdminGrade(data?.member?.grade));
+      setIsSuper(data?.member?.grade === "S관리자");
       setLoginOpen(false); setLoginPw("");
     } catch { setLoginError("오류가 발생했습니다."); }
     finally { setLoginBusy(false); }
   };
   const doLogout = async () => {
     try { await fetch("/api/member/logout", { method: "POST" }); } catch { /* noop */ }
-    setLoggedIn(false); setIsAdmin(false);
+    setLoggedIn(false); setIsAdmin(false); setIsSuper(false);
   };
 
   // 팝업(iframe)으로 삽입된 상태인지 여부. 이 경우 "주문하기"를 매번 새 탭으로 열면
@@ -2133,7 +2211,6 @@ export default function ArrivalTimeline({ season }: { season: string }) {
   }, [searchOpen]);
   const toggleSearch = () => {
     if (searchOpen) setSearchQuery("");
-    setLoginOpen(false);
     setSearchOpen(!searchOpen);
   };
 
@@ -2223,7 +2300,7 @@ export default function ArrivalTimeline({ season }: { season: string }) {
     return t.length ? t.reduce((a, b) => (a > b ? a : b)) : null;
   }, [products]);
 
-  const filtered = useMemo(() => {
+  const baseFiltered = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return products
       .filter(p => {
@@ -2232,8 +2309,7 @@ export default function ArrivalTimeline({ season }: { season: string }) {
         if (filterSize     !== "all" && !splitSizes(p.size).includes(filterSize)) return false;
         if (filterStatus   !== "all" && p.status   !== filterStatus)   return false;
         if (filterNewArrival !== "all" && (p.newArrivalType ?? "") !== filterNewArrival) return false;
-        if (isAdmin && viewMode !== "calendar" && filterMarketing && !p.marketingUsage) return false;
-        if (viewMode === "calendar" && filterThisWeek && !isInWeekRange(p.arrivalDate, thisWeekRange)) return false;
+        if (isAdmin && viewMode === "grid" && filterMarketing && !p.marketingUsage) return false;
         if (q && !p.productName.toLowerCase().includes(q) && !p.productCode.toLowerCase().includes(q)) return false;
         return true;
       })
@@ -2243,7 +2319,11 @@ export default function ArrivalTimeline({ season }: { season: string }) {
         if (da !== db) return da.localeCompare(db);
         return (a.brand || "").localeCompare(b.brand || "");
       });
-  }, [products, filterBrand, filterCategory, filterSize, filterStatus, filterNewArrival, filterMarketing, isAdmin, filterThisWeek, thisWeekRange, viewMode, searchQuery]);
+  }, [products, filterBrand, filterCategory, filterSize, filterStatus, filterNewArrival, filterMarketing, isAdmin, viewMode, searchQuery]);
+  const filtered = useMemo(
+    () => viewMode === "calendar" && filterThisWeek ? baseFiltered.filter(p => isInWeekRange(p.arrivalDate, thisWeekRange)) : baseFiltered,
+    [baseFiltered, viewMode, filterThisWeek, thisWeekRange],
+  );
 
 
   // 전체 누적(필터와 무관한 전체 데이터) 기준 주문량·판매량 순위 — 관리자 이미지 뷰 카드 우상단 뱃지용 (동률은 같은 순위)
@@ -2319,26 +2399,40 @@ export default function ArrivalTimeline({ season }: { season: string }) {
     { key: "status",   label: "상태",     value: filterStatus,   set: setFilterStatus,   options: [{ v: "입고예정", l: "입고예정" }, { v: "입고완료", l: "입고완료" }, { v: "일정미표기", l: "일정미정" }] },
   ];
   const activeFilterDef = filterDefs.find(d => d.key === filterKind);
-  const activeFilterCount = [filterBrand !== "all", filterCategory !== "all", filterSize !== "all", filterStatus !== "all", filterNewArrival !== "all", filterMarketing && viewMode !== "calendar", viewMode === "calendar" && filterThisWeek].filter(Boolean).length;
-  const showLogin = viewMode === "grid" || (viewMode === "calendar" && !isPopup);
+  const activeFilterCount = [filterBrand !== "all", filterCategory !== "all", filterSize !== "all", filterStatus !== "all", filterNewArrival !== "all", filterMarketing && viewMode === "grid", viewMode === "calendar" && filterThisWeek].filter(Boolean).length;
+  const syncLabel = lastSync ? `${new Date(lastSync).toLocaleString("ko-KR", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false })} 기준` : undefined;
+  const showLogin = !(viewMode === "calendar" && isPopup);
   const canGroup = viewMode !== "calendar" && viewMode !== "timeline" && viewMode !== "gantt";
-  // 비로그인 모바일: 월 바로가기 (월별 이미지 뷰에서만)
-  const monthKeys = !isAdmin && viewMode === "grid" && groupMode === "month" && !sortKey ? grouped.map(([key]) => key).filter(key => key !== "미정") : [];
-  const currentMonthKey = toIsoDate(new Date()).slice(0, 7);
-  const selectedMonth = activeMonth || (monthKeys.includes(currentMonthKey) ? currentMonthKey : monthKeys[0]);
-  // 지난 달은 볼 일이 적어 선택 상자 하나로 접고, 이번 달부터만 버튼으로 보여준다
-  const pastMonthKeys = monthKeys.filter(key => key < currentMonthKey);
-  const isPastSelected = pastMonthKeys.includes(selectedMonth);
-  const monthLabel = (key: string) => `${Number(key.slice(5, 7))}월`;
-  const monthCls = (on: boolean) => `h-11 shrink-0 rounded-md border text-[15px] ${on ? "border-[#303236] bg-[#303236] font-bold text-white" : "border-gray-200 bg-white text-gray-600"}`;
-  const goToMonth = (key: string) => {
-    setActiveMonth(key);
-    document.getElementById(`group-${key}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  // 상단 월 드롭박스 — 세 보기가 같은 자리를 쓴다
+  const monthCounts = new Map<string, number>();
+  for (const p of baseFiltered) {
+    const key = p.arrivalDate ? toMonthKey(p.arrivalDate) : "미정";
+    if (key === "미정" && viewMode === "calendar") continue; // 달력에는 미정 달이 없다
+    monthCounts.set(key, (monthCounts.get(key) ?? 0) + 1);
+  }
+  const monthOptions = [...monthCounts.keys()].sort();
+  const thisYearKey = todayKey.slice(0, 4);
+  const monthLabel = (key: string) => key === "미정" ? "일정 미정"
+    : `${key.startsWith(thisYearKey) ? "" : `${key.slice(2, 4)}년 `}${Number(key.slice(5, 7))}월`;
+  // 안 골랐을 때: 이미지는 전체, 타임라인·캘린더는 이번 달. "이번주" 캘린더는 주가 두 달에 걸칠 수 있어 거르지 않는다
+  const picked = pickedMonth === ALL_MONTHS || monthOptions.includes(pickedMonth) ? pickedMonth : "";
+  const defaultMonth = viewMode === "grid" ? ALL_MONTHS
+    : pickMonth(monthOptions.filter(k => k !== "미정"), "", viewMode === "calendar" && filterThisWeek ? toMonthKey(thisWeekRange.start) : todayKey.slice(0, 7)) ?? ALL_MONTHS;
+  const shownMonth = picked || defaultMonth;
+  const keepAll = shownMonth === ALL_MONTHS || viewMode === "gantt" || (!picked && viewMode === "calendar" && filterThisWeek);
+  const inMonth = (p: ArrivalProduct) => keepAll
+    || (p.arrivalDate ? toMonthKey(p.arrivalDate) === shownMonth : viewMode === "calendar" || shownMonth === "미정");
+  const viewProducts = filtered.filter(inMonth);
+  const viewGroups = grouped.map(([key, items]) => [key, items.filter(inMonth)] as [string, ArrivalProduct[]]).filter(([, items]) => items.length > 0);
+  const selectMonth = (key: string) => {
+    setPickedMonth(key);
+    setFilterThisWeek(false); // 고른 기간을 보려면 "이번주"를 풀어야 한다
+    window.scrollTo({ top: 0, behavior: "smooth" });
   };
   const SEG_WRAP = "flex items-center gap-1 rounded-md border border-gray-200 bg-[#f4f4f2] p-1";
   const segCls = (on: boolean) => `flex-1 whitespace-nowrap rounded px-3 max-sm:px-1.5 h-9 max-sm:h-10 text-[14px] font-semibold transition-colors ${on ? "bg-[#1c1917] text-white" : "text-[#6b645c] hover:text-[#1c1917]"}`;
   const toolCls = (on: boolean) => `h-10 whitespace-nowrap rounded-md border px-3 text-[14px] font-semibold transition-colors ${on ? "bg-[#1a1a1a] border-[#1a1a1a] text-white" : "bg-white border-gray-200 text-gray-600 hover:border-gray-400"}`;
-  const hasFilter = filterBrand !== "all" || filterCategory !== "all" || filterSize !== "all" || filterStatus !== "all" || filterNewArrival !== "all" || searchQuery !== "" || (filterMarketing && viewMode !== "calendar") || (viewMode === "calendar" && filterThisWeek);
+  const hasFilter = filterBrand !== "all" || filterCategory !== "all" || filterSize !== "all" || filterStatus !== "all" || filterNewArrival !== "all" || searchQuery !== "" || (filterMarketing && viewMode === "grid") || (viewMode === "calendar" && filterThisWeek);
 
   if (loadingData) {
     return (
@@ -2350,6 +2444,20 @@ export default function ArrivalTimeline({ season }: { season: string }) {
       </div>
     );
   }
+
+  // 정렬 기준 버튼 — 일정별·브랜드별 모두 첫 제목 줄 오른쪽 끝에 둔다
+  const toggleInWeekHeader = !isAdmin && canGroup && viewMode === "grid" && viewProducts.length > 0 && (groupMode === "month" || groupMode === "brand") && viewGroups[0]?.[0] !== SORTED_GROUP_KEY;
+  const groupToggle = (
+    <button type="button"
+      onClick={() => { setGroupMode(groupMode === "month" ? "brand" : "month"); setSortKey(""); }}
+      title="묶는 기준 바꾸기"
+      className={`relative whitespace-nowrap rounded-md border border-gray-200 bg-white after:absolute after:inset-x-0 after:-inset-y-1.5 ${isAdmin ? "h-10 px-3 text-[14px]" : "h-8 px-2 text-[12px]"}`}>
+      <span aria-hidden="true" className="mr-1 text-gray-500">⇄</span>
+      <span className={groupMode === "month" ? "font-bold text-[#1a1a1a]" : "text-gray-400"}>일정별</span>
+      <span className="text-gray-400"> / </span>
+      <span className={groupMode === "brand" ? "font-bold text-[#1a1a1a]" : "text-gray-400"}>브랜드별</span>
+    </button>
+  );
 
   return (
     <div className="min-h-screen bg-[#f7f5f0]" style={{ paddingTop: "var(--arrival-topbar-h, 90px)", fontFamily: "'Pretendard', 'Noto Sans KR', sans-serif" }}>
@@ -2371,7 +2479,7 @@ export default function ArrivalTimeline({ season }: { season: string }) {
         )}
         <div className="relative">
 
-          {/* ── Row 1: PC는 한 줄(타이틀·검색·필터·보기), 모바일은 두 줄(타이틀·검색·필터·로그인 / 보기) ── */}
+          {/* ── Row 1: PC는 한 줄(타이틀·검색·필터·보기), 모바일은 두 줄(타이틀·검색·필터 / 보기·월) ── */}
           <div className="flex flex-wrap items-center gap-2 lg:gap-x-3">
             <div className={`order-1 flex flex-1 sm:flex-none min-w-0 items-center gap-2 sm:mr-2 ${searchOpen ? "max-sm:hidden" : ""}`} style={{ fontFamily: "'Paperlogy', 'Pretendard', sans-serif" }}>
               {isPopup && viewMode === "calendar" && (
@@ -2379,34 +2487,10 @@ export default function ArrivalTimeline({ season }: { season: string }) {
                   {getWeekLabel(thisWeekRange.start)}
                 </span>
               )}
-              <span className="hidden lg:inline shrink-0 rounded bg-[#1c1917] px-2 py-1 text-[11px] font-bold leading-none tracking-[0.12em] text-white">WORKUP</span>
-              <span title={lastSync ? `${new Date(lastSync).toLocaleString("ko-KR", { year: "2-digit", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false })} 기준` : undefined} className="whitespace-nowrap text-[22px] sm:text-[19px] font-bold leading-none tracking-tight text-[#1a1a1a]">{season} 입고 스케쥴</span>
-              {isAdmin && <span className="max-sm:hidden shrink-0 rounded bg-gray-100 px-2 py-1 text-[12px] font-semibold leading-none text-gray-600">관리자</span>}
+              <span title={lastSync ? `${new Date(lastSync).toLocaleString("ko-KR", { year: "2-digit", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false })} 기준` : undefined} className="whitespace-nowrap text-[17px] font-semibold leading-none tracking-tight text-[#1a1a1a]">워크업 {season} 입고 스케쥴</span>
+              <a href={isAdmin ? "https://wjumun.com/admin/shop/item_list.php" : "https://wjumun.com/new_shop"} target="_blank" rel="noopener noreferrer" onClick={e => openOrderLink(isAdmin ? "https://wjumun.com/admin/shop/item_list.php" : "https://wjumun.com/new_shop", e)} title="W주문 열기"
+                className={`relative shrink-0 rounded-full border px-2.5 py-1 text-[12px] font-bold leading-none after:absolute after:inset-x-0 after:-inset-y-2.5 ${isAdmin ? "border-[#c4430f] bg-[#c4430f] text-white" : "border-[#303236] bg-white text-[#303236]"}`}>{isAdmin ? "관리자 모드" : "대리점 모드"}</a>
             </div>
-
-            {/* 로그인/로그아웃 — PC는 한 줄의 맨 끝, 모바일은 첫 줄의 맨 끝 */}
-            {showLogin && (
-              <div className={`order-6 sm:order-8 relative shrink-0 flex items-center gap-2 ${searchOpen ? "max-sm:hidden" : ""}`}>
-                <button type="button"
-                  onClick={() => loggedIn ? doLogout() : setLoginOpen(v => !v)}
-                  className="h-11 sm:h-10 px-1 text-[13px] text-gray-500 hover:text-[#1a1a1a] whitespace-nowrap transition-colors">
-                  {loggedIn ? "로그아웃" : "로그인"}
-                </button>
-                {loginOpen && !loggedIn && (
-                  <form onSubmit={submitLogin} className="absolute right-0 top-full mt-1 w-56 bg-white border border-gray-200 rounded-lg shadow-lg p-2.5 flex flex-col gap-1.5 z-40">
-                    <input type="email" value={loginEmail} onChange={e => setLoginEmail(e.target.value)} placeholder="이메일" autoComplete="username"
-                      className="border border-gray-200 rounded-md px-2 py-1.5 text-[14px] focus:outline-none focus:border-[#1a1a1a]" />
-                    <input type="password" value={loginPw} onChange={e => setLoginPw(e.target.value)} placeholder="비밀번호" autoComplete="current-password"
-                      className="border border-gray-200 rounded-md px-2 py-1.5 text-[14px] focus:outline-none focus:border-[#1a1a1a]" />
-                    {loginError && <p className="text-[12px] text-red-500">{loginError}</p>}
-                    <button type="submit" disabled={loginBusy}
-                      className="bg-[#1a1a1a] text-white text-[13px] font-semibold rounded-md py-1.5 disabled:opacity-50">
-                      {loginBusy ? "확인 중…" : "로그인"}
-                    </button>
-                  </form>
-                )}
-              </div>
-            )}
 
             {/* 검색 */}
             <input ref={searchInputRef} type="text" value={searchQuery} onChange={e => setSearchQuery(e.target.value)}
@@ -2468,7 +2552,7 @@ export default function ArrivalTimeline({ season }: { season: string }) {
                 ))
               )}
               {viewMode === "calendar" && (
-                <button type="button" onClick={() => setFilterThisWeek(v => !v)} aria-pressed={filterThisWeek}
+                <button type="button" onClick={() => { setFilterThisWeek(v => !v); setPickedMonth(""); }} aria-pressed={filterThisWeek}
                   className={`h-10 shrink-0 whitespace-nowrap rounded-md border px-3 text-[13px] font-semibold transition-colors ${
                     filterThisWeek ? "bg-orange-500 border-orange-500 text-white" : "bg-white border-gray-200 text-gray-600 hover:border-gray-400"
                   }`}>
@@ -2482,6 +2566,13 @@ export default function ArrivalTimeline({ season }: { season: string }) {
 
             {/* 그룹 기준 + 보기 전환 */}
             <div className="order-7 ml-auto flex items-center gap-2 shrink-0 max-sm:w-full">
+              {viewMode !== "gantt" && monthOptions.length > 0 && (
+                <select value={shownMonth} onChange={e => selectMonth(e.target.value)} aria-label="월 선택"
+                  className="order-3 h-11 w-[104px] shrink-0 cursor-pointer rounded-md border border-gray-200 bg-white px-2.5 text-[14px] font-bold text-[#1a1a1a] focus:outline-none focus:border-[#1a1a1a]">
+                  <option value={ALL_MONTHS}>전체</option>
+                  {monthOptions.map(key => <option key={key} value={key}>{monthLabel(key)}</option>)}
+                </select>
+              )}
               {isPopup ? (
                 <div className={`${SEG_WRAP} max-sm:flex-1 max-sm:justify-between`}>
                   <span className="rounded bg-white px-3 py-2 text-[14px] font-semibold text-[#1a1a1a] shadow-sm whitespace-nowrap">캘린더</span>
@@ -2499,46 +2590,35 @@ export default function ArrivalTimeline({ season }: { season: string }) {
                   </select>
                 </div>
               ) : (
-                <>
-                {canGroup && (
-                  <button type="button"
-                    onClick={() => { setGroupMode(groupMode === "month" ? "brand" : "month"); setSortKey(""); }}
-                    title="묶는 기준 바꾸기"
-                    className={`order-2 sm:order-1 h-11 shrink-0 whitespace-nowrap rounded-md border border-gray-200 bg-[#f4f4f2] px-2.5 sm:px-3 text-[13px] sm:text-[14px] ${isAdmin ? "max-sm:hidden" : ""}`}>
-                    <span aria-hidden="true" className="mr-1 text-gray-500">⇄</span>
-                    <span className={groupMode === "month" ? "font-bold text-[#1a1a1a]" : "text-gray-400"}>일정별</span>
-                    <span className="text-gray-400"> / </span>
-                    <span className={groupMode === "brand" ? "font-bold text-[#1a1a1a]" : "text-gray-400"}>브랜드별</span>
-                  </button>
-                )}
-                <div className={`order-1 sm:order-2 ${SEG_WRAP} max-sm:flex-1`}>
+                <div className={`order-1 ${SEG_WRAP} max-sm:flex-1`}>
                   <button onClick={() => setViewMode("grid")} className={segCls(viewMode === "grid")}>이미지</button>
                   <button onClick={() => setViewMode("timeline")} className={segCls(viewMode === "timeline")}>타임라인</button>
                   {/* 간트 버튼: 개선 예정, 임시 비노출 */}
                   <button onClick={() => setViewMode("calendar")} className={segCls(viewMode === "calendar")}>캘린더</button>
                 </div>
-                </>
               )}
             </div>
           </div>
 
           {/* ── Row 2: 관리자 정렬·도구 ── */}
-          {isAdmin && (
+          {isAdmin && canGroup && (
             <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-gray-100 pt-2">
-              {canGroup && ([ ["sales","판매량순"], ["order","주문량순"] ] as ["sales" | "order", string][]).map(([key, label]) => (
+              {([ ["sales","판매량순"], ["order","주문량순"] ] as ["sales" | "order", string][]).map(([key, label]) => (
                 // 전체 누적 판매량/주문량순 (그룹 구분 없이 한 목록). 다시 누르면 해제
-                <button key={key} onClick={() => setSortKey(sortKey === key ? "" : key)} aria-pressed={sortKey === key}
+                <button key={key} onClick={() => { setSortKey(sortKey === key ? "" : key); setPickedMonth(""); }} aria-pressed={sortKey === key}
                   className={toolCls(sortKey === key)}>{label}</button>
               ))}
               <button onClick={() => setShowRank(true)} title="주문 순위" className={`flex items-center gap-1.5 ${toolCls(false)}`}>
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#c4430f" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><rect x="7" y="9" width="3" height="8"/><rect x="13" y="5" width="3" height="12"/></svg>
                 주문 랭킹
               </button>
-              {viewMode !== "calendar" && <label className="ml-auto flex h-10 items-center gap-2 cursor-pointer select-none px-1">
+              <label className="ml-auto flex h-10 items-center gap-2 cursor-pointer select-none px-1">
                 <input type="checkbox" checked={filterMarketing} onChange={e => setFilterMarketing(e.target.checked)}
                   className="w-4 h-4 accent-blue-500 cursor-pointer" />
                 <span className={`text-[14px] font-semibold whitespace-nowrap ${filterMarketing ? "text-blue-500" : "text-gray-600"}`}>마케팅</span>
-              </label>}
+              </label>
+              {/* 관리자 PC: 정렬 기준 버튼은 마케팅 옆에 둔다 */}
+              <span className="max-sm:hidden flex items-center border-l border-[#d9d6cf] pl-3">{groupToggle}</span>
             </div>
           )}
 
@@ -2581,50 +2661,61 @@ export default function ArrivalTimeline({ season }: { season: string }) {
       <div className={`${PAGE_X_PAD} pt-1 pb-4`}>
         {/* 모바일 캘린더: 이번주 체크박스 — 고정영역을 줄이려고 본문 맨 위에 두어 함께 스크롤된다 */}
         {viewMode === "calendar" && (
-          <label className="sm:hidden flex w-fit min-h-[44px] items-center gap-2 cursor-pointer select-none">
-            <input type="checkbox" checked={filterThisWeek} onChange={e => setFilterThisWeek(e.target.checked)}
+          <div className="sm:hidden flex items-center justify-between gap-3">
+          <label className="flex min-h-[44px] items-center gap-2 cursor-pointer select-none">
+            <input type="checkbox" checked={filterThisWeek} onChange={e => { setFilterThisWeek(e.target.checked); setPickedMonth(""); }}
               className="w-4 h-4 accent-orange-500 cursor-pointer" />
             <span className={`text-[14px] font-semibold ${filterThisWeek ? "text-orange-500" : "text-gray-500"}`}>
               이번주 입고 예정 품목
             </span>
           </label>
+          {syncLabel && <span className="text-[12px] text-[#6b645c] tabular-nums">{syncLabel}</span>}
+          </div>
         )}
-        {monthKeys.length > 1 && (
-          <nav aria-label="월 바로가기" className="sm:hidden flex gap-2 overflow-x-auto pt-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            {pastMonthKeys.length > 0 && (
-              // value 를 항상 비워 두어 같은 달을 다시 골라도 이동한다
-              <select value="" onChange={e => goToMonth(e.target.value)} aria-label="지난 달 바로가기"
-                className={`${monthCls(isPastSelected)} px-3`}>
-                <option value="" hidden>{isPastSelected ? monthLabel(selectedMonth) : "지난 달"}</option>
-                {pastMonthKeys.map(key => <option key={key} value={key} className="bg-white text-gray-700">{monthLabel(key)}</option>)}
-              </select>
-            )}
-            {monthKeys.filter(key => key >= currentMonthKey).map(key => (
-              <button key={key} type="button" onClick={() => goToMonth(key)} aria-current={selectedMonth === key}
-                className={`${monthCls(selectedMonth === key)} px-5`}>
-                {monthLabel(key)}
-              </button>
-            ))}
-          </nav>
+        {canGroup && !toggleInWeekHeader && !isAdmin && (
+          <div className="flex justify-end pt-3">{groupToggle}</div>
         )}
-        {filtered.length === 0 ? (
+        {viewProducts.length === 0 ? (
           <div className="py-32 text-center">
             <p className="text-[15px] text-gray-400">조건에 맞는 상품이 없습니다.</p>
             <button onClick={resetFilters} className="mt-3 text-[14px] text-[#1a1a1a] underline underline-offset-2">필터 초기화</button>
           </div>
         ) : viewMode === "grid" ? (
-          <GridView grouped={grouped} groupMode={groupMode} onSelect={setSelectedProduct} showMarketing={isAdmin && filterMarketing} showRates={isAdmin} ranks={isAdmin ? salesRanks : undefined} sortLabel={sortKey === "sales" ? "판매량순" : sortKey === "order" ? "주문량순" : ""} qtyMode={isAdmin && !!sortKey} />
+          <GridView grouped={viewGroups} groupMode={groupMode} onSelect={setSelectedProduct} showMarketing={isAdmin && filterMarketing} showRates={isAdmin} ranks={isAdmin ? salesRanks : undefined} sortLabel={sortKey === "sales" ? "판매량순" : sortKey === "order" ? "주문량순" : ""} qtyMode={isAdmin && !!sortKey} headerAction={toggleInWeekHeader ? groupToggle : undefined} />
         ) : viewMode === "timeline" ? (
-          <TimelineView products={filtered} onSelect={setSelectedProduct} showMarketing={isAdmin && filterMarketing} showRates={isAdmin} />
+          <TimelineView products={viewProducts} onSelect={setSelectedProduct} showMarketing={false} showRates={isAdmin} />
         ) : viewMode === "gantt" ? (
-          <GanttView products={filtered} onSelect={setSelectedProduct} showMarketing={isAdmin && filterMarketing} />
+          <GanttView products={viewProducts} onSelect={setSelectedProduct} showMarketing={isAdmin && filterMarketing} />
         ) : (
-          <CalendarSection products={filtered} onSelect={setSelectedProduct} showMarketing={false} thisWeekRange={thisWeekRange} filterThisWeek={filterThisWeek} openOrderLink={openOrderLink} syncLabel={lastSync ? `${new Date(lastSync).toLocaleString("ko-KR", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false })} 기준` : undefined} />
+          <CalendarSection products={viewProducts} onSelect={setSelectedProduct} showMarketing={false} thisWeekRange={thisWeekRange} filterThisWeek={filterThisWeek} openOrderLink={openOrderLink} syncLabel={syncLabel} />
+        )}
+
+        {showLogin && (
+          <div className="relative mt-8 flex justify-center border-t border-[#e7e2d9] pt-3">
+            <button type="button"
+              onClick={() => loggedIn ? doLogout() : setLoginOpen(v => !v)}
+              className="min-h-[44px] px-4 text-[13px] text-gray-500 hover:text-[#1a1a1a] whitespace-nowrap transition-colors">
+              {loggedIn ? "로그아웃" : "로그인"}
+            </button>
+            {loginOpen && !loggedIn && (
+              <form onSubmit={submitLogin} className="absolute bottom-full left-1/2 -translate-x-1/2 mb-1 w-56 bg-white border border-gray-200 rounded-lg shadow-lg p-2.5 flex flex-col gap-1.5 z-40">
+                <input type="email" value={loginEmail} onChange={e => setLoginEmail(e.target.value)} placeholder="이메일" autoComplete="username"
+                  className="border border-gray-200 rounded-md px-2 py-1.5 text-[16px] sm:text-[14px] focus:outline-none focus:border-[#1a1a1a]" />
+                <input type="password" value={loginPw} onChange={e => setLoginPw(e.target.value)} placeholder="비밀번호" autoComplete="current-password"
+                  className="border border-gray-200 rounded-md px-2 py-1.5 text-[16px] sm:text-[14px] focus:outline-none focus:border-[#1a1a1a]" />
+                {loginError && <p className="text-[12px] text-red-500">{loginError}</p>}
+                <button type="submit" disabled={loginBusy}
+                  className="bg-[#1a1a1a] text-white text-[13px] font-semibold rounded-md py-1.5 disabled:opacity-50">
+                  {loginBusy ? "확인 중…" : "로그인"}
+                </button>
+              </form>
+            )}
+          </div>
         )}
       </div>
 
       {isAdmin && showRank && (
-        <OrderRankModal products={filtered} onClose={() => setShowRank(false)} onSelect={setSelectedProduct} />
+        <OrderRankModal products={filtered} loadWjumun={isSuper} onClose={() => setShowRank(false)} onSelect={setSelectedProduct} />
       )}
       {selectedProduct && (
         <ProductModal product={selectedProduct} onClose={() => setSelectedProduct(null)} openOrderLink={openOrderLink} isAdmin={isAdmin} loggedIn={loggedIn} />

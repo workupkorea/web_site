@@ -435,3 +435,64 @@ export async function readWjumunPrintProducts(sb: SupabaseClient, query: string,
   if (/name=[\"\']?a_passwd/.test(html) || !/item_list/.test(html)) throw new Error("W주문 로그인 실패");
   return html;
 }
+
+// ── 누적 주문량 (전제품판매통계 → 제품별 판매 통계) ──────────────
+/** 재진행 상품은 전년도부터 주문이 들어와 넉넉히 잡는다 */
+const ORDER_STATS_FROM = "20250101";
+const ORDER_STATS_TIMEOUT_MS = 60_000; // 판매통계 화면은 느리다
+
+// 컬러·사이즈별 행을 품번(앞부분 일치)으로 합산한다. 목록에 없는 품번은 버린다.
+export function parseWjumunOrderTotals(html: string, codes: string[]): Record<string, number> {
+  const known = new Set(codes);
+  const totals: Record<string, number> = {};
+  let codeCol = -1;
+  let qtyCol = -1;
+  for (const chunk of html.split(/<tr\b/i).slice(1)) {
+    const body = chunk.split(/<\/tr>/i)[0];
+    const cells = [...body.matchAll(/<t[dh]\b[^>]*>([\s\S]*?)<\/t[dh]>/gi)].map((m) => cellText(m[1]));
+    if (qtyCol < 0) {
+      codeCol = cells.findIndex((c) => c.includes("품번"));
+      qtyCol = cells.findIndex((c) => c.includes("판매량소계"));
+      continue;
+    }
+    const tag = cells[codeCol] ?? "";
+    for (let len = tag.length; len >= 6; len--) {
+      const code = tag.slice(0, len);
+      if (!known.has(code)) continue;
+      totals[code] = (totals[code] ?? 0) + num(cells[qtyCol]);
+      break;
+    }
+  }
+  if (qtyCol < 0) throw new Error("wjumun 판매통계 화면 양식이 바뀌어 읽지 못했습니다.");
+  return totals;
+}
+
+/**
+ * 품번별 누적 주문량 (ORDER_STATS_FROM ~ today). today는 YYYY-MM-DD.
+ * 전 품목을 한 번에 조회하면 wjumun이 약 2분 뒤 빈 화면을 주므로, 품번 앞 3자리로 나눠 읽는다.
+ */
+export async function fetchWjumunOrderTotals(sb: SupabaseClient, codes: string[], today: string): Promise<Record<string, number>> {
+  const cookie = await loginCookie(sb);
+  const read = async (prefix: string) => {
+    const params = new URLSearchParams({
+      start_date: ORDER_STATS_FROM, end_date: today.replace(/-/g, ""), search_field1: "it_tag_code", search_word1: prefix,
+    });
+    const res = await fetch(`${BASE_URL}/admin/shop/item_sales_statistics_all_item.php?${params}`, {
+      headers: { Cookie: cookie }, cache: "no-store", signal: AbortSignal.timeout(ORDER_STATS_TIMEOUT_MS),
+    });
+    if (!res.ok) throw new Error(`wjumun 판매통계 조회 실패 (HTTP ${res.status})`);
+    const bytes = await res.arrayBuffer();
+    let html = new TextDecoder("utf-8").decode(bytes);
+    if (html.includes("\ufffd")) html = new TextDecoder("euc-kr").decode(bytes);
+    if (/name=["']?a_passwd/.test(html)) throw new Error("wjumun 로그인에 실패했습니다. 저장된 아이디/비밀번호를 확인해 주세요.");
+    return parseWjumunOrderTotals(html, codes.filter((c) => c.startsWith(prefix)));
+  };
+
+  const prefixes = [...new Set(codes.map((c) => c.slice(0, 3)))];
+  const totals: Record<string, number> = {};
+  // wjumun에 부담을 주지 않도록 동시에 4건까지만
+  for (let i = 0; i < prefixes.length; i += 4) {
+    for (const part of await Promise.all(prefixes.slice(i, i + 4).map(read))) Object.assign(totals, part);
+  }
+  return totals;
+}
